@@ -1,0 +1,77 @@
+{
+  "description": "Independent ground truth of expected equivalent and non-equivalent cross-source product pairs between woocommerce_demo_eu and woocommerce_demo_us.",
+  "equivalent_pairs": [
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1001"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-201"},
+      "rationale": "Same variable product family across EU and US stores"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1002"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-202"},
+      "rationale": "Same Matte Black headphone variation (GTIN 4006381333917)"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1003"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-203"},
+      "rationale": "Same Brushed Silver headphone variation (GTIN 4006381333924)"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1004"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-204"},
+      "rationale": "Same Lumen USB-C Reference DAC"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1005"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-205"},
+      "rationale": "Same PulseTrack Smart Fitness Band despite different store SKUs"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1006"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-206"},
+      "rationale": "Same 22mm Woven Nylon Strap"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1007"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-207"},
+      "rationale": "Same Atmos Zigbee Room Thermostat"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1008"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-208"},
+      "rationale": "Same Atmos Matter Border Router Hub despite different store SKUs"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1011"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-211"},
+      "rationale": "Same upcoming Atmos Air Quality Sensor with missing SKU/GTIN/MPN"
+    }
+  ],
+  "explicit_non_matches": [
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1009"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-209"},
+      "rationale": "SKU collision: Volt 65W GaN Charger vs Volt Magnetic Car Vent Mount"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1010"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-210"},
+      "rationale": "Different cable length configuration (2m vs 1m)"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1006"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-212"},
+      "rationale": "Different strap size configuration (22mm vs 20mm)"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1001"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-202"},
+      "rationale": "Variable product family must not match a specific color variation"
+    },
+    {
+      "left": {"source_code": "woocommerce_demo_eu", "external_id": "1002"},
+      "right": {"source_code": "woocommerce_demo_us", "external_id": "us-203"},
+      "rationale": "Matte Black variation must not match Brushed Silver variation"
+    }
+  ]
+}

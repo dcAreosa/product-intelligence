@@ -1,0 +1,67 @@
+[project]
+name = "product-intelligence-backend"
+version = "0.1.0"
+description = "Backend API for Product Intelligence Platform"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic>=1.14.0,<2.0.0",
+    "fastapi>=0.115.0,<1.0.0",
+    "google-auth-oauthlib>=1.2.0,<2.0.0",
+    "google-auth[requests]>=2.35.0,<3.0.0",
+    "httpx>=0.28.0,<1.0.0",
+    "mcp>=2.3.0,<3.0.0",
+    "psycopg[binary]>=3.2.0,<4.0.0",
+    "pydantic>=2.10.0,<3.0.0",
+    "pydantic-settings>=2.7.0,<3.0.0",
+    "sqlalchemy>=2.0.36,<2.1.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.390,<2.0.0",
+    "pytest>=9.2.0,<10.0.0",
+    "pytest-asyncio>=1.5.0,<2.0.0",
+    "ruff>=0.9.0,<1.0.0",
+]
+
+[build-system]
+requires = ["hatchling>=1.26.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/product_intelligence"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "B",   # flake8-bugbear
+    "UP",  # pyupgrade
+    "SIM", # flake8-simplify
+    "RUF", # ruff-specific
+]
+
+[tool.pyright]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+include = ["src", "tests"]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["src"]
+markers = [
+    "performance: scale/latency benchmark tests (excluded by default; run with -m performance)",
+]
+addopts = "-m 'not performance'"

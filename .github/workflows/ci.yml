@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend Quality & Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: product_intelligence
+          POSTGRES_USER: pi_app
+          POSTGRES_PASSWORD: pi_ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U pi_app -d product_intelligence"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: product_intelligence
+      POSTGRES_USER: pi_app
+      POSTGRES_PASSWORD: pi_ci_test_password
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.13
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Lint & format check (Ruff)
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Type check (Pyright)
+        run: uv run pyright
+
+      - name: Verify exported OpenAPI schema
+        run: uv run python -m product_intelligence.openapi_export --check
+
+      - name: Run migrations (Alembic)
+        run: uv run alembic upgrade head
+
+      - name: Run tests (pytest)
+        run: uv run pytest -v
+
+      - name: Dependency vulnerability scan (advisory)
+        continue-on-error: true
+        run: |
+          uv export --frozen --no-hashes --no-emit-project -o /tmp/pi-req.txt
+          uvx pip-audit -r /tmp/pi-req.txt --no-deps --disable-pip
+          rm -f /tmp/pi-req.txt
+
+  frontend:
+    name: Frontend Quality, Tests & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint & format check
+        run: |
+          pnpm lint
+          pnpm format:check
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Verify generated API schema types
+        run: pnpm check:api-types
+
+      - name: Run tests (Vitest)
+        run: pnpm test
+
+      - name: Production build
+        run: pnpm build
+
+      - name: Dependency vulnerability scan (advisory)
+        continue-on-error: true
+        run: pnpm audit --audit-level=high

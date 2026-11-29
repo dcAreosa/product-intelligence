@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "pip-analytics": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "backend",
+        "run",
+        "--no-sync",
+        "python",
+        "-m",
+        "product_intelligence.cli",
+        "serve-mcp"
+      ],
+      "env": {
+        "AI_MCP_ALLOW_REAL_DATA": "false"
+      },
+      "disabled": false,
+      "timeoutSeconds": 60
+    }
+  }
+}

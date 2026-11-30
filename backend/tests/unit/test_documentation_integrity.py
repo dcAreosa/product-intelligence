@@ -39,6 +39,11 @@ DOC_FILES: list[Path] = sorted(
     [
         REPO_ROOT / "AGENTS.md",
         REPO_ROOT / "README.md",
+        *(
+            [REPO_ROOT / "docs" / "STATUS.md"]
+            if (REPO_ROOT / "docs" / "STATUS.md").exists()
+            else []
+        ),
         *REPO_ROOT.glob("backend/**/AGENTS.md"),
         REPO_ROOT / "frontend" / "AGENTS.md",
         *(REPO_ROOT / ".agents" / "rules").glob("*.md"),

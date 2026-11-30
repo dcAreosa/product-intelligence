@@ -7,15 +7,18 @@ Scoped `AGENTS.md` files exist in `backend/`, `backend/src/product_intelligence/
 
 PIP is a modular-monolith analytical platform integrating **WooCommerce** catalogs, **WPML** localized URLs/identities, **Google Search Console (GSC)**, **Google Analytics 4 (GA4)** ecommerce items, and **Google Ads** Shopping product analytics into PostgreSQL with deterministic cross-source reconciliation and a read-only FastAPI + React/TypeScript analytical interface.
 
-- **Implemented now:**
+For current branch state, active workstreams, latest verified checks, and open decisions in the internal development repository, see `docs/STATUS.md` (when present; live Git state and directly observed evidence always take precedence).
+
+- **Durable platform capabilities:**
   - Read-only CLI ingestion for WooCommerce (`simple` `es` products), WPML localization snapshots, GSC, GA4, and Google Ads; deterministic reconciliation (`match_candidates` + auditable `reconciliation_decisions` + `source_product_identifier_history`).
   - Read-only `/api/v1/*` analytical endpoints (`products`, `ingestion`, `reconciliation`, `analytics`, `gsc`, `ads`, `intelligence` explorer/detail/performance, product/period/cohort comparisons).
-  - Phase 7.1A + 7.1B.1 read-only AI Analyst backend (`POST /api/v1/intelligence/analyst/query`): 7 strictly typed tools (`AiToolRegistry`), deterministic evidence normalization (`AiEvidenceNormalizer`), bounded orchestration (`AiAnalystService`), provider-neutral `LlmClient` port with local loopback `LlamaCppHttpClient` and opt-in `OpenAiResponsesHttpClient` (`AI_ANALYST_ALLOW_REMOTE` + `AI_ANALYST_ALLOW_REAL_DATA_REMOTE` fail-closed guards via `AiRemoteExecutionPolicy`), plus offline cost estimator (`ai_cost.py`), 19-case evaluation harness (`ai_eval_runner.py`), and `evaluate-ai-analyst` CLI command.
-  - Phase 7.2A read-only local `stdio` MCP server (`infrastructure/mcp/server.py`, `serve-mcp` CLI command, workspace `.agents/mcp_config.json`): exposes strictly the 7 `AiToolRegistry` tools to Antigravity CLI and standards-compliant MCP clients with stderr-only logging, non-escalating `PrincipalContext` resolution, and fail-closed `AiMcpDataExposurePolicy` (`AI_MCP_ALLOW_REAL_DATA=false` synthetic-only default).
+  - Read-only AI Analyst backend (`POST /api/v1/intelligence/analyst/query`): 7 strictly typed tools (`AiToolRegistry`), deterministic evidence normalization (`AiEvidenceNormalizer`), bounded orchestration (`AiAnalystService`), provider-neutral `LlmClient` port with local loopback `LlamaCppHttpClient` and opt-in `OpenAiResponsesHttpClient` (`AI_ANALYST_ALLOW_REMOTE` + `AI_ANALYST_ALLOW_REAL_DATA_REMOTE` fail-closed guards via `AiRemoteExecutionPolicy`), plus offline cost estimator (`ai_cost.py`), 19-case evaluation harness (`ai_eval_runner.py`), and `evaluate-ai-analyst` CLI command.
+  - Read-only local `stdio` MCP server (`infrastructure/mcp/server.py`, `serve-mcp` CLI command, workspace `.agents/mcp_config.json`): exposes strictly the 7 `AiToolRegistry` tools to Antigravity CLI and standards-compliant MCP clients with stderr-only logging, non-escalating `PrincipalContext` resolution, and fail-closed `AiMcpDataExposurePolicy` (`AI_MCP_ALLOW_REAL_DATA=false` synthetic-only default).
+  - React 19 + TypeScript + Mantine v8 analytical frontend (`ADR 0011`, [Phase 8B specification](docs/ux-redesign/08-phase-8b-specification/README.md), and [frontend/AGENTS.md](frontend/AGENTS.md)).
 - **Planned / NOT yet implemented:**
-  - Live WooCommerce orders integration, live DAM multiplatform production integration, AI Analyst conversational React frontend, Phase 7.1B.2 live local/remote model benchmark execution & empirical comparison (`ADR 0010`), and background workers/microservices.
+  - Live WooCommerce orders integration, live DAM multiplatform production integration, AI Analyst conversational React frontend, live local/remote model benchmark execution & empirical comparison (`ADR 0010`), OAuth multi-user login UI, and background workers/microservices.
   - Never document or code against planned functionality as though it exists today.
-- **Active parallel workstream (do not disturb):** A separate UI/UX redesign owns `docs/ux-redesign/` and `.agents/skills/{impeccable,vercel-composition-patterns,web-design-guidelines,webapp-testing}/`. Leave those paths untouched unless explicitly instructed.
+- **Protected local / parallel workstream paths (do not disturb):** Historical UX discovery archives (`docs/ux-redesign/00..07/`, `evidence/`), redesign-local skills (`.agents/skills/{impeccable,vercel-composition-patterns,web-design-guidelines,webapp-testing}/`), local presentation assets, and `.env` must remain untouched unless explicitly instructed. Tracked Phase 8B frontend specs live under `docs/ux-redesign/08-phase-8b-specification/`.
 
 ## 2. Architecture & Layer Boundaries
 
@@ -24,7 +27,7 @@ Strictly maintain `api -> application -> domain <- infrastructure`:
 - `application/` (`backend/src/product_intelligence/application/`): Orchestration, use cases, AI tool registry/normalizer/analyst service depending only on `domain` ports and math. Zero SQLAlchemy, HTTPX, FastAPI, or concrete LLM adapters.
 - `infrastructure/` (`backend/src/product_intelligence/infrastructure/`): SQLAlchemy 2.x repositories/readers, shared catalog lookup queries (`catalog_lookups.py`), external HTTP connectors, Alembic session/settings (`pydantic-settings`), and LLM adapters (`infrastructure/llm/`).
 - `api/` (`backend/src/product_intelligence/api/`): Thin `/api/v1` FastAPI routers, dependency wiring (`dependencies.py`), Pydantic wire schemas, and standardized `ApiErrorResponse` handling.
-- `frontend/` (`frontend/src/`): Strict TypeScript React 19 + Vite SPA; `src/api/` -> `src/hooks/` -> `src/components/`, using relative `/api/...` proxy paths.
+- `frontend/` (`frontend/src/`): Strict TypeScript React 19 + Vite + Mantine v8 SPA (`ADR 0011`); `src/api/` -> `src/query/` -> `src/pages/` & `src/components/`, using relative `/api/...` proxy paths.
 
 See [Module Map](docs/architecture/module-map.md) for exact modules and dependencies.
 
@@ -48,32 +51,35 @@ See [Module Map](docs/architecture/module-map.md) for exact modules and dependen
 - **Read-only HTTP API:** Never add HTTP endpoints that mutate catalog state, accept/reject candidates, trigger external syncs, or run shell commands.
 - **Database safety:** Integration tests must target a dedicated test database (`TEST_POSTGRES_DB` containing `test`, never `product_intelligence`). Never run destructive resets, reconciliation mutations, or cleanup scripts against the dev DB without explicit authorization.
 - **External systems & AI cost safety:** Never connect to live WooCommerce/GA4/GSC/Ads APIs, download LLM weights, or call paid remote LLM providers during routine development/testing unless explicitly instructed.
-- **Protected workspace paths:** Never alter `.env` or the parallel UI/UX redesign files (`docs/ux-redesign/`, `.agents/skills/{impeccable,vercel-composition-patterns,web-design-guidelines,webapp-testing}/`).
+- **Repository & public publication boundary:** Authoritative development lives in the private development repository (private remote `origin`: `dcAreosa/product-intelligence-dev`); public distribution (`dcAreosa/product-intelligence`) is isolated in a separate public distribution clone with independent history descending from `v0.1.0-mvp`. Never push internal development history or branches to the public repository. Merging into `main`, public publication, and releases require explicit human authorization; no force pushes or shared-history rewrites by default.
+- **Protected workspace paths:** Never alter `.env`, local `.agents/mcp_config.json` overrides, `docs/presentation/`, or the parallel UI/UX redesign files (`docs/ux-redesign/{00..05,07,evidence}/`, `.agents/skills/{impeccable,vercel-composition-patterns,web-design-guidelines,webapp-testing}/`).
 
 ## 5. Standard Agent Workflow
 
-1. Read this root `AGENTS.md`, any scoped `AGENTS.md` in the target directory, and relevant ADRs/docs.
+1. Resume context via the lightweight protocol in [agent-collaboration.md](docs/engineering/agent-collaboration.md): read this root `AGENTS.md`, `docs/STATUS.md` (when present), live `git status -sb` / `git log`, and only the relevant scoped `AGENTS.md` and ADRs/specs.
 2. Inspect the actual implementation files and existing tests before planning changes.
 3. Keep changes minimal, cohesive, and aligned with layer boundaries (avoid speculative abstractions).
 4. For schema changes: edit `models.py`, create an Alembic migration, apply to test DB, and run `uv run alembic check`.
 5. For backend API changes: run `./scripts/task.sh openapi-check` (and regenerate `docs/api/openapi.v1.json` + `frontend/src/api/generated/schema.ts` intentionally when contracts expand non-breakingly).
 6. Write or update unit and integration tests covering happy paths, edge cases, and failure/auth bounds.
-7. Run targeted checks first, then run the full CI-equivalent checks after final edits (backend + frontend + documentation/boundary tests).
-8. Update docs/ADRs if architecture, contracts, invariants, or workflows changed.
-9. Stage clean, focused commits locally (do not push remotely unless asked) and report only directly observed file paths, symbols, and command outputs.
+7. Run targeted checks first, then run verification proportional to change scope (full CI-equivalent checks for significant iterations or releases).
+8. Close the iteration per [agent-collaboration.md](docs/engineering/agent-collaboration.md): update `docs/STATUS.md`, canonical docs, or ADRs when materially affected.
+9. Stage explicit paths only (`git add <paths>`, never `git add -A`/`.`) for scoped commits on short-lived branches; push safe checkpoints only to verified private `origin` when authorized, keep merges to `main`/public publication/releases gated on explicit human authorization, and report only directly observed file paths, symbols, and command outputs.
 
 ## 6. Documentation Map
 
 | Topic | Authoritative Document |
 | :--- | :--- |
+| Current project status & active workstreams | `docs/STATUS.md` *(internal development repository)* |
 | System & module map | [docs/architecture/module-map.md](docs/architecture/module-map.md) |
 | Analytical grains & metric semantics | [docs/architecture/data-contracts.md](docs/architecture/data-contracts.md) |
 | Extension how-to guides (metric, source, API, AI tool) | [docs/architecture/extension-guides.md](docs/architecture/extension-guides.md) |
 | High-level system overview | [docs/architecture.md](docs/architecture.md) |
 | Commands, DB, test matrix, CI parity | [docs/engineering/development-workflow.md](docs/engineering/development-workflow.md) |
-| Multi-agent collaboration & handoffs | [docs/engineering/agent-collaboration.md](docs/engineering/agent-collaboration.md) |
+| Multi-agent collaboration, lifecycle & handoffs | [docs/engineering/agent-collaboration.md](docs/engineering/agent-collaboration.md) |
 | HTTP `/api/v1`, OpenAPI, & TS types | [docs/engineering/api-contracts-and-compatibility.md](docs/engineering/api-contracts-and-compatibility.md) |
 | Auth matrix & deployment topology | [docs/engineering/auth-and-deployment-topology.md](docs/engineering/auth-and-deployment-topology.md) |
+| Frontend design system & Phase 8B specification | [docs/adr/0011-frontend-design-system-and-component-stack.md](docs/adr/0011-frontend-design-system-and-component-stack.md), [docs/ux-redesign/08-phase-8b-specification/README.md](docs/ux-redesign/08-phase-8b-specification/README.md) |
 | AI analyst architecture & provider-neutral inference | [docs/adr/0006-local-ai-analyst-architecture.md](docs/adr/0006-local-ai-analyst-architecture.md), [docs/adr/0010-provider-neutral-ai-inference.md](docs/adr/0010-provider-neutral-ai-inference.md) |
 | AI evaluation spec & local `llama.cpp` deployment | [docs/testing/phase-7-ai-eval-spec.md](docs/testing/phase-7-ai-eval-spec.md), [docs/engineering/local-llama-cpp-deployment.md](docs/engineering/local-llama-cpp-deployment.md) |
 | PIP MCP server & Antigravity CLI setup | [docs/engineering/pip-mcp-antigravity.md](docs/engineering/pip-mcp-antigravity.md) |

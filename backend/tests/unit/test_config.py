@@ -4,9 +4,19 @@ from pydantic import ValidationError
 from product_intelligence.infrastructure.config import Settings, validate_test_database_name
 
 
-def test_production_rejects_default_placeholder_password() -> None:
+def test_production_rejects_default_placeholder_password(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
     with pytest.raises(ValidationError, match="POSTGRES_PASSWORD"):
         Settings(app_env="production")
+    with pytest.raises(ValidationError, match="POSTGRES_PASSWORD"):
+        Settings(
+            app_env="production",
+            auth_mode="token",
+            api_auth_tokens_json='[{"token": "strong-prod-bearer", "principal_id": "prod"}]',
+        )
 
 
 def test_production_rejects_empty_password() -> None:

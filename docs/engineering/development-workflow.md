@@ -88,8 +88,51 @@ Match verification scope to what changed, then run the full CI-equivalent suite 
 
 ---
 
-## 5. Git & Commit Hygiene
+## 5. Git, Private Development Delivery & Public Publication
 
-- Keep **documentation/`AGENTS.md` updates** cleanly separated from **application code/test commits** when both occur in one milestone.
-- Verify `git status` before committing so `.env`, scratch logs, and independent parallel workstreams (`docs/ux-redesign/`, redesign `.agents/skills/`) remain untouched or cleanly excluded.
-- Never push remotely unless explicitly instructed.
+PIP uses a **two-repository model** separating private authoritative development from curated public distribution:
+- **Authoritative development:** Local development checkout (`<dev-repo>`) -> private remote `origin` (`dcAreosa/product-intelligence-dev`).
+- **Public distribution:** Isolated public distribution clone (`<public-clone-dir>`, e.g. `$PIP_PUBLIC_CLONE`) -> public repository (`dcAreosa/product-intelligence`). This clone is a distribution workspace, not a second application development environment.
+
+### Task Lifecycle, Branches & Commits
+- Discussion and investigation precede implementation when needed; significant tasks require agreed scope and acceptance criteria. Use GitHub Issues on private `origin` for meaningful actionable work, not every exploratory discussion or trivial correction.
+- Internal `main` is the stable, demonstrable development baseline. Create short-lived scoped branches from `main` using `feat/`, `fix/`, `ux/`, `refactor/`, `docs/`, or `chore/` prefixes. Preserve existing phase branches until their integration is reviewed.
+- Use meaningful scoped commits and separate documentation/governance updates from application code commits when practical.
+- **Stage explicit paths only** (`git add <explicit-paths>` — never `git add -A` or `git add .`) so `.env`, local `.agents/mcp_config.json` overrides, `docs/presentation/`, and untracked parallel UX assets remain untouched.
+- Use `git worktree` only for genuinely concurrent implementation, not ordinary sequential tasks.
+
+### Private Development Delivery (`origin`)
+- Authorized implementation tasks permit scoped branch creation and local commits.
+- Push safe development checkpoints to verified private `origin` on active working days (`push.default=simple`, `push.autoSetupRemote=false`).
+- Open Draft PRs for substantial multi-day work where useful. PRs represent coherent implementation scope (not calendar days) and use `.github/PULL_REQUEST_TEMPLATE.md` with proportional verification and the structured agent handoff.
+- Significant changes require human review and acceptance. **Merging into `main` and cutting releases require explicit human authorization.**
+- No force pushes or shared-history rewrites by default.
+
+### Public Publication Boundary & Procedure (`dcAreosa/product-intelligence`)
+- **Never push internal development history to the public repository.**
+- Public candidates must descend exclusively from approved public history (preserving `v0.1.0-mvp` at `2ee6d84` and `gh-pages` at `ddd2f5e`), exported from an explicitly selected, accepted internal commit — never from an uncontrolled dirty working tree.
+- Internal-only publication tooling (`manifest.json`, `export.py`, `validate.py`) lives under the internal `public_release` scripts folder and is itself excluded from public exports.
+
+#### Routine Public Delivery Steps
+1. **Select an accepted internal commit SHA** (`<commit>`) on internal `main` (verified via CI-parity checks and human acceptance).
+2. **Generate an isolated sanitized export** (reads committed Git content only; does not modify the public clone):
+   ```bash
+   python3 scripts/public_release/export.py --source-ref <commit> --output-dir /tmp/pip-public-candidate --clean-output
+   ```
+3. **Run fail-closed directory validation** before touching the public clone:
+   ```bash
+   python3 scripts/public_release/validate.py --target-dir /tmp/pip-public-candidate
+   ```
+4. **Inspect the candidate diff** against `$PIP_PUBLIC_CLONE` (mandatory human review — automated scanning never substitutes for diff inspection):
+   ```bash
+   diff -ru --exclude=.git "$PIP_PUBLIC_CLONE" /tmp/pip-public-candidate
+   ```
+5. **Prepare a publication branch in the isolated public clone** (after human review of the diff):
+   - Create a branch from public `main` (`git -C "$PIP_PUBLIC_CLONE" checkout -b release/<slug> main`), sync the validated candidate directory into the clone (handling additions and deletions while preserving `.git`), commit, and run full tree + ancestry + introduced-commit validation:
+     ```bash
+     python3 scripts/public_release/validate.py \
+       --target-dir "$PIP_PUBLIC_CLONE" \
+       --git-repo "$PIP_PUBLIC_CLONE" \
+       --base-ref main --candidate-ref HEAD
+     ```
+6. **Human authorization, public PR, CI & release:** Obtain explicit human authorization before any push to `dcAreosa/product-intelligence` (including draft PRs). Open a public PR against `main`, require green public CI (`Backend Quality & Tests`, `Frontend Quality, Tests & Build`) and human approval before integrating into public `main`, and tag SemVer releases (preserving `v0.1.0-mvp` and `gh-pages`) when consolidated milestones justify a release. Target meaningful public improvements every 1–3 active development days when ready, without artificial activity.

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="345" viewBox="0 0 900 345" role="img" aria-label="Fragmentación de datos de producto en cinco herramientas">
+  <title>Fragmentación de datos de producto en cinco herramientas</title>
+  <desc>Cinco sistemas describen el mismo producto con identificadores, granos y husos horarios distintos.</desc>
+  <defs><style>
+      .h1 { font: 700 15px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .h2 { font: 700 13.2px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .kicker { font: 700 10.8px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.04em; }
+      .txt { font: 400 12px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #334155; }
+      .txt-sm { font: 400 11.2px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #475569; }
+      .bold { font: 700 12px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .mono { font: 700 10.8px 'PIP Mono', 'Ubuntu Mono', 'JetBrains Mono', ui-monospace, monospace; fill: #334155; }
+      .pill { font: 700 10px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.02em; }
+      .edge { font: 700 10.8px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #1E293B; }
+    </style>
+    <marker id="a-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#4338CA"/></marker><marker id="a-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#1D4ED8"/></marker><marker id="a-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#0F766E"/></marker><marker id="a-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#6D28D9"/></marker><marker id="a-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#B45309"/></marker><marker id="a-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#475569"/></marker><marker id="a-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#047857"/></marker></defs>
+  <rect x="1" y="1" width="898" height="343" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <rect x="324.0" y="96.0" width="252.0" height="146.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="332.0" y="96.0" width="236.0" height="4" rx="2" fill="#4338CA"/>
+  <text x="450" y="124" text-anchor="middle" class="kicker" fill="#4338CA">UN MISMO ARTÍCULO FÍSICO</text>
+  <text x="450" y="148" text-anchor="middle" class="h1">Portátil profesional 14"</text>
+  <text x="450" y="169" text-anchor="middle" class="txt-sm">Aparece en 5 herramientas distintas</text>
+  <text x="450" y="186" text-anchor="middle" class="txt-sm">sin clave común ni calendario compartido.</text>
+  <rect x="356.0" y="204.0" width="188.0" height="20" rx="10" fill="#FFFBEB" stroke="#B45309" stroke-width="1.2" stroke-dasharray="3.5 2.5"/><text x="450.0" y="217.5" text-anchor="middle" class="pill" fill="#78350F">Unir CSV a mano rompe el dato</text>
+  <rect x="20.0" y="20.0" width="248.0" height="84.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="20.0" y="26.0" width="4.5" height="72.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="36" y="42" class="h2">1. Catálogo (WooCommerce)</text>
+  <text x="36" y="61" class="txt-sm">Foto puntual de precio y stock.</text>
+  <text x="36" y="79" class="txt-sm" fill="#B45309">SKUs duplicados o ausentes entre tiendas.</text>
+  <path d="M 268 62 L 296 62 L 296 140 L 322 140" fill="none" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#a-blue)"/>
+  <rect x="20.0" y="130.0" width="248.0" height="84.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="20.0" y="136.0" width="4.5" height="72.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="36" y="152" class="h2">2. Idiomas y URLs (WPML)</text>
+  <text x="36" y="171" class="txt-sm">Varias URLs traducidas para un stock.</text>
+  <text x="36" y="189" class="txt-sm" fill="#B45309">Traducciones reales frente a fallbacks.</text>
+  <path d="M 268 172 L 322 172" fill="none" stroke="#1D4ED8" stroke-width="1.8" marker-end="url(#a-blue)"/>
+  <rect x="20.0" y="240.0" width="248.0" height="84.0" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.4"/><rect x="20.0" y="246.0" width="4.5" height="72.0" rx="2.2" fill="#0F766E"/>
+  <text x="36" y="262" class="h2">3. Búsqueda orgánica (GSC)</text>
+  <text x="36" y="281" class="txt-sm">Clics por página y día en Pacific Time.</text>
+  <text x="36" y="299" class="txt-sm" fill="#B45309">No se puede dividir entre compras GA4.</text>
+  <path d="M 268 282 L 296 282 L 296 202 L 322 202" fill="none" stroke="#0F766E" stroke-width="1.8" marker-end="url(#a-teal)"/>
+  <rect x="632.0" y="34.0" width="248.0" height="108.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="632.0" y="40.0" width="4.5" height="96.0" rx="2.2" fill="#4338CA"/>
+  <text x="648" y="57" class="h2">4. Comportamiento (GA4)</text>
+  <text x="648" y="76" class="txt-sm">Eventos por ítem y día (Europe/Madrid).</text>
+  <text x="648" y="94" class="txt-sm">Ingresos de evento ≠ pedidos reales.</text>
+  <text x="648" y="114" class="txt-sm" fill="#B45309">Propiedades legacy y divisas mezcladas.</text>
+  <path d="M 632 88 L 604 88 L 604 148 L 578 148" fill="none" stroke="#4338CA" stroke-width="1.8" marker-end="url(#a-indigo)"/>
+  <rect x="632.0" y="200.0" width="248.0" height="114.0" rx="10" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.4"/><rect x="632.0" y="206.0" width="4.5" height="102.0" rx="2.2" fill="#6D28D9"/>
+  <text x="648" y="223" class="h2">5. Shopping (Google Ads)</text>
+  <text x="648" y="242" class="txt-sm">Ofertas por SKU más totales de campaña.</text>
+  <text x="648" y="260" class="txt-sm">Hay gasto residual sin SKU asignable.</text>
+  <text x="648" y="280" class="txt-sm" fill="#B45309">Prorratearlo falsea el ROAS por ficha.</text>
+  <path d="M 632 256 L 604 256 L 604 198 L 578 198" fill="none" stroke="#6D28D9" stroke-width="1.8" marker-end="url(#a-violet)"/>
+  <rect x="316" y="266" width="268" height="58" rx="9" fill="#FFFBEB" stroke="#B45309" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <text x="450" y="287" text-anchor="middle" class="bold" fill="#78350F">Qué ocurre sin reglas comunes</text>
+  <text x="450" y="306" text-anchor="middle" class="txt-sm" fill="#78350F">Falsos ceros · Ventas duplicadas · Ratios rotos</text>
+</svg>

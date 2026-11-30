@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="332" viewBox="0 0 900 332" role="img" aria-label="Atribución derivada en lectura sin claves canónicas en hechos">
+  <title>Atribución derivada en lectura sin claves canónicas en hechos</title>
+  <desc>Las cuatro tablas de hechos conservan su grano original sin canonical_product_id y se cruzan al leer mediante catalog_lookups e historial de identificadores.</desc>
+  <defs><style>
+      .h1 { font: 700 15px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .h2 { font: 700 13.2px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .kicker { font: 700 10.8px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.04em; }
+      .txt { font: 400 12px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #334155; }
+      .txt-sm { font: 400 11.2px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #475569; }
+      .bold { font: 700 12px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .mono { font: 700 10.8px 'PIP Mono', 'Ubuntu Mono', 'JetBrains Mono', ui-monospace, monospace; fill: #334155; }
+      .pill { font: 700 10px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.02em; }
+      .edge { font: 700 10.8px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #1E293B; }
+    </style>
+    <marker id="a-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#4338CA"/></marker><marker id="a-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#1D4ED8"/></marker><marker id="a-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#0F766E"/></marker><marker id="a-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#6D28D9"/></marker><marker id="a-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#B45309"/></marker><marker id="a-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#475569"/></marker><marker id="a-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#047857"/></marker></defs>
+  <rect x="1" y="1" width="898" height="330" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <rect x="16" y="18" width="234" height="296" rx="11" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.4"/>
+  <text x="30" y="40" class="kicker" fill="#1E3A8A">1 · CATÁLOGO E HISTORIAL</text>
+  <rect x="28.0" y="56.0" width="210.0" height="74.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="28.0" y="62.0" width="4.5" height="62.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="40" y="81" class="mono" fill="#1E3A8A">source_products</text>
+  <text x="40" y="103" class="txt-sm">SKU, external_id, permalink</text>
+  <rect x="28.0" y="140.0" width="210.0" height="74.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="28.0" y="146.0" width="4.5" height="62.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="40" y="165" class="mono" fill="#1E3A8A">source_product_url_aliases</text>
+  <text x="40" y="187" class="txt-sm">URLs WPML y propiedad fija</text>
+  <rect x="28.0" y="224.0" width="210.0" height="74.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="28.0" y="230.0" width="4.5" height="62.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="40" y="249" class="mono" fill="#1E3A8A">identifier_history</text>
+  <text x="40" y="271" class="txt-sm">Cambios y colisiones de SKU</text>
+  <rect x="294.0" y="48.0" width="250.0" height="236.0" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.4"/><rect x="302.0" y="48.0" width="234.0" height="4" rx="2" fill="#0F766E"/>
+  <text x="310" y="74" class="kicker" fill="#0F766E">2 · RESOLUCIÓN EN LECTURA</text>
+  <text x="310" y="97" class="h2">catalog_lookups + SliceLookupCache</text>
+  <text x="310" y="119" class="txt-sm">Se ejecuta dentro de una sola</text>
+  <text x="310" y="136" class="txt-sm">transacción READ ONLY:</text>
+  <text x="310" y="160" class="txt-sm">• GSC: host configurado + URL</text>
+  <text x="310" y="180" class="txt-sm">• GA4: exact_trimmed SKU / ID</text>
+  <text x="310" y="200" class="txt-sm">• Ads: upper_trimmed por tienda</text>
+  <text x="310" y="224" class="txt-sm" fill="#B45309">Si hay colisión → ambiguous_identity</text>
+  <rect x="310.0" y="244.0" width="186.0" height="20" rx="10" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.2"/><text x="403.0" y="257.5" text-anchor="middle" class="pill" fill="#134E4A">Sin migraciones al reconciliar</text>
+  <rect x="588" y="18" width="296" height="296" rx="11" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+  <text x="602" y="40" class="kicker" fill="#134E4A">3 · HECHOS CRUDOS (0 FK CANÓNICA)</text>
+  <rect x="600.0" y="54.0" width="272.0" height="55.0" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.4"/><rect x="600.0" y="60.0" width="4.5" height="43.0" rx="2.2" fill="#0F766E"/>
+  <text x="613" y="76" class="mono">gsc_page_daily_facts</text>
+  <text x="613" y="94" class="txt-sm">Página / día · Pacific Time</text>
+  <rect x="600.0" y="118.0" width="272.0" height="55.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="600.0" y="124.0" width="4.5" height="43.0" rx="2.2" fill="#4338CA"/>
+  <text x="613" y="140" class="mono">ga4_item_daily_facts</text>
+  <text x="613" y="158" class="txt-sm">Ítem / día · Europe/Madrid</text>
+  <rect x="600.0" y="182.0" width="272.0" height="55.0" rx="10" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.4"/><rect x="600.0" y="188.0" width="4.5" height="43.0" rx="2.2" fill="#6D28D9"/>
+  <text x="613" y="204" class="mono">ads_product_daily_facts</text>
+  <text x="613" y="222" class="txt-sm">Oferta Shopping / SKU / día</text>
+  <rect x="600.0" y="246.0" width="272.0" height="55.0" rx="10" fill="#FFFFFF" stroke="#B45309" stroke-width="1.4" stroke-dasharray="5.5 3.5"/><rect x="600.0" y="252.0" width="4.5" height="43.0" rx="2.2" fill="#B45309"/>
+  <text x="613" y="268" class="mono">ads_campaign_daily_facts</text>
+  <text x="613" y="286" class="txt-sm">Totales campaña (residual separado)</text>
+  <path d="M 250 166 L 292 166" fill="none" stroke="#1D4ED8" stroke-width="2" marker-end="url(#a-blue)"/>
+  <path d="M 544 166 L 586 166" fill="none" stroke="#0F766E" stroke-width="2" marker-end="url(#a-teal)"/>
+</svg>

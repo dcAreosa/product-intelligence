@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="326" viewBox="0 0 900 326" role="img" aria-label="Monolito modular de PIP en un solo proceso">
+  <title>Monolito modular de PIP en un solo proceso</title>
+  <desc>Cuatro capas internas con dependencias hacia el dominio verificadas por AST dentro de un único proceso Python.</desc>
+  <defs><style>
+      .h1 { font: 700 15px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .h2 { font: 700 13.2px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .kicker { font: 700 10.8px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.04em; }
+      .txt { font: 400 12px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #334155; }
+      .txt-sm { font: 400 11.2px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #475569; }
+      .bold { font: 700 12px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .mono { font: 700 10.8px 'PIP Mono', 'Ubuntu Mono', 'JetBrains Mono', ui-monospace, monospace; fill: #334155; }
+      .pill { font: 700 10px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.02em; }
+      .edge { font: 700 10.8px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #1E293B; }
+    </style>
+    <marker id="a-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#4338CA"/></marker><marker id="a-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#1D4ED8"/></marker><marker id="a-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#0F766E"/></marker><marker id="a-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#6D28D9"/></marker><marker id="a-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#B45309"/></marker><marker id="a-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#475569"/></marker><marker id="a-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#047857"/></marker></defs>
+  <rect x="1" y="1" width="898" height="324" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <rect x="18" y="16" width="594" height="294" rx="12" fill="#FFFFFF" stroke="#1D4ED8" stroke-width="2"/>
+  <text x="34" y="40" class="h1" fill="#1E3A8A">Un único proceso Python 3.13 (FastAPI / Uvicorn)</text>
+  <rect x="472.0" y="22.0" width="126.0" height="20" rx="10" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.2"/><text x="535.0" y="35.5" text-anchor="middle" class="pill" fill="#1E3A8A">NO MICROSERVICIOS</text>
+  <rect x="34" y="56" width="562" height="54" rx="8" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1.2"/>
+  <rect x="34" y="61" width="4" height="44" rx="2" fill="#4338CA"/>
+  <text x="48" y="77" class="mono" fill="#312E81">api/v1/ + cli.py</text>
+  <rect x="523.9" y="63.0" width="62.1" height="20" rx="10" fill="#EEF2FF" stroke="#4338CA" stroke-width="1.2"/><text x="554.9" y="76.5" text-anchor="middle" class="pill" fill="#312E81">Entrada</text>
+  <text x="48" y="97" class="txt-sm">32 rutas HTTP solo lectura, PrincipalContext, ApiErrorResponse y CLI.</text>
+  <rect x="34" y="118" width="562" height="54" rx="8" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.2"/>
+  <rect x="34" y="123" width="4" height="44" rx="2" fill="#1D4ED8"/>
+  <text x="48" y="139" class="mono" fill="#1E3A8A">application/</text>
+  <rect x="492.4" y="125.0" width="93.6" height="20" rx="10" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.2"/><text x="539.2" y="138.5" text-anchor="middle" class="pill" fill="#1E3A8A">Casos de uso</text>
+  <text x="48" y="159" class="txt-sm">Coordinadores, AnalyticalWindowPolicy (366d/180d), AI Analyst y sincronización.</text>
+  <rect x="34" y="180" width="562" height="54" rx="8" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1.2"/>
+  <rect x="34" y="185" width="4" height="44" rx="2" fill="#0F766E"/>
+  <text x="48" y="201" class="mono" fill="#134E4A">domain/</text>
+  <rect x="498.7" y="187.0" width="87.3" height="20" rx="10" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.2"/><text x="542.4" y="200.5" text-anchor="middle" class="pill" fill="#134E4A">Núcleo puro</text>
+  <text x="48" y="221" class="txt-sm">METRIC_REGISTRY (19), cálculo, AiMetricStatus (7) y puertos Protocol. 0 frameworks.</text>
+  <rect x="34" y="242" width="562" height="54" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+  <rect x="34" y="247" width="4" height="44" rx="2" fill="#475569"/>
+  <text x="48" y="263" class="mono" fill="#1E293B">infrastructure/</text>
+  <rect x="498.7" y="249.0" width="87.3" height="20" rx="10" fill="#F8FAFC" stroke="#475569" stroke-width="1.2"/><text x="542.4" y="262.5" text-anchor="middle" class="pill" fill="#1E293B">Adaptadores</text>
+  <text x="48" y="283" class="txt-sm">SQLAlchemy 2.0, open_readonly_session, conectores HTTPX, LlmClient y MCP.</text>
+  <rect x="634.0" y="16.0" width="248.0" height="138.0" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.4"/><rect x="642.0" y="16.0" width="232.0" height="4" rx="2" fill="#0F766E"/>
+  <text x="648" y="42" class="kicker" fill="#0F766E">DEPENDENCIAS HACIA DENTRO</text>
+  <text x="648" y="66" class="mono" fill="#0F172A">api -&gt; application -&gt; domain</text>
+  <text x="648" y="85" class="mono" fill="#0F172A">infrastructure ----&gt; domain</text>
+  <text x="648" y="109" class="txt-sm">Comprobado en cada pytest con un</text>
+  <text x="648" y="126" class="txt-sm">test AST (test_architecture_boundaries).</text>
+  <rect x="634.0" y="168.0" width="248.0" height="142.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/><rect x="642.0" y="168.0" width="232.0" height="4" rx="2" fill="#475569"/>
+  <text x="648" y="194" class="kicker" fill="#475569">POR QUÉ ESTE COMPROMISO</text>
+  <text x="648" y="216" class="txt-sm">• Transacciones ACID sin red interna.</text>
+  <text x="648" y="236" class="txt-sm">• Un solo despliegue y depuración directa.</text>
+  <text x="648" y="256" class="txt-sm">• Límite real: CPU de un proceso,</text>
+  <text x="648" y="273" class="txt-sm">  mitigado empujando agregados a SQL</text>
+  <text x="648" y="290" class="txt-sm">  y cortando consultas a los 10 s.</text>
+</svg>

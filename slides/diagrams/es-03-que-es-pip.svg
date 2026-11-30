@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="336" viewBox="0 0 900 336" role="img" aria-label="¿Qué hace PIP?">
+  <title>¿Qué hace PIP?</title>
+  <desc>Flujo de cinco fuentes de solo lectura al núcleo de reglas de dominio, las vistas de consulta y las decisiones que habilita.</desc>
+  <defs><style>
+      .h1 { font: 700 15px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .h2 { font: 700 13.2px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .kicker { font: 700 10.8px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.04em; }
+      .txt { font: 400 12px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #334155; }
+      .txt-sm { font: 400 11.2px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #475569; }
+      .bold { font: 700 12px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .mono { font: 700 10.8px 'PIP Mono', 'Ubuntu Mono', 'JetBrains Mono', ui-monospace, monospace; fill: #334155; }
+      .pill { font: 700 10px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.02em; }
+      .edge { font: 700 10.8px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #1E293B; }
+    </style>
+    <marker id="a-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#4338CA"/></marker><marker id="a-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#1D4ED8"/></marker><marker id="a-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#0F766E"/></marker><marker id="a-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#6D28D9"/></marker><marker id="a-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#B45309"/></marker><marker id="a-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#475569"/></marker><marker id="a-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#047857"/></marker></defs>
+  <rect x="1" y="1" width="898" height="334" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <rect x="16" y="14" width="194" height="308" rx="11" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+  <text x="30" y="36" class="kicker" fill="#1D4ED8">1 · FUENTES</text>
+  <text x="30" y="55" class="h2" fill="#1E3A8A">Ingesta solo lectura</text>
+  <rect x="26.0" y="70.0" width="174.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="26.0" y="76.0" width="4.5" height="31.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="38" y="88" class="bold" style="font-size:11.8px">WooCommerce</text>
+  <text x="38" y="104" class="txt-sm" style="font-size:10.7px">Precio, stock y categorías</text>
+  <rect x="26.0" y="119.0" width="174.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="26.0" y="125.0" width="4.5" height="31.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="38" y="137" class="bold" style="font-size:11.8px">WPML</text>
+  <text x="38" y="153" class="txt-sm" style="font-size:10.7px">URLs por idioma</text>
+  <rect x="26.0" y="168.0" width="174.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="26.0" y="174.0" width="4.5" height="31.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="38" y="186" class="bold" style="font-size:11.8px">Search Console</text>
+  <text x="38" y="202" class="txt-sm" style="font-size:10.7px">Clics, impresiones y CTR</text>
+  <rect x="26.0" y="217.0" width="174.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="26.0" y="223.0" width="4.5" height="31.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="38" y="235" class="bold" style="font-size:11.8px">Google Analytics 4</text>
+  <text x="38" y="251" class="txt-sm" style="font-size:10.7px">Vistas, carritos y compras</text>
+  <rect x="26.0" y="266.0" width="174.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="26.0" y="272.0" width="4.5" height="31.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="38" y="284" class="bold" style="font-size:11.8px">Google Ads</text>
+  <text x="38" y="300" class="txt-sm" style="font-size:10.7px">Shopping y campañas</text>
+  <rect x="234" y="14" width="228" height="308" rx="11" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.8"/>
+  <text x="248" y="36" class="kicker" fill="#0F766E">2 · NÚCLEO PIP</text>
+  <text x="248" y="55" class="h2" fill="#134E4A">Reglas de dominio</text>
+  <rect x="244.0" y="70.0" width="208.0" height="73.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="252.0" y="70.0" width="192.0" height="4" rx="2" fill="#1D4ED8"/>
+  <text x="256" y="94" class="bold">Identidad y custodia</text>
+  <text x="256" y="113" class="txt-sm">Reconciliación auditable e</text>
+  <text x="256" y="129" class="txt-sm">historial inmutable de SKUs.</text>
+  <rect x="244.0" y="153.0" width="208.0" height="73.0" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.4"/><rect x="252.0" y="153.0" width="192.0" height="4" rx="2" fill="#0F766E"/>
+  <text x="256" y="177" class="bold">19 métricas gobernadas</text>
+  <text x="256" y="196" class="txt-sm">Aislamiento de tienda, divisa</text>
+  <text x="256" y="212" class="txt-sm">y grano nativo por fuente.</text>
+  <rect x="244.0" y="236.0" width="208.0" height="73.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="252.0" y="236.0" width="192.0" height="4" rx="2" fill="#4338CA"/>
+  <text x="256" y="260" class="bold">7 estados de validez</text>
+  <text x="256" y="279" class="txt-sm">Cero, ausencia y ambigüedad</text>
+  <text x="256" y="295" class="txt-sm">explícitos + cobertura propia.</text>
+  <rect x="486" y="14" width="200" height="308" rx="11" fill="#EEF2FF" stroke="#4338CA" stroke-width="1.5"/>
+  <text x="500" y="36" class="kicker" fill="#4338CA">3 · CONSULTA</text>
+  <text x="500" y="55" class="h2" fill="#312E81">Interfaz y API</text>
+  <rect x="496.0" y="70.0" width="180.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="496.0" y="76.0" width="4.5" height="31.0" rx="2.2" fill="#4338CA"/>
+  <text x="508" y="88" class="bold" style="font-size:11.8px">Explorador y ficha</text>
+  <text x="508" y="104" class="txt-sm" style="font-size:10.7px">Catálogo y evolución diaria</text>
+  <rect x="496.0" y="119.0" width="180.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="496.0" y="125.0" width="4.5" height="31.0" rx="2.2" fill="#4338CA"/>
+  <text x="508" y="137" class="bold" style="font-size:11.8px">Comparativas</text>
+  <text x="508" y="153" class="txt-sm" style="font-size:10.7px">Productos, periodos y cohortes</text>
+  <rect x="496.0" y="168.0" width="180.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="496.0" y="174.0" width="4.5" height="31.0" rx="2.2" fill="#4338CA"/>
+  <text x="508" y="186" class="bold" style="font-size:11.8px">Canales y Pulso</text>
+  <text x="508" y="202" class="txt-sm" style="font-size:10.7px">GSC, GA4, Ads y señales</text>
+  <rect x="496.0" y="217.0" width="180.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="496.0" y="223.0" width="4.5" height="31.0" rx="2.2" fill="#1D4ED8"/>
+  <text x="508" y="235" class="bold" style="font-size:11.8px">Custodia de datos</text>
+  <text x="508" y="251" class="txt-sm" style="font-size:10.7px">Diagnóstico y ayuda CLI</text>
+  <rect x="496.0" y="266.0" width="180.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.4"/><rect x="496.0" y="272.0" width="4.5" height="31.0" rx="2.2" fill="#6D28D9"/>
+  <text x="508" y="284" class="bold" style="font-size:11.8px">Analista IA y MCP</text>
+  <text x="508" y="300" class="txt-sm" style="font-size:10.7px">Backend y 7 herramientas*</text>
+  <rect x="710" y="14" width="174" height="308" rx="11" fill="#ECFDF5" stroke="#047857" stroke-width="1.5"/>
+  <text x="724" y="36" class="kicker" fill="#047857">4 · USO REAL</text>
+  <text x="724" y="55" class="h2" fill="#064E3B">Qué resuelve</text>
+  <rect x="720.0" y="70.0" width="154.0" height="55.0" rx="10" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.4"/><rect x="720.0" y="76.0" width="4.5" height="43.0" rx="2.2" fill="#047857"/>
+  <text x="731" y="88" class="bold" style="font-size:11.8px">Ver fugas</text>
+  <text x="731" y="104" class="txt-sm" style="font-size:10.7px">Mucho tráfico con</text>
+  <text x="731" y="118" class="txt-sm" style="font-size:10.7px">poca venta o stock.</text>
+  <rect x="720.0" y="132.0" width="154.0" height="55.0" rx="10" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.4"/><rect x="720.0" y="138.0" width="4.5" height="43.0" rx="2.2" fill="#047857"/>
+  <text x="731" y="150" class="bold" style="font-size:11.8px">Medir Shopping</text>
+  <text x="731" y="166" class="txt-sm" style="font-size:10.7px">ROAS de SKU sin</text>
+  <text x="731" y="180" class="txt-sm" style="font-size:10.7px">gasto residual.</text>
+  <rect x="720.0" y="194.0" width="154.0" height="55.0" rx="10" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.4"/><rect x="720.0" y="200.0" width="4.5" height="43.0" rx="2.2" fill="#047857"/>
+  <text x="731" y="212" class="bold" style="font-size:11.8px">Leer el dato bien</text>
+  <text x="731" y="228" class="txt-sm" style="font-size:10.7px">Distinguir cero de</text>
+  <text x="731" y="242" class="txt-sm" style="font-size:10.7px">dato no importado.</text>
+  <rect x="720.0" y="256.0" width="154.0" height="55.0" rx="10" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1.4"/><rect x="720.0" y="262.0" width="4.5" height="43.0" rx="2.2" fill="#047857"/>
+  <text x="731" y="274" class="bold" style="font-size:11.8px">Corregir catálogo</text>
+  <text x="731" y="290" class="txt-sm" style="font-size:10.7px">Detectar SKUs y</text>
+  <text x="731" y="304" class="txt-sm" style="font-size:10.7px">URLs en conflicto.</text>
+  <circle cx="222" cy="172" r="11" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.5"/>
+  <polyline points="219.5,167.5 224.5,172 219.5,176.5" fill="none" stroke="#1D4ED8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="474" cy="172" r="11" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5"/>
+  <polyline points="471.5,167.5 476.5,172 471.5,176.5" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="698" cy="172" r="11" fill="#EEF2FF" stroke="#4338CA" stroke-width="1.5"/>
+  <polyline points="695.5,167.5 700.5,172 695.5,176.5" fill="none" stroke="#4338CA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

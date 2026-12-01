@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Synthetic rack server or switch main illustration">
+  <rect width="800" height="600" rx="32" fill="#f1f5f9"/>
+  <rect x="85" y="160" width="630" height="125" rx="18" fill="#1e293b" stroke="#0f172a" stroke-width="8"/>
+  <rect x="85" y="315" width="630" height="125" rx="18" fill="#1e293b" stroke="#0f172a" stroke-width="8"/>
+  <circle cx="145" cy="222" r="14" fill="#22c55e"/>
+  <circle cx="195" cy="222" r="14" fill="#38bdf8"/>
+  <rect x="260" y="202" width="400" height="40" rx="8" fill="#334155"/>
+  <circle cx="145" cy="377" r="14" fill="#22c55e"/>
+  <circle cx="195" cy="377" r="14" fill="#f59e0b"/>
+  <rect x="260" y="357" width="400" height="40" rx="8" fill="#334155"/>
+</svg>

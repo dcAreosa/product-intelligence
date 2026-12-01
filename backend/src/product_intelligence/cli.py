@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import json
 import sys
 from datetime import date
 from decimal import Decimal
@@ -367,6 +368,7 @@ def _build_woo_config(
         )
 
     canonical_hosts, local_hosts = settings.resolve_woo_hosts(source)
+    media_delivery_host = settings.resolve_woo_media_delivery_host(source)
     return WooCommerceSourceConfig(
         source_code=source_code,
         source_name=source_name,
@@ -380,6 +382,7 @@ def _build_woo_config(
         verify_ssl=verify_ssl if verify_ssl is not None else settings.woo_verify_ssl,
         canonical_hosts=canonical_hosts,
         local_hosts=local_hosts,
+        media_delivery_host=media_delivery_host,
     )
 
 
@@ -945,12 +948,24 @@ async def _run_configure_source_hosts(
     source_code: str,
     canonical_hosts: list[str],
     local_hosts: list[str],
+    media_delivery_host: str | None = None,
+    clear_media_delivery_host: bool = False,
     use_configured_defaults: bool = False,
 ) -> int:
+    from product_intelligence.domain.products import normalize_media_host
+
     settings = get_settings()
     configure_logging(settings.log_level)
     resolved_canon = list(dict.fromkeys(h.strip().lower() for h in canonical_hosts if h.strip()))
     resolved_local = list(dict.fromkeys(h.strip().lower() for h in local_hosts if h.strip()))
+    try:
+        resolved_media_host = (
+            normalize_media_host(media_delivery_host) if media_delivery_host is not None else None
+        )
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
     if use_configured_defaults:
         default_canon, default_local = settings.resolve_woo_hosts(source_code)
         for host in default_canon:
@@ -959,6 +974,8 @@ async def _run_configure_source_hosts(
         for host in default_local:
             if host not in resolved_local:
                 resolved_local.append(host)
+        if resolved_media_host is None and not clear_media_delivery_host:
+            resolved_media_host = settings.resolve_woo_media_delivery_host(source_code)
 
     db_manager = DatabaseManager(settings.database_url)
     try:
@@ -977,11 +994,61 @@ async def _run_configure_source_hosts(
                 row.local_hosts = list(
                     dict.fromkeys([*(str(h).lower() for h in row.local_hosts), *resolved_local])
                 )
+            if clear_media_delivery_host:
+                row.media_delivery_host = None
+            elif resolved_media_host is not None:
+                row.media_delivery_host = resolved_media_host
             print(
                 f"Configured hosts for '{source_code}': "
-                f"canonical_hosts={row.canonical_hosts}, local_hosts={row.local_hosts}"
+                f"canonical_hosts={row.canonical_hosts}, "
+                f"local_hosts={row.local_hosts}, "
+                f"media_delivery_host={row.media_delivery_host}"
             )
         return 0
+    finally:
+        await db_manager.dispose()
+
+
+async def _run_backfill_product_images(
+    *,
+    source_code: str | None,
+    dry_run: bool,
+    batch_size: int,
+) -> int:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    db_manager = DatabaseManager(settings.database_url)
+    try:
+        repo = SqlAlchemyProductIngestionRepository(db_manager.session_factory)
+        target_source = (
+            None if (source_code is None or source_code.lower() == "all") else source_code
+        )
+        report = await repo.backfill_product_images(
+            source_code=target_source,
+            dry_run=dry_run,
+            batch_size=batch_size,
+        )
+        print(
+            json.dumps(
+                {
+                    "dry_run": report.dry_run,
+                    "source_codes": list(report.source_codes),
+                    "eligible": report.eligible_count,
+                    "populated": report.populated_count,
+                    "unchanged": report.unchanged_count,
+                    "cleared": report.cleared_count,
+                    "missing": report.missing_count,
+                    "invalid": report.invalid_count,
+                    "failed": report.failed_count,
+                    "hashes_updated": report.hashes_updated_count,
+                },
+                indent=2,
+            )
+        )
+        return 0 if report.failed_count == 0 else 1
+    except (LookupError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
     finally:
         await db_manager.dispose()
 
@@ -1325,15 +1392,46 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg_hosts_parser = subparsers.add_parser(
         "configure-source-hosts",
-        help="Update canonical/local host configuration on an existing source_systems row.",
+        help="Update canonical/local/media host configuration on an existing source_systems row.",
     )
     cfg_hosts_parser.add_argument("--source-code", required=True)
     cfg_hosts_parser.add_argument("--canonical-host", action="append", default=[])
     cfg_hosts_parser.add_argument("--local-host", action="append", default=[])
     cfg_hosts_parser.add_argument(
+        "--media-delivery-host",
+        default=None,
+        help="Explicit bare host[:port] used to rewrite local_hosts media URLs.",
+    )
+    cfg_hosts_parser.add_argument(
+        "--clear-media-delivery-host",
+        action="store_true",
+        help="Clear media_delivery_host so local media URLs are preserved without rewriting.",
+    )
+    cfg_hosts_parser.add_argument(
         "--use-configured-defaults",
         action="store_true",
         help="Merge hosts configured in Settings for supported store codes.",
+    )
+
+    backfill_images_parser = subparsers.add_parser(
+        "backfill-product-images",
+        help="Idempotently backfill normalized primary image columns from stored raw_payloads.",
+    )
+    backfill_images_parser.add_argument(
+        "--source-code",
+        default="all",
+        help="Target source_systems.code or 'all' (default: all).",
+    )
+    backfill_images_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Read-only preview without writing to PostgreSQL.",
+    )
+    backfill_images_parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=500,
+        help="Bounded transaction batch size (default: 500).",
     )
 
     eval_ai_parser = subparsers.add_parser(
@@ -1484,7 +1582,17 @@ def main(argv: list[str] | None = None) -> int:
                 source_code=args.source_code,
                 canonical_hosts=args.canonical_host,
                 local_hosts=args.local_host,
+                media_delivery_host=args.media_delivery_host,
+                clear_media_delivery_host=args.clear_media_delivery_host,
                 use_configured_defaults=args.use_configured_defaults,
+            )
+        )
+    if args.command == "backfill-product-images":
+        return asyncio.run(
+            _run_backfill_product_images(
+                source_code=args.source_code,
+                dry_run=args.dry_run,
+                batch_size=args.batch_size,
             )
         )
     if args.command == "evaluate-ai-analyst":

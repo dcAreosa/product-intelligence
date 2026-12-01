@@ -382,6 +382,8 @@ class MatchCandidateView:
     right_title: str
     right_canonical_id: int
     updated_at: datetime
+    left_primary_thumbnail_url: str | None = None
+    right_primary_thumbnail_url: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

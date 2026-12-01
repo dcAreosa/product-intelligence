@@ -17,6 +17,7 @@ import {
 import { useUnifiedProductsQuery } from "../../query/useProductQueries";
 import { MAX_COMPARE_PRODUCTS } from "../../routing/urlState";
 import { SemanticPill } from "../analytical/SemanticPill";
+import { ProductThumbnail } from "../products/ProductThumbnail";
 
 export interface CompareProductPickerProps {
   mode: "multi" | "single";
@@ -186,24 +187,37 @@ export function CompareProductPicker({
                     border: "1px solid var(--mantine-color-default-border)",
                   }}
                 >
-                  <Stack gap={1} style={{ minWidth: 0, flex: "1 1 200px" }}>
-                    <Text size="xs" fw={600} lineClamp={1}>
-                      {titleDecoded}
-                    </Text>
-                    <Group gap={6} wrap="wrap">
-                      <Text size="xs" ff="monospace" c="dimmed">
-                        {item.sku ?? "NO-SKU"} · #{item.external_id}
+                  <Group
+                    gap="xs"
+                    wrap="nowrap"
+                    align="center"
+                    style={{ minWidth: 0, flex: "1 1 200px" }}
+                  >
+                    <ProductThumbnail
+                      src={item.primary_thumbnail_url}
+                      size={40}
+                      decorative
+                      testId={`picker-thumb-${item.source_product_id}`}
+                    />
+                    <Stack gap={1} style={{ minWidth: 0, flex: 1 }}>
+                      <Text size="xs" fw={600} lineClamp={1}>
+                        {titleDecoded}
                       </Text>
-                      <Text size="xs" c="dimmed" className="pip-tabular">
-                        ·{" "}
-                        {formatAnalyticalValue(
-                          item.price_amount,
-                          "currency",
-                          item.currency,
-                        )}
-                      </Text>
-                    </Group>
-                  </Stack>
+                      <Group gap={6} wrap="wrap">
+                        <Text size="xs" ff="monospace" c="dimmed">
+                          {item.sku ?? "NO-SKU"} · #{item.external_id}
+                        </Text>
+                        <Text size="xs" c="dimmed" className="pip-tabular">
+                          ·{" "}
+                          {formatAnalyticalValue(
+                            item.price_amount,
+                            "currency",
+                            item.currency,
+                          )}
+                        </Text>
+                      </Group>
+                    </Stack>
+                  </Group>
                   {atMax && !isSelected ? (
                     <Tooltip
                       label={`Maximum ${MAX_COMPARE_PRODUCTS} products selected`}

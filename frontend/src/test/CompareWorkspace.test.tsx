@@ -1068,4 +1068,196 @@ describe("Phase 8B.3 Compare & Cohort Workspace integration", () => {
       expect(cohortBodies.some((b) => b.exclude_target === true)).toBe(true);
     });
   });
+
+  it("renders strictly primary_thumbnail_url in comparison column headers and picker rows with fallback for missing images", async () => {
+    fetchSpy.mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/health/live"))
+        return jsonResponse({ status: "ok" });
+      if (url.includes("/api/v1/health/ready"))
+        return jsonResponse({ status: "ready", database: "ok" });
+      if (url.includes("/api/v1/intelligence/context"))
+        return jsonResponse(CONTEXT_EU);
+      if (url.includes("/api/v1/intelligence/products?")) {
+        return jsonResponse({
+          items: [
+            {
+              canonical_product_id: 1,
+              source_product_id: 10,
+              source_code: "demo_store_eu",
+              external_id: "9001",
+              sku: "DEMO-PRO-001",
+              title: "Workstation Pro 14",
+              price_amount: "399.00",
+              currency: "EUR",
+              stock_status: "instock",
+              primary_image_url: "/demo-images/full-never-used-in-picker.svg",
+              primary_thumbnail_url: "/demo-images/thumb-laptop.svg",
+            },
+            {
+              canonical_product_id: 2,
+              source_product_id: 20,
+              source_code: "demo_store_eu",
+              external_id: "9002",
+              sku: "DEMO-NO-IMG",
+              title: "No-Image Dock",
+              price_amount: "89.00",
+              currency: "EUR",
+              stock_status: "instock",
+              primary_image_url: null,
+              primary_thumbnail_url: null,
+            },
+          ],
+          total: 2,
+          page: 1,
+          page_size: 8,
+          total_pages: 1,
+        });
+      }
+      if (url.includes("/api/v1/intelligence/comparisons/products")) {
+        return jsonResponse({
+          source_code: "demo_store_eu",
+          gsc_property_code: "demo-gsc-eu",
+          ga4_property_code: "demo-ga4-eu",
+          ads_account_code: "demo-ads-eu",
+          date_from: "2026-11-01",
+          date_to: "2026-11-28",
+          previous_date_from: null,
+          previous_date_to: null,
+          selected_metric_ids: ["woo_price", "woo_stock_status"],
+          metric_definitions: REGISTRY_SUBSET,
+          products: [
+            {
+              canonical_product_id: 1,
+              canonical_title: "Workstation Pro 14",
+              canonical_slug: "workstation-pro-14",
+              confirmed_member_count: 1,
+              source_product_id: 10,
+              source_code: "demo_store_eu",
+              source_name: "Demo EU",
+              scope_kind: "canonical_group",
+              external_id: "9001",
+              sku: "DEMO-PRO-001",
+              category_name: "Refurbished Laptops",
+              status: "publish",
+              price_amount: "399.00",
+              regular_price_amount: "399.00",
+              sale_price_amount: null,
+              currency: "EUR",
+              stock_status: "instock",
+              stock_quantity: 14,
+              permalink: null,
+              primary_image_url: "/demo-images/full-never-used-in-compare.svg",
+              primary_thumbnail_url: "/demo-images/thumb-laptop.svg",
+              primary_image_alt: "Workstation Pro 14",
+              primary_image_external_id: "501",
+              source_modified_at: "2026-11-23T09:00:00Z",
+              last_seen_at: "2026-11-23T09:00:00Z",
+              localized_url_count: 1,
+              genuine_translation_languages: ["es"],
+              fallback_only_languages: [],
+              current: {
+                date_from: "2026-11-01",
+                date_to: "2026-11-28",
+                metrics: { woo_price: "399.00", woo_stock_status: "instock" },
+                gsc_availability: AVAIL_OK,
+                ga4_availability: AVAIL_OK,
+                ads_availability: AVAIL_OK,
+                gsc_daily_trend: [],
+                ga4_daily_trend: [],
+                ads_daily_trend: [],
+                ambiguous_sku_withheld: false,
+                ambiguous_note: null,
+                ads_ambiguous_sku_withheld: false,
+                ads_ambiguous_note: null,
+                insufficient_evidence_reasons: [],
+              },
+              previous: null,
+              period_deltas: [],
+              reference_deltas: [],
+            },
+            {
+              canonical_product_id: 2,
+              canonical_title: "No-Image Dock",
+              canonical_slug: "no-image-dock",
+              confirmed_member_count: 1,
+              source_product_id: 20,
+              source_code: "demo_store_eu",
+              source_name: "Demo EU",
+              scope_kind: "canonical_group",
+              external_id: "9002",
+              sku: "DEMO-NO-IMG",
+              category_name: "Accessories",
+              status: "publish",
+              price_amount: "89.00",
+              regular_price_amount: "89.00",
+              sale_price_amount: null,
+              currency: "EUR",
+              stock_status: "instock",
+              stock_quantity: 5,
+              permalink: null,
+              primary_image_url: null,
+              primary_thumbnail_url: null,
+              primary_image_alt: null,
+              primary_image_external_id: null,
+              source_modified_at: "2026-11-23T09:00:00Z",
+              last_seen_at: "2026-11-23T09:00:00Z",
+              localized_url_count: 1,
+              genuine_translation_languages: ["es"],
+              fallback_only_languages: [],
+              current: {
+                date_from: "2026-11-01",
+                date_to: "2026-11-28",
+                metrics: { woo_price: "89.00", woo_stock_status: "instock" },
+                gsc_availability: AVAIL_OK,
+                ga4_availability: AVAIL_OK,
+                ads_availability: AVAIL_OK,
+                gsc_daily_trend: [],
+                ga4_daily_trend: [],
+                ads_daily_trend: [],
+                ambiguous_sku_withheld: false,
+                ambiguous_note: null,
+                ads_ambiguous_sku_withheld: false,
+                ads_ambiguous_note: null,
+                insufficient_evidence_reasons: [],
+              },
+              previous: null,
+              period_deltas: [],
+              reference_deltas: [],
+            },
+          ],
+          window_coverage: WINDOW_COVERAGE,
+          quality: QUALITY,
+        });
+      }
+      return jsonResponse({ detail: "Not found" }, 404);
+    });
+
+    render(
+      <AppShellProviders queryClient={createPipQueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            "/compare?mode=products&store=demo_store_eu&from=2026-11-01&to=2026-11-28&ids=1,2",
+          ]}
+        >
+          <PipRoutes />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    const thumb1 = await screen.findByTestId("compare-col-thumb-1");
+    const thumb2 = screen.getByTestId("compare-col-thumb-2");
+    const img1 = thumb1.querySelector("img");
+    expect(img1).not.toBeNull();
+    expect(img1?.getAttribute("src")).toBe("/demo-images/thumb-laptop.svg");
+    expect(thumb2.querySelector("img")).toBeNull();
+
+    // Ensure full-res URL is never requested in comparison headers or picker rows
+    const allImgs = Array.from(document.querySelectorAll("img"));
+    expect(
+      allImgs.some((img) =>
+        (img.getAttribute("src") ?? "").includes("full-never-used"),
+      ),
+    ).toBe(false);
+  });
 });

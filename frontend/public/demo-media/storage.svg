@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Synthetic storage SSD main illustration">
+  <rect width="800" height="600" rx="32" fill="#f1f5f9"/>
+  <rect x="195" y="105" width="410" height="390" rx="30" fill="#0f172a" stroke="#334155" stroke-width="8"/>
+  <rect x="240" y="150" width="320" height="230" rx="18" fill="#1e293b"/>
+  <rect x="280" y="195" width="240" height="38" rx="8" fill="#10b981"/>
+  <rect x="280" y="264" width="170" height="22" rx="6" fill="#94a3b8"/>
+  <rect x="280" y="308" width="130" height="22" rx="6" fill="#64748b"/>
+  <rect x="270" y="425" width="110" height="28" rx="4" fill="#f59e0b"/>
+  <rect x="405" y="425" width="125" height="28" rx="4" fill="#f59e0b"/>
+</svg>

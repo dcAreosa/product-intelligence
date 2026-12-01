@@ -23,6 +23,7 @@ import type { CandidateStatus, MatchCandidateItem } from "../api/observability";
 import { AnalyticalState } from "../components/analytical/AnalyticalState";
 import { SemanticPill } from "../components/analytical/SemanticPill";
 import type { PipShellOutletContext } from "../components/layout/PipAppShell";
+import { ProductThumbnail } from "../components/products/ProductThumbnail";
 import { CandidateCliHelper } from "../components/stewardship/CandidateCliHelper";
 import {
   decodeHtmlEntities,
@@ -768,6 +769,11 @@ export function StewardshipPage() {
                 command below to accept, reject, or split links safely outside
                 the browser.
               </Text>
+              <Text size="xs" c="dimmed">
+                Product thumbnails are visual aids only — identical photographs
+                do not establish SKU equivalence across refurbished
+                configurations.
+              </Text>
             </Stack>
             <SemanticPill tone="neutral">
               {totalCandidates} matching{" "}
@@ -970,26 +976,40 @@ export function StewardshipPage() {
                           <Group
                             justify="space-between"
                             align="flex-start"
+                            wrap="nowrap"
                             gap="xs"
                           >
-                            <Stack gap={2}>
-                              <Group gap={6}>
-                                <SemanticPill tone="neutral">
-                                  Left · {cand.left_source_code}
-                                </SemanticPill>
-                                <Text size="xs" c="dimmed" ff="monospace">
-                                  ext #{cand.left_external_id} · canon #
-                                  {cand.left_canonical_id}
+                            <Group
+                              gap="xs"
+                              wrap="nowrap"
+                              align="flex-start"
+                              style={{ minWidth: 0 }}
+                            >
+                              <ProductThumbnail
+                                src={cand.left_primary_thumbnail_url}
+                                size={52}
+                                decorative
+                                testId={`candidate-left-thumb-${cand.id}`}
+                              />
+                              <Stack gap={2} style={{ minWidth: 0 }}>
+                                <Group gap={6} wrap="wrap">
+                                  <SemanticPill tone="neutral">
+                                    Left · {cand.left_source_code}
+                                  </SemanticPill>
+                                  <Text size="xs" c="dimmed" ff="monospace">
+                                    ext #{cand.left_external_id} · canon #
+                                    {cand.left_canonical_id}
+                                  </Text>
+                                </Group>
+                                <Text size="xs" fw={600}>
+                                  {decodeHtmlEntities(cand.left_title)}
                                 </Text>
-                              </Group>
-                              <Text size="xs" fw={600}>
-                                {decodeHtmlEntities(cand.left_title)}
-                              </Text>
-                              <Text size="xs" c="dimmed" ff="monospace">
-                                SKU: {cand.left_sku ?? "—"} (source_product #
-                                {cand.left_id})
-                              </Text>
-                            </Stack>
+                                <Text size="xs" c="dimmed" ff="monospace">
+                                  SKU: {cand.left_sku ?? "—"} (source_product #
+                                  {cand.left_id})
+                                </Text>
+                              </Stack>
+                            </Group>
                             <Anchor
                               component={Link}
                               to={buildHref(
@@ -999,7 +1019,7 @@ export function StewardshipPage() {
                               state={stewardshipReturnState}
                               size="xs"
                               fw={600}
-                              style={{ color: linkColor }}
+                              style={{ color: linkColor, flexShrink: 0 }}
                             >
                               Inspect
                             </Anchor>
@@ -1010,26 +1030,40 @@ export function StewardshipPage() {
                           <Group
                             justify="space-between"
                             align="flex-start"
+                            wrap="nowrap"
                             gap="xs"
                           >
-                            <Stack gap={2}>
-                              <Group gap={6}>
-                                <SemanticPill tone="neutral">
-                                  Right · {cand.right_source_code}
-                                </SemanticPill>
-                                <Text size="xs" c="dimmed" ff="monospace">
-                                  ext #{cand.right_external_id} · canon #
-                                  {cand.right_canonical_id}
+                            <Group
+                              gap="xs"
+                              wrap="nowrap"
+                              align="flex-start"
+                              style={{ minWidth: 0 }}
+                            >
+                              <ProductThumbnail
+                                src={cand.right_primary_thumbnail_url}
+                                size={52}
+                                decorative
+                                testId={`candidate-right-thumb-${cand.id}`}
+                              />
+                              <Stack gap={2} style={{ minWidth: 0 }}>
+                                <Group gap={6} wrap="wrap">
+                                  <SemanticPill tone="neutral">
+                                    Right · {cand.right_source_code}
+                                  </SemanticPill>
+                                  <Text size="xs" c="dimmed" ff="monospace">
+                                    ext #{cand.right_external_id} · canon #
+                                    {cand.right_canonical_id}
+                                  </Text>
+                                </Group>
+                                <Text size="xs" fw={600}>
+                                  {decodeHtmlEntities(cand.right_title)}
                                 </Text>
-                              </Group>
-                              <Text size="xs" fw={600}>
-                                {decodeHtmlEntities(cand.right_title)}
-                              </Text>
-                              <Text size="xs" c="dimmed" ff="monospace">
-                                SKU: {cand.right_sku ?? "—"} (source_product #
-                                {cand.right_id})
-                              </Text>
-                            </Stack>
+                                <Text size="xs" c="dimmed" ff="monospace">
+                                  SKU: {cand.right_sku ?? "—"} (source_product #
+                                  {cand.right_id})
+                                </Text>
+                              </Stack>
+                            </Group>
                             <Anchor
                               component={Link}
                               to={buildHref(
@@ -1039,7 +1073,7 @@ export function StewardshipPage() {
                               state={stewardshipReturnState}
                               size="xs"
                               fw={600}
-                              style={{ color: linkColor }}
+                              style={{ color: linkColor, flexShrink: 0 }}
                             >
                               Inspect
                             </Anchor>

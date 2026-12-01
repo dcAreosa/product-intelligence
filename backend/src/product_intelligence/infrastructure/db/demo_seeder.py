@@ -257,9 +257,23 @@ def _make_source_product(
     stock_quantity: int | None,
     category_name: str,
     permalink: str,
+    primary_image_url: str | None = None,
+    primary_thumbnail_url: str | None = None,
+    primary_image_alt: str | None = None,
+    primary_image_external_id: str | None = None,
 ) -> SourceProductModel:
     status_lit: ProductStatus = "publish"
     type_lit: ProductType = "simple"
+    raw_images: list[dict[str, object]] = []
+    if primary_image_url is not None or primary_thumbnail_url is not None:
+        raw_images.append(
+            {
+                "id": primary_image_external_id or f"demo-img-{external_id}",
+                "src": primary_image_url or "",
+                "thumbnail": primary_thumbnail_url or "",
+                "alt": primary_image_alt or "",
+            }
+        )
     return SourceProductModel(
         source_system_id=source_system_id,
         canonical_product_id=canonical_product_id,
@@ -290,6 +304,10 @@ def _make_source_product(
         attributes=None,
         category_name=category_name,
         permalink=permalink,
+        primary_image_url=primary_image_url,
+        primary_thumbnail_url=primary_thumbnail_url,
+        primary_image_alt=primary_image_alt,
+        primary_image_external_id=primary_image_external_id,
         source_modified_at=DEMO_SEED_TIMESTAMP,
         is_active=True,
         content_hash=compute_product_content_hash(
@@ -305,11 +323,16 @@ def _make_source_product(
             stock_quantity=stock_quantity,
             category_name=category_name,
             permalink=permalink,
+            primary_image_url=primary_image_url,
+            primary_thumbnail_url=primary_thumbnail_url,
+            primary_image_alt=primary_image_alt,
+            primary_image_external_id=primary_image_external_id,
         ),
         raw_payload={
             "id": external_id,
             "sku": sku,
             "name": title,
+            "images": raw_images,
             "synthetic_demo": True,
         },
         first_seen_at=DEMO_SEED_TIMESTAMP,
@@ -590,6 +613,60 @@ async def seed_offline_demo_dataset(
         category_links_count = 0
         history_rows_count = 0
 
+        demo_media_by_key: dict[str, tuple[str | None, str | None, str | None, str | None]] = {
+            "eu_pro_1": (
+                "/demo-media/laptop.svg",
+                "/demo-media/laptop-thumb.svg",
+                "Demo Pro Workstation 14 synthetic laptop illustration",
+                "demo-img-9001",
+            ),
+            "eu_pro_2": (
+                "/demo-media/laptop.svg",
+                "/demo-media/laptop-thumb.svg",
+                "Demo Ultrabook 13 synthetic laptop illustration",
+                "demo-img-9002",
+            ),
+            "eu_zero": (
+                "/demo-media/server.svg",
+                "/demo-media/server-thumb.svg",
+                "Demo Managed Switch 24P synthetic rack illustration",
+                "demo-img-9003",
+            ),
+            # Intentionally missing image metadata (exercises missing-image fallback)
+            "eu_nosku": (None, None, None, None),
+            "eu_ssd_sas": (
+                "/demo-media/storage.svg",
+                "/demo-media/storage-thumb.svg",
+                "Demo Enterprise SSD 480GB synthetic storage illustration",
+                "demo-img-9005",
+            ),
+            "eu_ssd_nvme": (
+                "/demo-media/storage.svg",
+                "/demo-media/storage-thumb.svg",
+                "Demo Enterprise SSD 480GB synthetic storage illustration",
+                "demo-img-9006",
+            ),
+            "eu_conflict": (
+                "/demo-media/desktop.svg",
+                "/demo-media/desktop-thumb.svg",
+                "Demo Xeon Tower T5 synthetic workstation illustration",
+                "demo-img-9007",
+            ),
+            # Missing thumbnail with valid main image (exercises strict thumbnail policy)
+            "eu_curr_legacy": (
+                "/demo-media/dock.svg",
+                None,
+                "Demo Thin Client M2 synthetic compact hardware illustration",
+                "demo-img-9008",
+            ),
+            "us_pro_1": (
+                "/demo-media/monitor.svg",
+                "/demo-media/monitor-thumb.svg",
+                "Demo Pro Workstation 14 US synthetic display illustration",
+                "demo-img-9501",
+            ),
+        }
+
         for spec in product_specs:
             canonical = CanonicalProductModel(
                 canonical_slug=f"demo-{spec['key']}-{spec['ext']}",
@@ -598,6 +675,9 @@ async def seed_offline_demo_dataset(
             session.add(canonical)
             await session.flush()
 
+            img_url, thumb_url, img_alt, img_ext_id = demo_media_by_key.get(
+                spec["key"], (None, None, None, None)
+            )
             sp = _make_source_product(
                 source_system_id=spec["source_id"],
                 canonical_product_id=canonical.id,
@@ -613,6 +693,10 @@ async def seed_offline_demo_dataset(
                 stock_quantity=spec["stock_qty"],
                 category_name=spec["category_name"],
                 permalink=spec["permalink"],
+                primary_image_url=img_url,
+                primary_thumbnail_url=thumb_url,
+                primary_image_alt=img_alt,
+                primary_image_external_id=img_ext_id,
             )
             session.add(sp)
             await session.flush()

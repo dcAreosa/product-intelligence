@@ -14,3 +14,11 @@ Currently, base images use minor-pinned tags (`python:3.13-slim`, `node:22-alpin
 
 - **Development**: Minor-pinned tags + locked `uv.lock` (`uv sync --frozen`) and `pnpm-lock.yaml` (`pnpm install --frozen-lockfile`) keep builds fast and deterministic for application dependencies.
 - **Production releases**: Pin base images by immutable SHA-256 digest (`FROM python:3.13-slim@sha256:...`) and rebuild on a scheduled cadence (e.g., weekly or on CVE advisories) to pick up OS-level security patches without unreviewed drift.
+
+## 3. Approved Remote Media Origins (`FRONTEND_CSP_IMG_ORIGINS`)
+The containerized frontend renders `/etc/nginx/conf.d/default.conf` from `frontend/nginx.conf.template` using Nginx's built-in `envsubst` restricted via `NGINX_ENVSUBST_FILTER=FRONTEND_CSP_IMG_ORIGINS`:
+
+- **Restrictive default (offline / demo / CI):** `FRONTEND_CSP_IMG_ORIGINS=""` produces `img-src 'self' data: ;` so external image hosts remain blocked by default.
+- **Enabling approved storefront media:** Set space-separated explicit HTTPS origins in `.env` (for example, `FRONTEND_CSP_IMG_ORIGINS="https://store-a.example https://store-b.example"`).
+- **Fail-closed startup validation:** `/docker-entrypoint.d/15-validate-csp-origins.sh` rejects wildcards (`*`, `https:`), non-HTTPS schemes, paths, queries, or CSP syntax characters before Nginx starts.
+- **Per-store media delivery host:** Configure `source_systems.media_delivery_host` explicitly via `configure-source-hosts --source-code <code> --media-delivery-host <host>` (or `WOO_<STORE>_MEDIA_DELIVERY_HOST`) when rewriting local DDEV snapshot URLs to a public host; run `backfill-product-images --source-code <code> --dry-run` before applying.

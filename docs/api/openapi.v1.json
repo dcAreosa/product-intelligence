@@ -3785,6 +3785,50 @@
             ],
             "title": "Price Amount"
           },
+          "primary_image_alt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image Alt"
+          },
+          "primary_image_external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image External Id"
+          },
+          "primary_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image Url"
+          },
+          "primary_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Thumbnail Url"
+          },
           "reference_deltas": {
             "default": [],
             "items": {
@@ -5844,6 +5888,17 @@
             "title": "Left Id",
             "type": "integer"
           },
+          "left_primary_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left Primary Thumbnail Url"
+          },
           "left_sku": {
             "anyOf": [
               {
@@ -5874,6 +5929,17 @@
           "right_id": {
             "title": "Right Id",
             "type": "integer"
+          },
+          "right_primary_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right Primary Thumbnail Url"
           },
           "right_sku": {
             "anyOf": [
@@ -7734,6 +7800,50 @@
             ],
             "title": "Price Amount"
           },
+          "primary_image_alt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image Alt"
+          },
+          "primary_image_external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image External Id"
+          },
+          "primary_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image Url"
+          },
+          "primary_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Thumbnail Url"
+          },
           "product_type": {
             "enum": [
               "simple",
@@ -8632,6 +8742,50 @@
             ],
             "title": "Price Amount"
           },
+          "primary_image_alt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image Alt"
+          },
+          "primary_image_external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image External Id"
+          },
+          "primary_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image Url"
+          },
+          "primary_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Thumbnail Url"
+          },
           "regular_price_amount": {
             "anyOf": [
               {
@@ -9122,6 +9276,50 @@
             ],
             "title": "Price Amount"
           },
+          "primary_image_alt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image Alt"
+          },
+          "primary_image_external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image External Id"
+          },
+          "primary_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Image Url"
+          },
+          "primary_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Thumbnail Url"
+          },
           "sku": {
             "anyOf": [
               {
@@ -9455,7 +9653,7 @@
   },
   "info": {
     "title": "Product Intelligence Platform",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "openapi": "3.1.0",
   "paths": {

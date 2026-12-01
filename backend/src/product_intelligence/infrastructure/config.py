@@ -116,11 +116,13 @@ class Settings(BaseSettings):
     woo_zoca_consumer_secret: str | None = Field(default=None)
     woo_zoca_canonical_hosts: str = Field(default="zoca.es,www.zoca.es")
     woo_zoca_local_hosts: str = Field(default="zoca-local.ddev.site")
+    woo_zoca_media_delivery_host: str | None = Field(default=None)
     woo_digalco_base_url: str | None = Field(default=None)
     woo_digalco_consumer_key: str | None = Field(default=None)
     woo_digalco_consumer_secret: str | None = Field(default=None)
     woo_digalco_canonical_hosts: str = Field(default="digalco.com")
     woo_digalco_local_hosts: str = Field(default="digalco-local.ddev.site")
+    woo_digalco_media_delivery_host: str | None = Field(default=None)
     woo_verify_ssl: bool = Field(default=True)
     woo_timeout_seconds: float = Field(default=20.0, gt=0.0)
     woo_per_page: int = Field(default=50, ge=1, le=100)
@@ -140,6 +142,24 @@ class Settings(BaseSettings):
         if pair is None:
             raise ValueError(f"Unsupported WooCommerce source: {source}")
         return _parse_host_list(pair[0]), _parse_host_list(pair[1])
+
+    def resolve_woo_media_delivery_host(self, source: str) -> str | None:
+        """Return optional explicit media_delivery_host configured for a WooCommerce store."""
+        mapping: dict[str, str | None] = {
+            "zoca": self.woo_zoca_media_delivery_host,
+            "zoca_woocommerce": self.woo_zoca_media_delivery_host,
+            "digalco": self.woo_digalco_media_delivery_host,
+            "digalco_woocommerce": self.woo_digalco_media_delivery_host,
+        }
+        key = source.strip().lower()
+        if key not in mapping:
+            raise ValueError(f"Unsupported WooCommerce source: {source}")
+        raw = mapping[key]
+        if raw is None or not raw.strip():
+            return None
+        from product_intelligence.domain.products import normalize_media_host
+
+        return normalize_media_host(raw)
 
     ga4_credentials_path: str | None = Field(default=None)
     ga4_credentials_json: str | None = Field(default=None)

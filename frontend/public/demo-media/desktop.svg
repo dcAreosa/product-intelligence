@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Synthetic workstation tower main illustration">
+  <rect width="800" height="600" rx="32" fill="#f1f5f9"/>
+  <rect x="270" y="70" width="260" height="460" rx="22" fill="#1e293b" stroke="#0f172a" stroke-width="8"/>
+  <rect x="310" y="120" width="180" height="34" rx="6" fill="#334155"/>
+  <rect x="310" y="174" width="180" height="34" rx="6" fill="#334155"/>
+  <circle cx="465" cy="262" r="14" fill="#38bdf8"/>
+  <rect x="310" y="325" width="180" height="150" rx="10" fill="#0f172a"/>
+  <line x1="335" y1="362" x2="465" y2="362" stroke="#475569" stroke-width="10" stroke-linecap="round"/>
+  <line x1="335" y1="400" x2="465" y2="400" stroke="#475569" stroke-width="10" stroke-linecap="round"/>
+  <line x1="335" y1="438" x2="465" y2="438" stroke="#475569" stroke-width="10" stroke-linecap="round"/>
+</svg>

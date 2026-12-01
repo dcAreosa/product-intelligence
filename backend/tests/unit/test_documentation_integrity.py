@@ -11,7 +11,7 @@ OPENAPI_PATH = REPO_ROOT / "docs" / "api" / "openapi.v1.json"
 
 _MARKDOWN_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
 _BACKTICK_REPO_PATH_RE = re.compile(
-    r"`((?:backend|frontend|docs/architecture|docs/engineering|docs/adr|docs/testing|docs/api|scripts|\.github)/[A-Za-z0-9_.\-/]+)`"
+    r"`((?:backend|frontend|docs/architecture|docs/engineering|docs/adr|docs/testing|docs/api|docs/project-atlas|scripts|\.github)/[A-Za-z0-9_.\-/]+)`"
 )
 _BACKTICK_LAYER_PY_PATH_RE = re.compile(
     r"`((?:domain|application|infrastructure|api)/[A-Za-z0-9_.\-/]+\.py)`"
@@ -52,6 +52,11 @@ DOC_FILES: list[Path] = sorted(
         *(REPO_ROOT / "docs" / "engineering").glob("*.md"),
         *(REPO_ROOT / "docs" / "adr").glob("*.md"),
         *(REPO_ROOT / "docs" / "testing").glob("*.md"),
+        *(
+            (REPO_ROOT / "docs" / "project-atlas").rglob("*.md")
+            if (REPO_ROOT / "docs" / "project-atlas").exists()
+            else []
+        ),
     ]
 )
 

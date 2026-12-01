@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Synthetic docking station illustration">
+  <rect width="320" height="240" rx="16" fill="#f1f5f9"/>
+  <rect x="52" y="96" width="216" height="58" rx="12" fill="#1e293b" stroke="#0f172a" stroke-width="4"/>
+  <rect x="76" y="118" width="28" height="12" rx="3" fill="#38bdf8"/>
+  <rect x="116" y="118" width="28" height="12" rx="3" fill="#64748b"/>
+  <rect x="156" y="118" width="28" height="12" rx="3" fill="#64748b"/>
+  <circle cx="228" cy="124" r="7" fill="#22c55e"/>
+</svg>

@@ -1,13 +1,17 @@
 import {
   Alert,
   Anchor,
+  Box,
   Button,
   Group,
+  Modal,
   Paper,
   Select,
   Stack,
   Text,
   Title,
+  Tooltip,
+  UnstyledButton,
   useComputedColorScheme,
 } from "@mantine/core";
 import {
@@ -16,9 +20,11 @@ import {
   CalendarRange,
   ExternalLink,
   GitCompareArrows,
+  ImageOff,
   Info,
   ShieldAlert,
   Sparkles,
+  ZoomIn,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useOutletContext, useParams } from "react-router";
@@ -30,6 +36,7 @@ import { SemanticPill } from "../components/analytical/SemanticPill";
 import type { PipShellOutletContext } from "../components/layout/PipAppShell";
 import { ProductDetailKpiGrid } from "../components/products/ProductDetailKpiGrid";
 import { ProductEvidenceTabs } from "../components/products/ProductEvidenceTabs";
+import { ProductThumbnail } from "../components/products/ProductThumbnail";
 import {
   decodeHtmlEntities,
   formatIngestionTimestamp,
@@ -73,6 +80,8 @@ export function ProductDetailPage() {
   const { state, updateUrlState, buildHref, returnOrigin } = urlState;
   const [memberNotice, setMemberNotice] =
     useState<MemberReconciliationNotice | null>(null);
+  const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [modalFailedSrc, setModalFailedSrc] = useState<string | null>(null);
   const lastReconciledMemberKeyRef = useRef<string>("");
 
   const boundGa4 = useMemo(
@@ -581,153 +590,235 @@ export function ProductDetailPage() {
 
       {/* Product Identity & Scope Header */}
       <Paper withBorder p="md">
-        <Stack gap="sm">
-          <Group
-            justify="space-between"
-            align="flex-start"
-            wrap="wrap"
-            gap="sm"
-          >
-            <Stack gap={4} style={{ minWidth: 0, flex: "1 1 320px" }}>
-              <Group gap="xs" wrap="wrap">
-                <Title order={2} size="h2">
-                  {decodedActiveTitle}
-                </Title>
-                <SemanticPill
-                  tone={getStockStatusTone(activeMember.stock_status)}
-                >
-                  {formatStockStatusLabel(
-                    activeMember.stock_status,
-                    activeMember.stock_quantity,
-                  )}
-                </SemanticPill>
-                {activeMember.status !== "publish" && (
-                  <SemanticPill tone="neutral">
-                    {formatProductStatusLabel(activeMember.status)}
-                  </SemanticPill>
-                )}
-                {!isSingleMemberScope && sameStoreMembers.length > 1 && (
-                  <SemanticPill tone="accent">
-                    Canonical Group ({sameStoreMembers.length} listings in{" "}
-                    {selectedStoreCode})
-                  </SemanticPill>
-                )}
-                {isSingleMemberScope && (
-                  <SemanticPill tone="accent">
-                    Selected Member #{activeMember.external_id}
-                  </SemanticPill>
-                )}
-              </Group>
+        <Group align="flex-start" wrap="nowrap" gap="md">
+          {(() => {
+            const detailThumbSrc =
+              activeMember.primary_thumbnail_url ??
+              activeMember.primary_image_url;
+            const enlargeableMainUrl = activeMember.primary_image_url?.trim()
+              ? activeMember.primary_image_url.trim()
+              : null;
 
-              {showCanonicalSubtitle && (
-                <Text size="xs" c="dimmed">
-                  Canonical product: <strong>{decodedCanonicalTitle}</strong> (#
-                  {detail.canonical_product_id})
-                </Text>
-              )}
+            const renderIdentityImage = (size: number, testId: string) => {
+              const thumb = (
+                <ProductThumbnail
+                  src={detailThumbSrc}
+                  alt={activeMember.primary_image_alt}
+                  productTitle={decodedActiveTitle}
+                  size={size}
+                  decorative={Boolean(enlargeableMainUrl)}
+                  loading="eager"
+                  testId={testId}
+                />
+              );
 
-              <Group gap="sm" wrap="wrap">
-                <Text size="xs" ff="monospace" c="dimmed">
-                  {!isSingleMemberScope && sameStoreMembers.length > 1
-                    ? "Representative SKU:"
-                    : "SKU:"}{" "}
-                  <strong>{activeMember.sku ?? "NO-SKU"}</strong>
-                </Text>
-                <Text size="xs" ff="monospace" c="dimmed">
-                  Canonical #{detail.canonical_product_id}
-                </Text>
-                <Text size="xs" ff="monospace" c="dimmed">
-                  {!isSingleMemberScope && sameStoreMembers.length > 1
-                    ? `Representative #${activeMember.external_id}`
-                    : `Source #${activeMember.external_id}`}{" "}
-                  ({activeMember.source_code})
-                </Text>
-                {activeMember.permalink && (
-                  <Anchor
-                    href={activeMember.permalink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    size="xs"
+              if (!enlargeableMainUrl) {
+                return thumb;
+              }
+
+              return (
+                <Tooltip label="Click to enlarge product image" withArrow>
+                  <UnstyledButton
+                    type="button"
+                    onClick={() => setImageModalOpen(true)}
+                    aria-label={`Enlarge product image for ${decodedActiveTitle}`}
+                    data-testid={`${testId}-trigger`}
                     style={{
-                      color: linkColor,
+                      position: "relative",
                       display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
+                      borderRadius: size >= 96 ? 8 : 6,
+                      cursor: "zoom-in",
                     }}
                   >
-                    Storefront URL
-                    <ExternalLink size={12} aria-hidden="true" />
-                  </Anchor>
+                    {thumb}
+                    <Box
+                      aria-hidden="true"
+                      style={{
+                        position: "absolute",
+                        right: 4,
+                        bottom: 4,
+                        width: 20,
+                        height: 20,
+                        borderRadius: 4,
+                        backgroundColor: dark
+                          ? "rgba(15, 23, 42, 0.82)"
+                          : "rgba(255, 255, 255, 0.9)",
+                        border: `1px solid ${dark ? "#475569" : "#cbd5e1"}`,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        color: dark ? "#e2e8f0" : "#334155",
+                      }}
+                    >
+                      <ZoomIn size={12} />
+                    </Box>
+                  </UnstyledButton>
+                </Tooltip>
+              );
+            };
+
+            return (
+              <>
+                <Box visibleFrom="sm" style={{ flexShrink: 0 }}>
+                  {renderIdentityImage(128, "product-detail-image-desktop")}
+                </Box>
+                <Box hiddenFrom="sm" style={{ flexShrink: 0 }}>
+                  {renderIdentityImage(72, "product-detail-image-mobile")}
+                </Box>
+              </>
+            );
+          })()}
+
+          <Stack gap="sm" style={{ minWidth: 0, flex: 1 }}>
+            <Group
+              justify="space-between"
+              align="flex-start"
+              wrap="wrap"
+              gap="sm"
+            >
+              <Stack gap={4} style={{ minWidth: 0, flex: "1 1 260px" }}>
+                <Group gap="xs" wrap="wrap">
+                  <Title order={2} size="h2">
+                    {decodedActiveTitle}
+                  </Title>
+                  <SemanticPill
+                    tone={getStockStatusTone(activeMember.stock_status)}
+                  >
+                    {formatStockStatusLabel(
+                      activeMember.stock_status,
+                      activeMember.stock_quantity,
+                    )}
+                  </SemanticPill>
+                  {activeMember.status !== "publish" && (
+                    <SemanticPill tone="neutral">
+                      {formatProductStatusLabel(activeMember.status)}
+                    </SemanticPill>
+                  )}
+                  {!isSingleMemberScope && sameStoreMembers.length > 1 && (
+                    <SemanticPill tone="accent">
+                      Canonical Group ({sameStoreMembers.length} listings in{" "}
+                      {selectedStoreCode})
+                    </SemanticPill>
+                  )}
+                  {isSingleMemberScope && (
+                    <SemanticPill tone="accent">
+                      Selected Member #{activeMember.external_id}
+                    </SemanticPill>
+                  )}
+                </Group>
+
+                {showCanonicalSubtitle && (
+                  <Text size="xs" c="dimmed">
+                    Canonical product: <strong>{decodedCanonicalTitle}</strong>{" "}
+                    (#
+                    {detail.canonical_product_id})
+                  </Text>
+                )}
+
+                <Group gap="sm" wrap="wrap">
+                  <Text size="xs" ff="monospace" c="dimmed">
+                    {!isSingleMemberScope && sameStoreMembers.length > 1
+                      ? "Representative SKU:"
+                      : "SKU:"}{" "}
+                    <strong>{activeMember.sku ?? "NO-SKU"}</strong>
+                  </Text>
+                  <Text size="xs" ff="monospace" c="dimmed">
+                    Canonical #{detail.canonical_product_id}
+                  </Text>
+                  <Text size="xs" ff="monospace" c="dimmed">
+                    {!isSingleMemberScope && sameStoreMembers.length > 1
+                      ? `Representative #${activeMember.external_id}`
+                      : `Source #${activeMember.external_id}`}{" "}
+                    ({activeMember.source_code})
+                  </Text>
+                  {activeMember.permalink && (
+                    <Anchor
+                      href={activeMember.permalink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      size="xs"
+                      style={{
+                        color: linkColor,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                      }}
+                    >
+                      Storefront URL
+                      <ExternalLink size={12} aria-hidden="true" />
+                    </Anchor>
+                  )}
+                </Group>
+              </Stack>
+
+              {/* Product Scope (Same-Store Members Only) & GA4 Property Switchers */}
+              <Group gap="xs" wrap="wrap" align="flex-end">
+                {sameStoreMembers.length > 1 ? (
+                  <Select
+                    aria-label="Product scope"
+                    label="Product Scope"
+                    size="xs"
+                    w={270}
+                    value={
+                      matchedSameStoreMember
+                        ? String(matchedSameStoreMember.source_product_id)
+                        : "canonical"
+                    }
+                    onChange={(val) => {
+                      setMemberNotice(null);
+                      if (!val || val === "canonical") {
+                        updateUrlState({ sourceProductId: null });
+                      } else {
+                        const parsed = Number(val);
+                        if (Number.isInteger(parsed) && parsed > 0) {
+                          updateUrlState({ sourceProductId: parsed });
+                        }
+                      }
+                    }}
+                    data={[
+                      {
+                        value: "canonical",
+                        label: `Canonical group (${sameStoreMembers.length} listings in ${selectedStoreCode})`,
+                      },
+                      ...sameStoreMembers.map((m) => ({
+                        value: String(m.source_product_id),
+                        label: `Member #${m.external_id} · ${m.sku ?? "NO-SKU"}`,
+                      })),
+                    ]}
+                  />
+                ) : (
+                  <SemanticPill tone="neutral">
+                    Scope: Single confirmed listing (#{activeMember.external_id}
+                    )
+                  </SemanticPill>
+                )}
+
+                {capabilities.channels.ga4.length > 1 && (
+                  <Select
+                    aria-label="GA4 property"
+                    label="GA4 Property"
+                    size="xs"
+                    w={260}
+                    value={boundGa4.active?.property_code ?? null}
+                    onChange={(val) =>
+                      updateUrlState({ ga4Property: val ?? null })
+                    }
+                    data={capabilities.channels.ga4.map((p) => ({
+                      value: p.property_code,
+                      label: formatPropertyOptionLabel(p),
+                    }))}
+                  />
                 )}
               </Group>
-            </Stack>
-
-            {/* Product Scope (Same-Store Members Only) & GA4 Property Switchers */}
-            <Group gap="xs" wrap="wrap" align="flex-end">
-              {sameStoreMembers.length > 1 ? (
-                <Select
-                  aria-label="Product scope"
-                  label="Product Scope"
-                  size="xs"
-                  w={270}
-                  value={
-                    matchedSameStoreMember
-                      ? String(matchedSameStoreMember.source_product_id)
-                      : "canonical"
-                  }
-                  onChange={(val) => {
-                    setMemberNotice(null);
-                    if (!val || val === "canonical") {
-                      updateUrlState({ sourceProductId: null });
-                    } else {
-                      const parsed = Number(val);
-                      if (Number.isInteger(parsed) && parsed > 0) {
-                        updateUrlState({ sourceProductId: parsed });
-                      }
-                    }
-                  }}
-                  data={[
-                    {
-                      value: "canonical",
-                      label: `Canonical group (${sameStoreMembers.length} listings in ${selectedStoreCode})`,
-                    },
-                    ...sameStoreMembers.map((m) => ({
-                      value: String(m.source_product_id),
-                      label: `Member #${m.external_id} · ${m.sku ?? "NO-SKU"}`,
-                    })),
-                  ]}
-                />
-              ) : (
-                <SemanticPill tone="neutral">
-                  Scope: Single confirmed listing (#{activeMember.external_id})
-                </SemanticPill>
-              )}
-
-              {capabilities.channels.ga4.length > 1 && (
-                <Select
-                  aria-label="GA4 property"
-                  label="GA4 Property"
-                  size="xs"
-                  w={260}
-                  value={boundGa4.active?.property_code ?? null}
-                  onChange={(val) =>
-                    updateUrlState({ ga4Property: val ?? null })
-                  }
-                  data={capabilities.channels.ga4.map((p) => ({
-                    value: p.property_code,
-                    label: formatPropertyOptionLabel(p),
-                  }))}
-                />
-              )}
             </Group>
-          </Group>
 
-          <Text size="xs" c="dimmed">
-            <strong>Catalog snapshot:</strong>{" "}
-            {formatIngestionTimestamp(detail.catalog_last_import_at)} —{" "}
-            {detail.catalog_freshness_note}
-          </Text>
-        </Stack>
+            <Text size="xs" c="dimmed">
+              <strong>Catalog snapshot:</strong>{" "}
+              {formatIngestionTimestamp(detail.catalog_last_import_at)} —{" "}
+              {detail.catalog_freshness_note}
+            </Text>
+          </Stack>
+        </Group>
       </Paper>
 
       {/* Active Analytical Caveats Banner (Ambiguity / Currency Mismatch) */}
@@ -903,6 +994,60 @@ export function ProductDetailPage() {
           buildMemberStoreHref={buildMemberStoreHref}
         />
       )}
+
+      {/* Optional On-Demand Full-Size Product Image Modal */}
+      {(() => {
+        const fullImageUrl = activeMember.primary_image_url?.trim() || null;
+        if (!fullImageUrl) return null;
+        const isBroken = modalFailedSrc === fullImageUrl;
+        return (
+          <Modal
+            opened={imageModalOpen}
+            onClose={() => setImageModalOpen(false)}
+            title={decodedActiveTitle}
+            size="xl"
+            centered
+            closeButtonProps={{ "aria-label": "Close enlarged product image" }}
+          >
+            {isBroken ? (
+              <Stack
+                align="center"
+                gap="xs"
+                py="xl"
+                data-testid="product-detail-enlarged-fallback"
+              >
+                <ImageOff size={32} aria-hidden="true" />
+                <Text size="sm" c="dimmed">
+                  Full-size image could not be loaded.
+                </Text>
+              </Stack>
+            ) : (
+              <Box py="xs">
+                <img
+                  src={fullImageUrl}
+                  alt={
+                    activeMember.primary_image_alt?.trim() || decodedActiveTitle
+                  }
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  data-testid="product-detail-enlarged-image"
+                  onError={() => setModalFailedSrc(fullImageUrl)}
+                  style={{
+                    maxWidth: "100%",
+                    maxHeight: "75vh",
+                    width: "auto",
+                    height: "auto",
+                    objectFit: "contain",
+                    display: "block",
+                    margin: "0 auto",
+                    borderRadius: 6,
+                  }}
+                />
+              </Box>
+            )}
+          </Modal>
+        );
+      })()}
     </Stack>
   );
 }

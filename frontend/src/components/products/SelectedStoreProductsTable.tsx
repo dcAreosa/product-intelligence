@@ -44,6 +44,7 @@ import {
   MetricValue,
 } from "../analytical/MetricValue";
 import { SemanticPill } from "../analytical/SemanticPill";
+import { ProductThumbnail } from "./ProductThumbnail";
 
 export type ColumnPreset = "all" | "commercial" | "gsc" | "ga4" | "ads";
 
@@ -284,34 +285,42 @@ export function SelectedStoreProductsTable({
           const detailHref = buildDetailHref(item.canonical_product_id);
 
           return (
-            <Stack gap={2} miw={155}>
-              <Anchor
-                component={Link}
-                to={detailHref}
-                state={{ returnTo, returnLabel: "Products" }}
-                size="xs"
-                fw={600}
-                style={{ color: linkColor, lineHeight: 1.3 }}
-              >
-                {decodedTitle}
-              </Anchor>
-              <Group gap={6} wrap="wrap">
-                <Text size="xs" ff="monospace" c="dimmed">
-                  {item.sku ?? "NO-SKU"}
-                </Text>
-                <Text size="xs" c="dimmed" className="pip-tabular">
-                  · #{item.external_id}
-                </Text>
-                {item.confirmed_member_count > 1 && (
-                  <SemanticPill tone="accent">
-                    {item.confirmed_member_count} members
-                  </SemanticPill>
-                )}
-                {hasAmbiguousSku && (
-                  <SemanticPill tone="warn">Ambiguous SKU</SemanticPill>
-                )}
-              </Group>
-            </Stack>
+            <Group gap={8} wrap="nowrap" align="flex-start" miw={188}>
+              <ProductThumbnail
+                src={item.primary_thumbnail_url}
+                size={40}
+                decorative
+                testId={`product-thumb-${item.source_product_id}`}
+              />
+              <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
+                <Anchor
+                  component={Link}
+                  to={detailHref}
+                  state={{ returnTo, returnLabel: "Products" }}
+                  size="xs"
+                  fw={600}
+                  style={{ color: linkColor, lineHeight: 1.3 }}
+                >
+                  {decodedTitle}
+                </Anchor>
+                <Group gap={6} wrap="wrap">
+                  <Text size="xs" ff="monospace" c="dimmed">
+                    {item.sku ?? "NO-SKU"}
+                  </Text>
+                  <Text size="xs" c="dimmed" className="pip-tabular">
+                    · #{item.external_id}
+                  </Text>
+                  {item.confirmed_member_count > 1 && (
+                    <SemanticPill tone="accent">
+                      {item.confirmed_member_count} members
+                    </SemanticPill>
+                  )}
+                  {hasAmbiguousSku && (
+                    <SemanticPill tone="warn">Ambiguous SKU</SemanticPill>
+                  )}
+                </Group>
+              </Stack>
+            </Group>
           );
         },
       },
@@ -940,21 +949,34 @@ export function SelectedStoreProductsTable({
                   wrap="nowrap"
                   gap="xs"
                 >
-                  <Stack gap={2} style={{ minWidth: 0 }}>
-                    <Anchor
-                      component={Link}
-                      to={detailHref}
-                      state={{ returnTo, returnLabel: "Products" }}
-                      size="sm"
-                      fw={600}
-                      style={{ color: linkColor, lineHeight: 1.25 }}
-                    >
-                      {decodedTitle}
-                    </Anchor>
-                    <Text size="xs" ff="monospace" c="dimmed">
-                      {item.sku ?? "NO-SKU"} · #{item.external_id}
-                    </Text>
-                  </Stack>
+                  <Group
+                    gap="xs"
+                    wrap="nowrap"
+                    align="flex-start"
+                    style={{ minWidth: 0, flex: 1 }}
+                  >
+                    <ProductThumbnail
+                      src={item.primary_thumbnail_url}
+                      size={44}
+                      decorative
+                      testId={`product-mobile-thumb-${item.source_product_id}`}
+                    />
+                    <Stack gap={2} style={{ minWidth: 0 }}>
+                      <Anchor
+                        component={Link}
+                        to={detailHref}
+                        state={{ returnTo, returnLabel: "Products" }}
+                        size="sm"
+                        fw={600}
+                        style={{ color: linkColor, lineHeight: 1.25 }}
+                      >
+                        {decodedTitle}
+                      </Anchor>
+                      <Text size="xs" ff="monospace" c="dimmed">
+                        {item.sku ?? "NO-SKU"} · #{item.external_id}
+                      </Text>
+                    </Stack>
+                  </Group>
                   <Text
                     size="xs"
                     fw={700}

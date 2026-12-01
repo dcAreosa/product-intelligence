@@ -28,6 +28,7 @@ import {
   getStockStatusTone,
 } from "../../domain/analyticalFormat";
 import { SemanticPill } from "../analytical/SemanticPill";
+import { ProductThumbnail } from "./ProductThumbnail";
 
 export interface AllStoresCatalogTableProps {
   items: ProductItem[];
@@ -84,22 +85,30 @@ export function AllStoresCatalogTable({
             item.source_code,
           );
           return (
-            <Stack gap={2} miw={220}>
-              <Anchor
-                component={Link}
-                to={href}
-                state={{ returnTo, returnLabel: "All Stores Catalog" }}
-                size="xs"
-                fw={600}
-                style={{ color: linkColor, lineHeight: 1.3 }}
-              >
-                {decodedTitle}
-              </Anchor>
-              <Text size="xs" ff="monospace" c="dimmed">
-                {item.sku ?? "NO-SKU"} · #{item.external_id} · Canonical #
-                {item.canonical_product_id}
-              </Text>
-            </Stack>
+            <Group gap="xs" wrap="nowrap" align="flex-start" miw={250}>
+              <ProductThumbnail
+                src={item.primary_thumbnail_url}
+                size={40}
+                decorative
+                testId={`all-stores-thumb-${item.id}`}
+              />
+              <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
+                <Anchor
+                  component={Link}
+                  to={href}
+                  state={{ returnTo, returnLabel: "All Stores Catalog" }}
+                  size="xs"
+                  fw={600}
+                  style={{ color: linkColor, lineHeight: 1.3 }}
+                >
+                  {decodedTitle}
+                </Anchor>
+                <Text size="xs" ff="monospace" c="dimmed">
+                  {item.sku ?? "NO-SKU"} · #{item.external_id} · Canonical #
+                  {item.canonical_product_id}
+                </Text>
+              </Stack>
+            </Group>
           );
         },
       },
@@ -280,21 +289,34 @@ export function AllStoresCatalogTable({
                   wrap="nowrap"
                   gap="xs"
                 >
-                  <Stack gap={2} style={{ minWidth: 0 }}>
-                    <Anchor
-                      component={Link}
-                      to={href}
-                      state={{ returnTo, returnLabel: "All Stores Catalog" }}
-                      size="sm"
-                      fw={600}
-                      style={{ color: linkColor, lineHeight: 1.25 }}
-                    >
-                      {decodedTitle}
-                    </Anchor>
-                    <Text size="xs" ff="monospace" c="dimmed">
-                      {item.sku ?? "NO-SKU"} · #{item.external_id}
-                    </Text>
-                  </Stack>
+                  <Group
+                    gap="xs"
+                    wrap="nowrap"
+                    align="flex-start"
+                    style={{ minWidth: 0, flex: 1 }}
+                  >
+                    <ProductThumbnail
+                      src={item.primary_thumbnail_url}
+                      size={44}
+                      decorative
+                      testId={`all-stores-mobile-thumb-${item.id}`}
+                    />
+                    <Stack gap={2} style={{ minWidth: 0 }}>
+                      <Anchor
+                        component={Link}
+                        to={href}
+                        state={{ returnTo, returnLabel: "All Stores Catalog" }}
+                        size="sm"
+                        fw={600}
+                        style={{ color: linkColor, lineHeight: 1.25 }}
+                      >
+                        {decodedTitle}
+                      </Anchor>
+                      <Text size="xs" ff="monospace" c="dimmed">
+                        {item.sku ?? "NO-SKU"} · #{item.external_id}
+                      </Text>
+                    </Stack>
+                  </Group>
                   <Text
                     size="xs"
                     fw={700}

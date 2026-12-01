@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="320" height="240" role="img" aria-label="Synthetic laptop illustration">
+  <rect width="320" height="240" rx="16" fill="#f1f5f9"/>
+  <rect x="64" y="44" width="192" height="122" rx="10" fill="#1e293b" stroke="#0f172a" stroke-width="4"/>
+  <rect x="76" y="56" width="168" height="98" rx="4" fill="#3b82f6" fill-opacity="0.18"/>
+  <rect x="92" y="74" width="68" height="10" rx="3" fill="#60a5fa"/>
+  <rect x="92" y="94" width="110" height="7" rx="3" fill="#94a3b8"/>
+  <rect x="92" y="109" width="84" height="7" rx="3" fill="#94a3b8"/>
+  <path d="M40 174 H280 L266 196 H54 Z" fill="#475569"/>
+  <rect x="132" y="178" width="56" height="6" rx="3" fill="#cbd5e1"/>
+</svg>

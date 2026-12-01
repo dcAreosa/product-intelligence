@@ -215,6 +215,10 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
                 SourceProductModel.permalink,
                 SourceProductModel.last_seen_at,
                 SourceProductModel.source_modified_at,
+                SourceProductModel.primary_image_url,
+                SourceProductModel.primary_thumbnail_url,
+                SourceProductModel.primary_image_alt,
+                SourceProductModel.primary_image_external_id,
             )
             .join(
                 CanonicalProductModel,
@@ -277,6 +281,20 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
                 permalink=str(r.permalink) if r.permalink is not None else None,
                 last_seen_at=r.last_seen_at,
                 source_modified_at=r.source_modified_at,
+                primary_image_url=(
+                    str(r.primary_image_url) if r.primary_image_url is not None else None
+                ),
+                primary_thumbnail_url=(
+                    str(r.primary_thumbnail_url) if r.primary_thumbnail_url is not None else None
+                ),
+                primary_image_alt=(
+                    str(r.primary_image_alt) if r.primary_image_alt is not None else None
+                ),
+                primary_image_external_id=(
+                    str(r.primary_image_external_id)
+                    if r.primary_image_external_id is not None
+                    else None
+                ),
             )
             for r in sp_rows
         )
@@ -353,6 +371,10 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
                 is_active=sp.is_active,
                 last_seen_at=sp.last_seen_at,
                 source_modified_at=sp.source_modified_at,
+                primary_image_url=sp.primary_image_url,
+                primary_thumbnail_url=sp.primary_thumbnail_url,
+                primary_image_alt=sp.primary_image_alt,
+                primary_image_external_id=sp.primary_image_external_id,
             )
             for sp, ss in member_rows
         )
@@ -630,6 +652,10 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
                     localized_url_count=url_count,
                     genuine_translation_languages=genuine_langs,
                     fallback_only_languages=fallback_only,
+                    primary_image_url=rep.primary_image_url,
+                    primary_thumbnail_url=rep.primary_thumbnail_url,
+                    primary_image_alt=rep.primary_image_alt,
+                    primary_image_external_id=rep.primary_image_external_id,
                 )
             )
 

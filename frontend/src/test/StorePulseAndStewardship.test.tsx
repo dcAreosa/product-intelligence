@@ -446,4 +446,137 @@ describe("Phase 8B.5 — Store Pulse signals & Data Stewardship helpers", () => 
     expect(requestedOffsets).toContain("0");
     expect(requestedOffsets).toContain("25");
   });
+
+  it("renders independent left/right candidate thumbnails for different, identical, and one-side-missing images with non-equivalence note", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.startsWith("/api/v1/health/live")) {
+        return jsonResponse({ status: "ok" });
+      }
+      if (url.startsWith("/api/v1/health/ready")) {
+        return jsonResponse({ status: "ok", database: "ok", detail: "ok" });
+      }
+      if (url.startsWith("/api/v1/intelligence/context")) {
+        return jsonResponse({
+          sources: [
+            {
+              code: "demo_store_eu",
+              name: "Demo EU Store",
+              source_type: "woocommerce",
+              product_count: 8,
+              last_import_at: "2026-11-23T09:00:00Z",
+            },
+          ],
+          gsc_properties: [],
+          ga4_properties: [],
+          ads_accounts: [],
+          categories: [],
+          category_options: [],
+        });
+      }
+      if (url.startsWith("/api/v1/ingestion/sources")) {
+        return jsonResponse([]);
+      }
+      if (url.startsWith("/api/v1/ingestion/runs")) {
+        return jsonResponse([]);
+      }
+      if (url.startsWith("/api/v1/reconciliation/summary")) {
+        return jsonResponse({
+          total_source_products: 9,
+          total_canonical_products: 9,
+          pending_candidates: 3,
+          accepted_candidates: 0,
+          rejected_candidates: 0,
+          superseded_candidates: 0,
+        });
+      }
+      if (url.startsWith("/api/v1/reconciliation/candidates/page")) {
+        return jsonResponse({
+          items: [
+            {
+              ...SAMPLE_CANDIDATE,
+              id: 101,
+              left_primary_thumbnail_url: "/demo-images/left-a.svg",
+              right_primary_thumbnail_url: "/demo-images/right-b.svg",
+            },
+            {
+              ...SAMPLE_CANDIDATE,
+              id: 102,
+              left_primary_thumbnail_url: "/demo-images/shared-photo.svg",
+              right_primary_thumbnail_url: "/demo-images/shared-photo.svg",
+            },
+            {
+              ...SAMPLE_CANDIDATE,
+              id: 103,
+              left_primary_thumbnail_url: null,
+              right_primary_thumbnail_url: "/demo-images/right-only.svg",
+            },
+          ],
+          total: 3,
+          limit: 25,
+          offset: 0,
+          has_more: false,
+        });
+      }
+      return jsonResponse({ detail: "Not mocked" }, 404);
+    });
+
+    render(
+      <AppShellProviders queryClient={createTestQueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            "/stewardship?store=demo_store_eu&from=2026-10-01&to=2026-11-29",
+          ]}
+        >
+          <PipRoutes />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    expect(await screen.findByText("Candidate #101")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /identical photographs do not establish SKU equivalence/i,
+      ),
+    ).toBeInTheDocument();
+
+    // Candidate 101: different images
+    expect(
+      screen
+        .getByTestId("candidate-left-thumb-101")
+        .querySelector("img")
+        ?.getAttribute("src"),
+    ).toBe("/demo-images/left-a.svg");
+    expect(
+      screen
+        .getByTestId("candidate-right-thumb-101")
+        .querySelector("img")
+        ?.getAttribute("src"),
+    ).toBe("/demo-images/right-b.svg");
+
+    // Candidate 102: identical images on both sides
+    expect(
+      screen
+        .getByTestId("candidate-left-thumb-102")
+        .querySelector("img")
+        ?.getAttribute("src"),
+    ).toBe("/demo-images/shared-photo.svg");
+    expect(
+      screen
+        .getByTestId("candidate-right-thumb-102")
+        .querySelector("img")
+        ?.getAttribute("src"),
+    ).toBe("/demo-images/shared-photo.svg");
+
+    // Candidate 103: one-side missing (neutral placeholder on left, image on right)
+    expect(
+      screen.getByTestId("candidate-left-thumb-103").querySelector("img"),
+    ).toBeNull();
+    expect(
+      screen
+        .getByTestId("candidate-right-thumb-103")
+        .querySelector("img")
+        ?.getAttribute("src"),
+    ).toBe("/demo-images/right-only.svg");
+  });
 });

@@ -973,4 +973,255 @@ describe("Phase 8B.2 Products & Product Detail Workspaces (incl. F01-F07 regress
     ).toBeInTheDocument();
     expect(screen.getByText(/Synthetic demo warning/i)).toBeInTheDocument();
   });
+
+  it("fetches store-scoped context for sources[0] so cross-store duplicate category IDs never crash Select", async () => {
+    const requestedContextUrls: string[] = [];
+    fetchSpy.mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/health/live")) {
+        return jsonResponse({ status: "ok" });
+      }
+      if (url.includes("/api/v1/health/ready")) {
+        return jsonResponse({
+          status: "ok",
+          database: "ok",
+          detail: "Healthy",
+        });
+      }
+      if (url.includes("/api/v1/intelligence/context")) {
+        requestedContextUrls.push(url);
+        const isScopedFirstStore = url.includes("source_code=demo_store_eu");
+        if (isScopedFirstStore) {
+          return jsonResponse({
+            ...CONTEXT_EU,
+            categories: ["Storage", "Laptops"],
+            category_options: [
+              {
+                external_category_id: "501",
+                name: "Storage",
+                slug: "storage-sas",
+                product_count: 1,
+                is_authoritative_id: true,
+              },
+              {
+                external_category_id: "502",
+                name: "Storage",
+                slug: "storage-nvme",
+                product_count: 1,
+                is_authoritative_id: true,
+              },
+              {
+                external_category_id: "101",
+                name: "Laptops",
+                slug: "laptops",
+                product_count: 2,
+                is_authoritative_id: true,
+              },
+            ],
+          });
+        }
+        // Unscoped context contains cross-store duplicate external_category_id ("name:Accessories")
+        return jsonResponse({
+          ...CONTEXT_EU,
+          categories: ["Accessories", "Accessories"],
+          category_options: [
+            {
+              external_category_id: "name:Accessories",
+              name: "Accessories",
+              slug: null,
+              product_count: 2,
+              is_authoritative_id: false,
+            },
+            {
+              external_category_id: "name:Accessories",
+              name: "Accessories",
+              slug: null,
+              product_count: 3,
+              is_authoritative_id: false,
+            },
+          ],
+        });
+      }
+      if (url.includes("/api/v1/intelligence/products?")) {
+        return jsonResponse({
+          ...PRODUCTS_LIST_EU,
+          items: PRODUCTS_LIST_EU.items.slice(0, 1),
+          total: 1,
+          total_pages: 1,
+        });
+      }
+      return jsonResponse({ detail: "Not found" }, 404);
+    });
+
+    render(
+      <AppShellProviders queryClient={createPipQueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            "/products?store=demo_store_eu&from=2026-11-01&to=2026-11-15",
+          ]}
+        >
+          <PipRoutes />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    const tableRegion = await screen.findByRole("region", {
+      name: "Selected store products table",
+    });
+    expect(tableRegion).toBeInTheDocument();
+    expect(
+      requestedContextUrls.some((u) =>
+        u.includes("/api/v1/intelligence/context?source_code=demo_store_eu"),
+      ),
+    ).toBe(true);
+
+    // Distinct same-name categories within the store remain selectable
+    const categoryInput = screen.getByRole("textbox", {
+      name: "Filter by category",
+    });
+    fireEvent.click(categoryInput);
+    expect(await screen.findByText(/storage-sas/i)).toBeInTheDocument();
+    expect(await screen.findByText(/storage-nvme/i)).toBeInTheDocument();
+  });
+
+  it("enlarges product detail image on demand only when primary_image_url is present and handles broken full-size fallback", async () => {
+    const detailWithImage = {
+      ...PRODUCT_DETAIL_1,
+      selected_member: {
+        ...PRODUCT_DETAIL_1.selected_member,
+        primary_image_url: "/demo-images/workstation-full.svg",
+        primary_thumbnail_url: "/demo-images/workstation-thumb.svg",
+        primary_image_alt: "Workstation Pro 14 Full",
+      },
+      confirmed_members: PRODUCT_DETAIL_1.confirmed_members.map((m, idx) =>
+        idx === 0
+          ? {
+              ...m,
+              primary_image_url: "/demo-images/workstation-full.svg",
+              primary_thumbnail_url: "/demo-images/workstation-thumb.svg",
+              primary_image_alt: "Workstation Pro 14 Full",
+            }
+          : m,
+      ),
+    };
+
+    fetchSpy.mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/health/live"))
+        return jsonResponse({ status: "ok" });
+      if (url.includes("/api/v1/health/ready"))
+        return jsonResponse({
+          status: "ok",
+          database: "ok",
+          detail: "Healthy",
+        });
+      if (url.includes("/api/v1/intelligence/context"))
+        return jsonResponse(CONTEXT_EU);
+      if (url.includes("/api/v1/intelligence/products/1/performance"))
+        return jsonResponse(PRODUCT_PERFORMANCE_1);
+      if (url.includes("/api/v1/intelligence/products/1"))
+        return jsonResponse(detailWithImage);
+      return jsonResponse({ detail: "Not found" }, 404);
+    });
+
+    const { unmount } = render(
+      <AppShellProviders queryClient={createPipQueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            "/products/1?store=demo_store_eu&from=2026-11-01&to=2026-11-15",
+          ]}
+        >
+          <PipRoutes />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    const trigger = await screen.findByTestId(
+      "product-detail-image-desktop-trigger",
+    );
+    // Full-size image MUST NOT be mounted before clicking the trigger
+    expect(
+      screen.queryByTestId("product-detail-enlarged-image"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    const fullImg = await screen.findByTestId("product-detail-enlarged-image");
+    expect(fullImg.getAttribute("src")).toBe(
+      "/demo-images/workstation-full.svg",
+    );
+
+    // Simulate broken full-size image -> graceful neutral fallback
+    fireEvent.error(fullImg);
+    expect(
+      await screen.findByTestId("product-detail-enlarged-fallback"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Full-size image could not be loaded/i),
+    ).toBeInTheDocument();
+
+    // Close modal cleanly
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close enlarged product image" }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByTestId("product-detail-enlarged-fallback"),
+      ).not.toBeInTheDocument();
+    });
+    unmount();
+
+    // When primary_image_url is absent, no enlarge trigger is rendered
+    const detailWithoutImage = {
+      ...PRODUCT_DETAIL_1,
+      selected_member: {
+        ...PRODUCT_DETAIL_1.selected_member,
+        primary_image_url: null,
+        primary_thumbnail_url: null,
+        primary_image_alt: null,
+      },
+      confirmed_members: PRODUCT_DETAIL_1.confirmed_members.map((m) => ({
+        ...m,
+        primary_image_url: null,
+        primary_thumbnail_url: null,
+        primary_image_alt: null,
+      })),
+    };
+    fetchSpy.mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/health/live"))
+        return jsonResponse({ status: "ok" });
+      if (url.includes("/api/v1/health/ready"))
+        return jsonResponse({
+          status: "ok",
+          database: "ok",
+          detail: "Healthy",
+        });
+      if (url.includes("/api/v1/intelligence/context"))
+        return jsonResponse(CONTEXT_EU);
+      if (url.includes("/api/v1/intelligence/products/1/performance"))
+        return jsonResponse(PRODUCT_PERFORMANCE_1);
+      if (url.includes("/api/v1/intelligence/products/1"))
+        return jsonResponse(detailWithoutImage);
+      return jsonResponse({ detail: "Not found" }, 404);
+    });
+
+    render(
+      <AppShellProviders queryClient={createPipQueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            "/products/1?store=demo_store_eu&from=2026-11-01&to=2026-11-15",
+          ]}
+        >
+          <PipRoutes />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    expect(
+      await screen.findByTestId("product-detail-image-desktop"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("product-detail-image-desktop-trigger"),
+    ).not.toBeInTheDocument();
+  });
 });

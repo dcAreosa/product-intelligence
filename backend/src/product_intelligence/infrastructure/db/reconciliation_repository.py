@@ -867,6 +867,8 @@ class SqlAlchemyObservabilityQueryRepository(ObservabilityQueryRepository):
                     right_title=row[2].title,
                     right_canonical_id=row[2].canonical_product_id,
                     updated_at=row[0].updated_at,
+                    left_primary_thumbnail_url=row[1].primary_thumbnail_url,
+                    right_primary_thumbnail_url=row[2].primary_thumbnail_url,
                 )
                 for row in rows
             )

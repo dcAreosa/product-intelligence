@@ -48,6 +48,10 @@ class ProductItemResponse(BaseModel):
     first_seen_at: datetime
     last_seen_at: datetime
     last_imported_at: datetime | None
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
 
 
 class ProductListResponse(BaseModel):
@@ -110,6 +114,10 @@ async def list_products(
                 first_seen_at=item.first_seen_at,
                 last_seen_at=item.last_seen_at,
                 last_imported_at=item.last_imported_at,
+                primary_image_url=item.primary_image_url,
+                primary_thumbnail_url=item.primary_thumbnail_url,
+                primary_image_alt=item.primary_image_alt,
+                primary_image_external_id=item.primary_image_external_id,
             )
             for item in result.items
         ],

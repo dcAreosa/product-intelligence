@@ -88,6 +88,8 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    environment:
+      FRONTEND_CSP_IMG_ORIGINS: ${FRONTEND_CSP_IMG_ORIGINS:-}
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5173}:8080"
     healthcheck:

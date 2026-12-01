@@ -29,6 +29,10 @@ export interface ProductItem {
   first_seen_at: string;
   last_seen_at: string;
   last_imported_at: string | null;
+  primary_image_url?: string | null;
+  primary_thumbnail_url?: string | null;
+  primary_image_alt?: string | null;
+  primary_image_external_id?: string | null;
 }
 
 export interface ProductListResponse {

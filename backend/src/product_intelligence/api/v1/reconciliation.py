@@ -37,6 +37,8 @@ class MatchCandidateResponse(BaseModel):
     right_title: str
     right_canonical_id: int
     updated_at: datetime
+    left_primary_thumbnail_url: str | None = None
+    right_primary_thumbnail_url: str | None = None
 
 
 class MatchCandidatePageResponse(BaseModel):
@@ -80,6 +82,8 @@ def _to_candidate_response(c: MatchCandidateView) -> MatchCandidateResponse:
         right_title=c.right_title,
         right_canonical_id=c.right_canonical_id,
         updated_at=c.updated_at,
+        left_primary_thumbnail_url=c.left_primary_thumbnail_url,
+        right_primary_thumbnail_url=c.right_primary_thumbnail_url,
     )
 
 

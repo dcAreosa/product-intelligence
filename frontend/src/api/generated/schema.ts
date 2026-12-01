@@ -1906,6 +1906,14 @@ export interface components {
             previous?: components["schemas"]["ComparisonPeriodSliceResponse"] | null;
             /** Price Amount */
             price_amount: string | null;
+            /** Primary Image Alt */
+            primary_image_alt?: string | null;
+            /** Primary Image External Id */
+            primary_image_external_id?: string | null;
+            /** Primary Image Url */
+            primary_image_url?: string | null;
+            /** Primary Thumbnail Url */
+            primary_thumbnail_url?: string | null;
             /**
              * Reference Deltas
              * @default []
@@ -2632,6 +2640,8 @@ export interface components {
             left_external_id: string;
             /** Left Id */
             left_id: number;
+            /** Left Primary Thumbnail Url */
+            left_primary_thumbnail_url?: string | null;
             /** Left Sku */
             left_sku: string | null;
             /** Left Source Code */
@@ -2644,6 +2654,8 @@ export interface components {
             right_external_id: string;
             /** Right Id */
             right_id: number;
+            /** Right Primary Thumbnail Url */
+            right_primary_thumbnail_url?: string | null;
             /** Right Sku */
             right_sku: string | null;
             /** Right Source Code */
@@ -3216,6 +3228,14 @@ export interface components {
             permalink: string | null;
             /** Price Amount */
             price_amount: string | null;
+            /** Primary Image Alt */
+            primary_image_alt?: string | null;
+            /** Primary Image External Id */
+            primary_image_external_id?: string | null;
+            /** Primary Image Url */
+            primary_image_url?: string | null;
+            /** Primary Thumbnail Url */
+            primary_thumbnail_url?: string | null;
             /**
              * Product Type
              * @enum {string}
@@ -3509,6 +3529,14 @@ export interface components {
             permalink: string | null;
             /** Price Amount */
             price_amount: string | null;
+            /** Primary Image Alt */
+            primary_image_alt?: string | null;
+            /** Primary Image External Id */
+            primary_image_external_id?: string | null;
+            /** Primary Image Url */
+            primary_image_url?: string | null;
+            /** Primary Thumbnail Url */
+            primary_thumbnail_url?: string | null;
             /** Regular Price Amount */
             regular_price_amount: string | null;
             /** Sale Price Amount */
@@ -3653,6 +3681,14 @@ export interface components {
             permalink: string | null;
             /** Price Amount */
             price_amount: string | null;
+            /** Primary Image Alt */
+            primary_image_alt?: string | null;
+            /** Primary Image External Id */
+            primary_image_external_id?: string | null;
+            /** Primary Image Url */
+            primary_image_url?: string | null;
+            /** Primary Thumbnail Url */
+            primary_thumbnail_url?: string | null;
             /** Sku */
             sku: string | null;
             /** Source Code */

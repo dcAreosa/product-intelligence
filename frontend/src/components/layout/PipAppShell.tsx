@@ -145,13 +145,13 @@ export function PipAppShell() {
     ],
   );
 
-  // Secondary store-scoped query only runs once the selected store is verified authorized
-  // and differs from the first authorized source returned by unscoped context.
+  // Secondary store-scoped query runs whenever multiple authorized sources exist so
+  // store-scoped categories never mix across stores (unscoped context aggregates
+  // categories across all sources, including sources[0]).
   const authorizedStoreCode =
     capabilities.status === "ready" ? capabilities.selectedSource?.code : null;
   const needsScopedContext = Boolean(
-    authorizedStoreCode &&
-    baseContextQuery.data?.sources[0]?.code !== authorizedStoreCode,
+    authorizedStoreCode && (baseContextQuery.data?.sources.length ?? 0) > 1,
   );
   const scopedContextQuery = useIntelligenceContextQuery(authorizedStoreCode, {
     enabled: needsScopedContext,

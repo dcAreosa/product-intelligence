@@ -313,6 +313,10 @@ def _assemble_explorer_item(
         ads_cpc=ad_cpc,
         ads_roas=ad_roas,
         ads_availability=item_ads_state,
+        primary_image_url=row.primary_image_url,
+        primary_thumbnail_url=row.primary_thumbnail_url,
+        primary_image_alt=row.primary_image_alt,
+        primary_image_external_id=row.primary_image_external_id,
     )
 
 
@@ -353,6 +357,10 @@ def _build_compared_entry(
         previous=previous,
         period_deltas=period_deltas,
         reference_deltas=reference_deltas,
+        primary_image_url=target.primary_image_url,
+        primary_thumbnail_url=target.primary_thumbnail_url,
+        primary_image_alt=target.primary_image_alt,
+        primary_image_external_id=target.primary_image_external_id,
     )
 
 

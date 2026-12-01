@@ -42,6 +42,7 @@ class SourceSystemModel(Base):
     local_hosts: Mapped[list[str]] = mapped_column(
         JSON, nullable=False, default=list, server_default=text("'[]'::json")
     )
+    media_delivery_host: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -172,6 +173,10 @@ class SourceProductModel(Base):
     attributes: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     category_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
     permalink: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    primary_image_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    primary_thumbnail_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    primary_image_alt: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    primary_image_external_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     source_modified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

@@ -36,6 +36,7 @@ import {
   MetricValue,
 } from "../analytical/MetricValue";
 import { SemanticPill } from "../analytical/SemanticPill";
+import { ProductThumbnail } from "../products/ProductThumbnail";
 import { CompareProductPicker } from "./CompareProductPicker";
 
 const LazyCompareVisualCharts = lazy(() => import("./CompareVisualCharts"));
@@ -320,13 +321,31 @@ export function ProductComparisonPanel({
                       key={product.canonical_product_id}
                       style={{ minWidth: 195, verticalAlign: "top" }}
                     >
-                      <Stack gap={2}>
+                      <Stack gap={6}>
                         <Group
                           justify="space-between"
                           align="flex-start"
                           wrap="nowrap"
                           gap={4}
                         >
+                          <ProductThumbnail
+                            src={product.primary_thumbnail_url}
+                            size={64}
+                            decorative
+                            testId={`compare-col-thumb-${product.canonical_product_id}`}
+                          />
+                          <ActionIcon
+                            size="xs"
+                            variant="subtle"
+                            aria-label={`Remove ${decodedTitle} column`}
+                            onClick={() =>
+                              onRemoveId(product.canonical_product_id)
+                            }
+                          >
+                            <X size={12} />
+                          </ActionIcon>
+                        </Group>
+                        <Stack gap={2}>
                           <Anchor
                             component={Link}
                             to={buildDetailHref(product.canonical_product_id)}
@@ -340,31 +359,23 @@ export function ProductComparisonPanel({
                           >
                             {decodedTitle}
                           </Anchor>
-                          <ActionIcon
-                            size="xs"
-                            variant="subtle"
-                            aria-label={`Remove ${decodedTitle} column`}
-                            onClick={() =>
-                              onRemoveId(product.canonical_product_id)
-                            }
-                          >
-                            <X size={12} />
-                          </ActionIcon>
-                        </Group>
-                        <Group gap={4} wrap="wrap">
-                          <Text size="xs" ff="monospace" c="dimmed">
-                            {product.sku ?? "NO-SKU"} · #{product.external_id}
+                          <Group gap={4} wrap="wrap">
+                            <Text size="xs" ff="monospace" c="dimmed">
+                              {product.sku ?? "NO-SKU"} · #{product.external_id}
+                            </Text>
+                            {index === 0 && (
+                              <SemanticPill tone="accent">
+                                Baseline
+                              </SemanticPill>
+                            )}
+                          </Group>
+                          <Text size="xs" c="dimmed">
+                            {product.source_code}
+                            {product.scope_kind === "source_product"
+                              ? " · Member scope"
+                              : ""}
                           </Text>
-                          {index === 0 && (
-                            <SemanticPill tone="accent">Baseline</SemanticPill>
-                          )}
-                        </Group>
-                        <Text size="xs" c="dimmed">
-                          {product.source_code}
-                          {product.scope_kind === "source_product"
-                            ? " · Member scope"
-                            : ""}
-                        </Text>
+                        </Stack>
                       </Stack>
                     </Table.Th>
                   );

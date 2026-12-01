@@ -158,6 +158,10 @@ export interface UnifiedProductListItem {
   ads_cpc?: number | null;
   ads_roas?: number | null;
   ads_availability?: SourceAvailabilityState;
+  primary_image_url?: string | null;
+  primary_thumbnail_url?: string | null;
+  primary_image_alt?: string | null;
+  primary_image_external_id?: string | null;
 }
 
 export interface SourceFreshness {
@@ -267,6 +271,10 @@ export interface SourceProductMember {
   is_active: boolean;
   last_seen_at: string;
   source_modified_at: string | null;
+  primary_image_url?: string | null;
+  primary_thumbnail_url?: string | null;
+  primary_image_alt?: string | null;
+  primary_image_external_id?: string | null;
 }
 
 export interface LocalizedProductUrl {
@@ -619,6 +627,10 @@ export interface ComparedProductEntry {
   previous?: ComparisonPeriodSlice | null;
   period_deltas: ComparisonDelta[];
   reference_deltas: ComparisonDelta[];
+  primary_image_url?: string | null;
+  primary_thumbnail_url?: string | null;
+  primary_image_alt?: string | null;
+  primary_image_external_id?: string | null;
 }
 
 export interface ProductComparisonResponse {

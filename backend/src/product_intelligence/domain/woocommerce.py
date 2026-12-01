@@ -11,6 +11,7 @@ from product_intelligence.domain.products import (
     StockStatus,
     compute_product_content_hash,
     extract_categories_from_payload,
+    extract_primary_image_from_payload,
     normalize_optional_code,
     normalize_sku,
 )
@@ -44,6 +45,7 @@ class WooCommerceSourceConfig:
     request_delay_seconds: float = 0.0
     canonical_hosts: tuple[str, ...] = ()
     local_hosts: tuple[str, ...] = ()
+    media_delivery_host: str | None = None
 
     def __repr__(self) -> str:
         return (
@@ -215,6 +217,8 @@ def normalize_woocommerce_simple_product(
     *,
     currency: str,
     expected_language: str = "es",
+    local_hosts: Sequence[str] = (),
+    media_delivery_host: str | None = None,
 ) -> tuple[NormalizedProductInput | None, str | None, str | None]:
     """Validate and normalize one WooCommerce REST product into NormalizedProductInput.
 
@@ -306,6 +310,11 @@ def normalize_woocommerce_simple_product(
         raw_payload=raw,
     )
     category_name = categories[0].name[:128] if categories else None
+    primary_image, _ = extract_primary_image_from_payload(
+        raw,
+        local_hosts=local_hosts,
+        media_delivery_host=media_delivery_host,
+    )
     attributes = _extract_attributes(raw)
     source_modified_at = _parse_optional_gmt_datetime(raw.get("date_modified_gmt"))
     normalized_currency = currency.strip().upper()
@@ -339,6 +348,12 @@ def normalize_woocommerce_simple_product(
         category_name=category_name,
         categories=categories,
         permalink=permalink,
+        primary_image_url=primary_image.image_url,
+        primary_thumbnail_url=primary_image.thumbnail_url,
+        primary_image_alt=primary_image.alt,
+        primary_image_external_id=primary_image.external_id,
+        local_hosts=local_hosts,
+        media_delivery_host=media_delivery_host,
     )
 
     product = NormalizedProductInput(
@@ -371,6 +386,10 @@ def normalize_woocommerce_simple_product(
         permalink=permalink,
         source_modified_at=source_modified_at,
         is_active=True,
+        primary_image_url=primary_image.image_url,
+        primary_thumbnail_url=primary_image.thumbnail_url,
+        primary_image_alt=primary_image.alt,
+        primary_image_external_id=primary_image.external_id,
         content_hash=content_hash,
         raw_payload=dict(raw),
     )

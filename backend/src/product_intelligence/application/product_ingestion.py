@@ -15,6 +15,8 @@ from product_intelligence.domain.products import (
     SourceDescriptor,
     StockStatus,
     compute_product_content_hash,
+    extract_primary_image_from_payload,
+    normalize_media_host,
     normalize_optional_code,
     normalize_sku,
     normalize_variant_attributes,
@@ -27,6 +29,7 @@ class _FixtureSourceSchema(BaseModel):
     source_type: str = Field(min_length=1, max_length=32)
     canonical_hosts: list[str] = Field(default_factory=list)
     local_hosts: list[str] = Field(default_factory=list)
+    media_delivery_host: str | None = Field(default=None, max_length=255)
 
     @field_validator("code", "name", "source_type")
     @classmethod
@@ -52,6 +55,10 @@ class _FixtureProductSchema(BaseModel):
     stock_status: StockStatus = "instock"
     category_name: str | None = Field(default=None, max_length=128)
     permalink: str | None = Field(default=None, max_length=512)
+    primary_image_url: str | None = Field(default=None, max_length=1024)
+    primary_thumbnail_url: str | None = Field(default=None, max_length=1024)
+    primary_image_alt: str | None = Field(default=None, max_length=255)
+    primary_image_external_id: str | None = Field(default=None, max_length=128)
 
     @field_validator("external_id")
     @classmethod
@@ -144,12 +151,14 @@ class ProductIngestionService:
                 )
             raise ProductValidationError(message) from exc
 
+        media_delivery_host = normalize_media_host(parsed.source.media_delivery_host)
         source = SourceDescriptor(
             code=parsed.source.code,
             name=parsed.source.name,
             source_type=parsed.source.source_type,
             canonical_hosts=tuple(parsed.source.canonical_hosts),
             local_hosts=tuple(parsed.source.local_hosts),
+            media_delivery_host=media_delivery_host,
         )
 
         seen_external_ids: set[str] = set()
@@ -187,6 +196,12 @@ class ProductIngestionService:
                 else None
             )
             variant_attributes = normalize_variant_attributes(item.variant_attributes)
+            raw_record = raw_records[idx] if idx < len(raw_records) else {}
+            primary_image, _ = extract_primary_image_from_payload(
+                raw_record,
+                local_hosts=source.local_hosts,
+                media_delivery_host=source.media_delivery_host,
+            )
             content_hash = compute_product_content_hash(
                 sku=sku,
                 gtin=gtin,
@@ -201,8 +216,13 @@ class ProductIngestionService:
                 stock_status=item.stock_status,
                 category_name=item.category_name,
                 permalink=item.permalink,
+                primary_image_url=primary_image.image_url,
+                primary_thumbnail_url=primary_image.thumbnail_url,
+                primary_image_alt=primary_image.alt,
+                primary_image_external_id=primary_image.external_id,
+                local_hosts=source.local_hosts,
+                media_delivery_host=source.media_delivery_host,
             )
-            raw_record = raw_records[idx] if idx < len(raw_records) else {}
             normalized_items.append(
                 NormalizedProductInput(
                     external_id=ext_id,
@@ -219,6 +239,10 @@ class ProductIngestionService:
                     stock_status=item.stock_status,
                     category_name=item.category_name,
                     permalink=item.permalink,
+                    primary_image_url=primary_image.image_url,
+                    primary_thumbnail_url=primary_image.thumbnail_url,
+                    primary_image_alt=primary_image.alt,
+                    primary_image_external_id=primary_image.external_id,
                     content_hash=content_hash,
                     raw_payload=raw_record,
                 )

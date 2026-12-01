@@ -137,6 +137,10 @@ class UnifiedProductListItem:
     ads_cpc: float | None = None
     ads_roas: float | None = None
     ads_availability: SourceAvailabilityState = "not_configured"
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +182,10 @@ class SourceProductCommercialMember:
     is_active: bool
     last_seen_at: datetime
     source_modified_at: datetime | None
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -418,6 +426,10 @@ class ComparedProductEntry:
     previous: ComparisonPeriodSliceMetrics | None = None
     period_deltas: tuple[ComparisonDelta, ...] = ()
     reference_deltas: tuple[ComparisonDelta, ...] = ()
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

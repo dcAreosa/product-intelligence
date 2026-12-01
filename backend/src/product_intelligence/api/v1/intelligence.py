@@ -162,6 +162,10 @@ class UnifiedProductListItemResponse(BaseModel):
     ads_cpc: float | None = None
     ads_roas: float | None = None
     ads_availability: SourceAvailabilityState = "not_configured"
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
 
 
 class SourceFreshnessResponse(BaseModel):
@@ -355,6 +359,10 @@ class SourceProductMemberResponse(BaseModel):
     is_active: bool
     last_seen_at: datetime
     source_modified_at: datetime | None
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
 
 
 class LocalizedProductUrlResponse(BaseModel):
@@ -667,6 +675,10 @@ async def list_unified_products(
                 ads_cpc=i.ads_cpc,
                 ads_roas=i.ads_roas,
                 ads_availability=i.ads_availability,
+                primary_image_url=i.primary_image_url,
+                primary_thumbnail_url=i.primary_thumbnail_url,
+                primary_image_alt=i.primary_image_alt,
+                primary_image_external_id=i.primary_image_external_id,
             )
             for i in res.items
         ],
@@ -725,6 +737,10 @@ async def get_unified_product_detail(
             is_active=m.is_active,
             last_seen_at=m.last_seen_at,
             source_modified_at=m.source_modified_at,
+            primary_image_url=m.primary_image_url,
+            primary_thumbnail_url=m.primary_thumbnail_url,
+            primary_image_alt=m.primary_image_alt,
+            primary_image_external_id=m.primary_image_external_id,
         )
 
     return UnifiedProductDetailResponse(
@@ -1053,6 +1069,10 @@ class ComparedProductEntryResponse(BaseModel):
     previous: ComparisonPeriodSliceResponse | None = None
     period_deltas: list[ComparisonDeltaResponse] = []
     reference_deltas: list[ComparisonDeltaResponse] = []
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
 
 
 class ProductComparisonResponse(BaseModel):
@@ -1350,6 +1370,10 @@ async def compare_unified_products(
                     )
                     for d in p.reference_deltas
                 ],
+                primary_image_url=p.primary_image_url,
+                primary_thumbnail_url=p.primary_thumbnail_url,
+                primary_image_alt=p.primary_image_alt,
+                primary_image_external_id=p.primary_image_external_id,
             )
             for p in res.products
         ],
@@ -1648,6 +1672,10 @@ def _to_compared_product_response(p: ComparedProductEntry) -> ComparedProductEnt
             )
             for d in p.reference_deltas
         ],
+        primary_image_url=p.primary_image_url,
+        primary_thumbnail_url=p.primary_thumbnail_url,
+        primary_image_alt=p.primary_image_alt,
+        primary_image_external_id=p.primary_image_external_id,
     )
 
 

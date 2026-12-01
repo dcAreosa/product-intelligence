@@ -1,16 +1,326 @@
 import hashlib
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal, Protocol, cast
+from urllib.parse import urlsplit, urlunsplit
 
 ProductStatus = Literal["publish", "draft", "private", "archived"]
 ProductType = Literal["simple", "variable", "variation", "grouped", "external"]
 StockStatus = Literal["instock", "outofstock", "onbackorder"]
 IngestionStatus = Literal["running", "succeeded", "failed"]
 SkuNormalizationPolicy = Literal["exact_trimmed", "upper_trimmed"]
+ImageExtractionStatus = Literal["populated", "missing", "invalid"]
+
+MAX_MEDIA_URL_LENGTH = 1024
+MAX_THUMBNAIL_SRCSET_WIDTH = 450
+_MEDIA_HOST_RE = re.compile(
+    r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*(?::[0-9]{1,5})?$"
+)
+_SAFE_LOCAL_ASSET_RE = re.compile(r"^/demo-media/[a-zA-Z0-9._/-]+$")
+
+
+@dataclass(frozen=True, slots=True)
+class PrimaryProductImage:
+    """Source-agnostic normalized primary image and thumbnail metadata for a source product."""
+
+    image_url: str | None = None
+    thumbnail_url: str | None = None
+    alt: str | None = None
+    external_id: str | None = None
+
+
+def _has_control_or_space_chars(value: str) -> bool:
+    return any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in value)
+
+
+def normalize_media_host(value: str | None) -> str | None:
+    """Validate and normalize an explicit media delivery host (hostname with optional port)."""
+    if value is None:
+        return None
+    cleaned = value.strip().lower()
+    if not cleaned:
+        return None
+    if _has_control_or_space_chars(cleaned) or "://" in cleaned or "/" in cleaned or "@" in cleaned:
+        raise ValueError(f"Invalid media_delivery_host '{value}': must be a bare host[:port].")
+    if "*" in cleaned or not _MEDIA_HOST_RE.match(cleaned):
+        raise ValueError(f"Invalid media_delivery_host '{value}': malformed hostname.")
+    if ":" in cleaned:
+        _, port_str = cleaned.rsplit(":", 1)
+        port_num = int(port_str)
+        if port_num < 1 or port_num > 65535:
+            raise ValueError(f"Invalid media_delivery_host '{value}': port out of range.")
+    return cleaned
+
+
+def normalize_media_url(
+    raw_url: str | None,
+    *,
+    local_hosts: Sequence[str] = (),
+    media_delivery_host: str | None = None,
+) -> str | None:
+    """Validate and normalize a media asset URL while preserving exact asset filenames/paths.
+
+    Distinct from source-identity page URL normalization: never appends trailing slashes
+    or lowercases asset paths, and rewrites configured ``local_hosts`` only when an
+    explicit ``media_delivery_host`` is supplied.
+    """
+    if raw_url is None:
+        return None
+    cleaned = raw_url.strip()
+    if not cleaned or len(cleaned) > MAX_MEDIA_URL_LENGTH:
+        return None
+    if _has_control_or_space_chars(cleaned):
+        return None
+
+    # Allow strictly scoped offline synthetic assets served from same-origin /demo-media/
+    if cleaned.startswith("/"):
+        if ".." in cleaned or "//" in cleaned or "?" in cleaned or "#" in cleaned:
+            return None
+        return cleaned if _SAFE_LOCAL_ASSET_RE.match(cleaned) else None
+
+    parsed = urlsplit(cleaned)
+    scheme = parsed.scheme.lower()
+    if scheme not in ("https", "http"):
+        return None
+    if parsed.username is not None or parsed.password is not None or parsed.fragment:
+        return None
+    if not parsed.hostname:
+        return None
+    host = parsed.hostname.lower()
+    if not _MEDIA_HOST_RE.match(host):
+        return None
+    if not parsed.path or parsed.path == "/":
+        return None
+
+    norm_local_hosts = {h.strip().lower() for h in local_hosts if h and h.strip()}
+    is_local_host = host in norm_local_hosts or host in ("localhost", "127.0.0.1")
+    if scheme == "http" and not is_local_host:
+        return None
+
+    target_netloc = parsed.netloc.lower()
+    target_scheme = scheme
+    validated_delivery_host = normalize_media_host(media_delivery_host)
+    if validated_delivery_host is not None and host in norm_local_hosts:
+        target_scheme = "https"
+        target_netloc = validated_delivery_host
+
+    rebuilt = urlunsplit((target_scheme, target_netloc, parsed.path, parsed.query, ""))
+    if len(rebuilt) > MAX_MEDIA_URL_LENGTH:
+        return None
+    return rebuilt
+
+
+def media_identity_fingerprint(
+    url: str | None,
+    *,
+    local_hosts: Sequence[str] = (),
+    media_delivery_host: str | None = None,
+) -> str | None:
+    """Extract an asset identity fingerprint for content hashing.
+
+    Normalizes away configured ``local_hosts`` and ``media_delivery_host`` (so deployment
+    host rewrites are never misinterpreted as source product modifications) while
+    preserving genuine upstream non-local origins so real CDN/origin changes are detected.
+    """
+    if url is None:
+        return None
+    cleaned = url.strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("/"):
+        return cleaned
+    parsed = urlsplit(cleaned)
+    if not parsed.path:
+        return None
+    path_and_query = f"{parsed.path}?{parsed.query}" if parsed.query else parsed.path
+    host = (parsed.hostname or "").lower()
+    netloc = parsed.netloc.lower()
+    managed_hosts = {h.strip().lower() for h in local_hosts if h and h.strip()}
+    validated_delivery_host = normalize_media_host(media_delivery_host)
+    if validated_delivery_host is not None:
+        managed_hosts.add(validated_delivery_host)
+        managed_hosts.add(validated_delivery_host.split(":", 1)[0])
+    if host in managed_hosts or netloc in managed_hosts:
+        return f"<delivery-host>{path_and_query}"
+    return f"{netloc}{path_and_query}" if netloc else path_and_query
+
+
+def _select_srcset_thumbnail(
+    srcset: object,
+    *,
+    local_hosts: Sequence[str] = (),
+    media_delivery_host: str | None = None,
+) -> str | None:
+    """Select the largest valid srcset candidate <= MAX_THUMBNAIL_SRCSET_WIDTH (450w)."""
+    if not isinstance(srcset, str) or not srcset.strip():
+        return None
+    best_width = -1
+    best_url: str | None = None
+    for part in srcset.split(","):
+        tokens = part.strip().split()
+        if len(tokens) < 2:
+            continue
+        candidate_url, descriptor = tokens[0], tokens[1].lower()
+        if not descriptor.endswith("w"):
+            continue
+        width_str = descriptor[:-1]
+        if not width_str.isdigit():
+            continue
+        width = int(width_str)
+        if width <= 0 or width > MAX_THUMBNAIL_SRCSET_WIDTH:
+            continue
+        normalized = normalize_media_url(
+            candidate_url,
+            local_hosts=local_hosts,
+            media_delivery_host=media_delivery_host,
+        )
+        if normalized is not None and width > best_width:
+            best_width = width
+            best_url = normalized
+    return best_url
+
+
+def extract_primary_image_from_payload(
+    raw_payload: Mapping[str, object] | None,
+    *,
+    local_hosts: Sequence[str] = (),
+    media_delivery_host: str | None = None,
+) -> tuple[PrimaryProductImage, ImageExtractionStatus]:
+    """Extract normalized primary image & thumbnail metadata from WooCommerce or generic payloads.
+
+    Strict thumbnail policy:
+    1. Prefer source-provided ``thumbnail`` field.
+    2. Else select largest valid ``srcset`` candidate <= 450w.
+    3. Never fall back to full-resolution ``src`` for thumbnail_url.
+    """
+    if not raw_payload:
+        return PrimaryProductImage(), "missing"
+
+    # 1. Standard WooCommerce REST v3 `images` list
+    raw_images = raw_payload.get("images")
+    if isinstance(raw_images, list):
+        images_list = cast(list[object], raw_images)
+        if not images_list:
+            return PrimaryProductImage(), "missing"
+        first = images_list[0]
+        if not isinstance(first, dict):
+            return PrimaryProductImage(), "invalid"
+        first_map = cast(dict[str, object], first)
+
+        raw_src = first_map.get("src")
+        raw_thumb = first_map.get("thumbnail")
+        raw_srcset = first_map.get("srcset")
+        raw_alt = first_map.get("alt")
+        raw_ext_id = first_map.get("id")
+
+        image_url = (
+            normalize_media_url(
+                raw_src,
+                local_hosts=local_hosts,
+                media_delivery_host=media_delivery_host,
+            )
+            if isinstance(raw_src, str)
+            else None
+        )
+        thumbnail_url = (
+            normalize_media_url(
+                raw_thumb,
+                local_hosts=local_hosts,
+                media_delivery_host=media_delivery_host,
+            )
+            if isinstance(raw_thumb, str)
+            else None
+        )
+        if thumbnail_url is None:
+            thumbnail_url = _select_srcset_thumbnail(
+                raw_srcset,
+                local_hosts=local_hosts,
+                media_delivery_host=media_delivery_host,
+            )
+
+        alt = raw_alt.strip()[:255] if isinstance(raw_alt, str) and raw_alt.strip() else None
+        external_id = (
+            str(raw_ext_id).strip()[:128]
+            if raw_ext_id is not None
+            and not isinstance(raw_ext_id, bool)
+            and str(raw_ext_id).strip()
+            else None
+        )
+
+        if image_url is None and thumbnail_url is None:
+            has_any_raw = any(
+                isinstance(v, str) and v.strip() for v in (raw_src, raw_thumb, raw_srcset)
+            )
+            return PrimaryProductImage(), ("invalid" if has_any_raw else "missing")
+
+        return (
+            PrimaryProductImage(
+                image_url=image_url,
+                thumbnail_url=thumbnail_url,
+                alt=alt,
+                external_id=external_id,
+            ),
+            "populated",
+        )
+
+    # 2. Source-agnostic / fixture top-level fields
+    has_generic_keys = any(
+        k in raw_payload
+        for k in (
+            "primary_image_url",
+            "primary_thumbnail_url",
+            "primary_image_alt",
+            "primary_image_external_id",
+        )
+    )
+    if not has_generic_keys:
+        return PrimaryProductImage(), "missing"
+
+    raw_main = raw_payload.get("primary_image_url")
+    raw_th = raw_payload.get("primary_thumbnail_url")
+    raw_alt_g = raw_payload.get("primary_image_alt")
+    raw_id_g = raw_payload.get("primary_image_external_id")
+
+    image_url = (
+        normalize_media_url(
+            raw_main,
+            local_hosts=local_hosts,
+            media_delivery_host=media_delivery_host,
+        )
+        if isinstance(raw_main, str)
+        else None
+    )
+    thumbnail_url = (
+        normalize_media_url(
+            raw_th,
+            local_hosts=local_hosts,
+            media_delivery_host=media_delivery_host,
+        )
+        if isinstance(raw_th, str)
+        else None
+    )
+    alt = raw_alt_g.strip()[:255] if isinstance(raw_alt_g, str) and raw_alt_g.strip() else None
+    external_id = (
+        str(raw_id_g).strip()[:128]
+        if raw_id_g is not None and not isinstance(raw_id_g, bool) and str(raw_id_g).strip()
+        else None
+    )
+    if image_url is None and thumbnail_url is None:
+        has_any_raw = any(isinstance(v, str) and v.strip() for v in (raw_main, raw_th))
+        return PrimaryProductImage(), ("invalid" if has_any_raw else "missing")
+    return (
+        PrimaryProductImage(
+            image_url=image_url,
+            thumbnail_url=thumbnail_url,
+            alt=alt,
+            external_id=external_id,
+        ),
+        "populated",
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +461,12 @@ def compute_product_content_hash(
     category_name: str | None,
     categories: tuple[NormalizedProductCategory, ...] = (),
     permalink: str | None,
+    primary_image_url: str | None = None,
+    primary_thumbnail_url: str | None = None,
+    primary_image_alt: str | None = None,
+    primary_image_external_id: str | None = None,
+    local_hosts: Sequence[str] = (),
+    media_delivery_host: str | None = None,
 ) -> str:
     """Compute a deterministic SHA-256 hash of normalized product attributes."""
     canonical_payload: dict[str, object] = {
@@ -202,6 +518,18 @@ def compute_product_content_hash(
             if categories
             else None
         ),
+        "primary_image_fingerprint": media_identity_fingerprint(
+            primary_image_url,
+            local_hosts=local_hosts,
+            media_delivery_host=media_delivery_host,
+        ),
+        "primary_thumbnail_fingerprint": media_identity_fingerprint(
+            primary_thumbnail_url,
+            local_hosts=local_hosts,
+            media_delivery_host=media_delivery_host,
+        ),
+        "primary_image_alt": primary_image_alt,
+        "primary_image_external_id": primary_image_external_id,
     }
     for key, val in optional_extras.items():
         if val is not None:
@@ -219,6 +547,7 @@ class SourceDescriptor:
     source_type: str
     canonical_hosts: tuple[str, ...] = ()
     local_hosts: tuple[str, ...] = ()
+    media_delivery_host: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,6 +585,26 @@ class NormalizedProductInput:
     source_modified_at: datetime | None = None
     is_active: bool = True
     categories: tuple[NormalizedProductCategory, ...] = ()
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ProductImageBackfillReport:
+    """Summary counters for an offline, idempotent product image backfill run."""
+
+    source_codes: tuple[str, ...]
+    dry_run: bool
+    eligible_count: int
+    populated_count: int
+    unchanged_count: int
+    missing_count: int
+    invalid_count: int
+    failed_count: int
+    cleared_count: int = 0
+    hashes_updated_count: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -336,6 +685,10 @@ class ProductListItem:
     first_seen_at: datetime
     last_seen_at: datetime
     last_imported_at: datetime | None
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

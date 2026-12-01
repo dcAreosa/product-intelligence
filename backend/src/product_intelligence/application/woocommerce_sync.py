@@ -8,6 +8,7 @@ from product_intelligence.domain.products import (
     NormalizedProductInput,
     ProductIngestionRepository,
     SourceDescriptor,
+    normalize_media_host,
 )
 from product_intelligence.domain.woocommerce import (
     SyncMode,
@@ -55,12 +56,15 @@ class WooCommerceSyncService:
             and parsed_host not in local_host_list
         ):
             local_host_list.append(parsed_host)
+        normalized_local_hosts = tuple(dict.fromkeys(local_host_list))
+        media_delivery_host = normalize_media_host(config.media_delivery_host)
         source = SourceDescriptor(
             code=config.source_code,
             name=config.source_name,
             source_type="woocommerce_rest",
             canonical_hosts=canonical_hosts,
-            local_hosts=tuple(dict.fromkeys(local_host_list)),
+            local_hosts=normalized_local_hosts,
+            media_delivery_host=media_delivery_host,
         )
         run_label = f"woocommerce:{mode}:{config.language_code}"
 
@@ -110,6 +114,8 @@ class WooCommerceSyncService:
                         raw_item,
                         currency=config.currency,
                         expected_language=config.language_code,
+                        local_hosts=normalized_local_hosts,
+                        media_delivery_host=media_delivery_host,
                     )
                     if skip_reason is not None:
                         skip_reasons[skip_reason] += 1

@@ -86,6 +86,10 @@ class ExplorerCatalogProduct:
     permalink: str | None
     last_seen_at: datetime
     source_modified_at: datetime | None
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +123,10 @@ class ResolvedComparisonTarget:
     localized_url_count: int
     genuine_translation_languages: tuple[str, ...]
     fallback_only_languages: tuple[str, ...]
+    primary_image_url: str | None = None
+    primary_thumbnail_url: str | None = None
+    primary_image_alt: str | None = None
+    primary_image_external_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

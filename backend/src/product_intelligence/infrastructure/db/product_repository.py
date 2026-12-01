@@ -14,6 +14,7 @@ from product_intelligence.domain.products import (
     IngestionSummary,
     NormalizedProductCategory,
     NormalizedProductInput,
+    ProductImageBackfillReport,
     ProductIngestionRepository,
     ProductListItem,
     ProductListPage,
@@ -24,7 +25,10 @@ from product_intelligence.domain.products import (
     SourceDescriptor,
     SourceSummary,
     StockStatus,
+    compute_product_content_hash,
     extract_categories_from_payload,
+    extract_primary_image_from_payload,
+    normalize_media_host,
 )
 from product_intelligence.infrastructure.db.models import (
     CanonicalProductModel,
@@ -234,6 +238,7 @@ async def _get_or_create_source(
             source_type=source.source_type,
             canonical_hosts=list(_merge_hosts((), source.canonical_hosts)),
             local_hosts=list(_merge_hosts((), source.local_hosts)),
+            media_delivery_host=normalize_media_host(source.media_delivery_host),
         )
         .on_conflict_do_nothing(index_elements=["code"])
     )
@@ -246,6 +251,8 @@ async def _get_or_create_source(
         row.canonical_hosts = _merge_hosts(row.canonical_hosts, source.canonical_hosts)
     if source.local_hosts:
         row.local_hosts = _merge_hosts(row.local_hosts, source.local_hosts)
+    if source.media_delivery_host is not None:
+        row.media_delivery_host = normalize_media_host(source.media_delivery_host)
     return row
 
 
@@ -408,6 +415,10 @@ class SqlAlchemyProductIngestionRepository(ProductIngestionRepository):
                         attributes=item.attributes,
                         category_name=item.category_name,
                         permalink=item.permalink,
+                        primary_image_url=item.primary_image_url,
+                        primary_thumbnail_url=item.primary_thumbnail_url,
+                        primary_image_alt=item.primary_image_alt,
+                        primary_image_external_id=item.primary_image_external_id,
                         source_modified_at=item.source_modified_at,
                         is_active=item.is_active,
                         content_hash=item.content_hash,
@@ -427,6 +438,10 @@ class SqlAlchemyProductIngestionRepository(ProductIngestionRepository):
                     existing.content_hash == item.content_hash
                     and existing.is_active == item.is_active
                 ):
+                    if existing.primary_image_url != item.primary_image_url:
+                        existing.primary_image_url = item.primary_image_url
+                    if existing.primary_thumbnail_url != item.primary_thumbnail_url:
+                        existing.primary_thumbnail_url = item.primary_thumbnail_url
                     unchanged_count += 1
                     continue
 
@@ -511,6 +526,10 @@ class SqlAlchemyProductIngestionRepository(ProductIngestionRepository):
                 existing.attributes = item.attributes
                 existing.category_name = item.category_name
                 existing.permalink = item.permalink
+                existing.primary_image_url = item.primary_image_url
+                existing.primary_thumbnail_url = item.primary_thumbnail_url
+                existing.primary_image_alt = item.primary_image_alt
+                existing.primary_image_external_id = item.primary_image_external_id
                 existing.source_modified_at = item.source_modified_at
                 existing.is_active = item.is_active
                 existing.content_hash = item.content_hash
@@ -736,6 +755,265 @@ class SqlAlchemyProductIngestionRepository(ProductIngestionRepository):
             await session.flush()
             return run.id
 
+    async def backfill_product_images(
+        self,
+        *,
+        source_code: str | None = None,
+        dry_run: bool = True,
+        batch_size: int = 500,
+    ) -> ProductImageBackfillReport:
+        """Idempotently extract normalized primary image columns from stored raw_payloads.
+
+        Preserves raw_payload, historical snapshots, ingestion_runs, identifier history,
+        canonical links, first_seen_at, last_seen_at, and source_modified_at.
+        Automatically keeps content_hash consistent with normal ingestion.
+        """
+        if batch_size < 1:
+            raise ValueError("batch_size must be >= 1")
+
+        async with open_readonly_session(self._session_factory) as ro_session:
+            src_stmt = select(SourceSystemModel).order_by(SourceSystemModel.code.asc())
+            if source_code is not None:
+                src_stmt = src_stmt.where(SourceSystemModel.code == source_code)
+            sources = list((await ro_session.execute(src_stmt)).scalars().all())
+            if source_code is not None and not sources:
+                raise LookupError(f"Source system '{source_code}' was not found.")
+            source_specs = [
+                (
+                    s.id,
+                    s.code,
+                    s.source_type,
+                    tuple(str(h).strip().lower() for h in (s.local_hosts or ()) if str(h).strip()),
+                    normalize_media_host(s.media_delivery_host),
+                )
+                for s in sources
+            ]
+
+        eligible_count = 0
+        populated_count = 0
+        unchanged_count = 0
+        missing_count = 0
+        invalid_count = 0
+        failed_count = 0
+        cleared_count = 0
+        hashes_updated_count = 0
+
+        for src_id, _src_code, src_type, local_hosts, media_delivery_host in source_specs:
+            last_id = 0
+            while True:
+                if dry_run:
+                    async with open_readonly_session(self._session_factory) as session:
+                        batch = list(
+                            (
+                                await session.execute(
+                                    select(SourceProductModel)
+                                    .where(
+                                        SourceProductModel.source_system_id == src_id,
+                                        SourceProductModel.id > last_id,
+                                    )
+                                    .order_by(SourceProductModel.id.asc())
+                                    .limit(batch_size)
+                                )
+                            )
+                            .scalars()
+                            .all()
+                        )
+                        if not batch:
+                            break
+                        for sp in batch:
+                            last_id = sp.id
+                            eligible_count += 1
+                            try:
+                                raw_map = sp.raw_payload
+                                extracted, status = extract_primary_image_from_payload(
+                                    raw_map,
+                                    local_hosts=local_hosts,
+                                    media_delivery_host=media_delivery_host,
+                                )
+                                if status == "missing":
+                                    missing_count += 1
+                                elif status == "invalid":
+                                    invalid_count += 1
+
+                                cats = (
+                                    extract_categories_from_payload(
+                                        category_name=None,
+                                        raw_payload=raw_map,
+                                    )
+                                    if src_type == "woocommerce_rest"
+                                    else ()
+                                )
+                                new_hash = compute_product_content_hash(
+                                    sku=sp.sku,
+                                    gtin=sp.gtin,
+                                    mpn=sp.mpn,
+                                    dcatalogo_id=sp.dcatalogo_id,
+                                    parent_external_id=sp.parent_external_id,
+                                    variant_attributes=sp.variant_attributes,
+                                    title=sp.title,
+                                    status=cast(ProductStatus, sp.status),
+                                    product_type=cast(ProductType, sp.product_type),
+                                    price_amount=sp.price_amount,
+                                    regular_price_amount=sp.regular_price_amount,
+                                    sale_price_amount=sp.sale_price_amount,
+                                    currency=sp.currency,
+                                    stock_status=cast(StockStatus, sp.stock_status),
+                                    stock_quantity=sp.stock_quantity,
+                                    manage_stock=sp.manage_stock,
+                                    virtual=sp.virtual,
+                                    downloadable=sp.downloadable,
+                                    language_code=sp.language_code,
+                                    catalog_visibility=sp.catalog_visibility,
+                                    description=sp.description,
+                                    short_description=sp.short_description,
+                                    attributes=sp.attributes,
+                                    source_modified_at=sp.source_modified_at,
+                                    is_active=sp.is_active,
+                                    category_name=sp.category_name,
+                                    categories=cats,
+                                    permalink=sp.permalink,
+                                    primary_image_url=extracted.image_url,
+                                    primary_thumbnail_url=extracted.thumbnail_url,
+                                    primary_image_alt=extracted.alt,
+                                    primary_image_external_id=extracted.external_id,
+                                    local_hosts=local_hosts,
+                                    media_delivery_host=media_delivery_host,
+                                )
+                                fields_changed = (
+                                    sp.primary_image_url != extracted.image_url
+                                    or sp.primary_thumbnail_url != extracted.thumbnail_url
+                                    or sp.primary_image_alt != extracted.alt
+                                    or sp.primary_image_external_id != extracted.external_id
+                                )
+                                hash_changed = sp.content_hash != new_hash
+                                if not fields_changed and not hash_changed:
+                                    unchanged_count += 1
+                                else:
+                                    if status == "populated":
+                                        populated_count += 1
+                                    elif fields_changed:
+                                        cleared_count += 1
+                                    if hash_changed:
+                                        hashes_updated_count += 1
+                            except Exception:
+                                failed_count += 1
+                else:
+                    async with self._session_factory() as session, session.begin():
+                        batch = list(
+                            (
+                                await session.execute(
+                                    select(SourceProductModel)
+                                    .where(
+                                        SourceProductModel.source_system_id == src_id,
+                                        SourceProductModel.id > last_id,
+                                    )
+                                    .order_by(SourceProductModel.id.asc())
+                                    .limit(batch_size)
+                                )
+                            )
+                            .scalars()
+                            .all()
+                        )
+                        if not batch:
+                            break
+                        for sp in batch:
+                            last_id = sp.id
+                            eligible_count += 1
+                            try:
+                                raw_map = sp.raw_payload
+                                extracted, status = extract_primary_image_from_payload(
+                                    raw_map,
+                                    local_hosts=local_hosts,
+                                    media_delivery_host=media_delivery_host,
+                                )
+                                if status == "missing":
+                                    missing_count += 1
+                                elif status == "invalid":
+                                    invalid_count += 1
+
+                                cats = (
+                                    extract_categories_from_payload(
+                                        category_name=None,
+                                        raw_payload=raw_map,
+                                    )
+                                    if src_type == "woocommerce_rest"
+                                    else ()
+                                )
+                                new_hash = compute_product_content_hash(
+                                    sku=sp.sku,
+                                    gtin=sp.gtin,
+                                    mpn=sp.mpn,
+                                    dcatalogo_id=sp.dcatalogo_id,
+                                    parent_external_id=sp.parent_external_id,
+                                    variant_attributes=sp.variant_attributes,
+                                    title=sp.title,
+                                    status=cast(ProductStatus, sp.status),
+                                    product_type=cast(ProductType, sp.product_type),
+                                    price_amount=sp.price_amount,
+                                    regular_price_amount=sp.regular_price_amount,
+                                    sale_price_amount=sp.sale_price_amount,
+                                    currency=sp.currency,
+                                    stock_status=cast(StockStatus, sp.stock_status),
+                                    stock_quantity=sp.stock_quantity,
+                                    manage_stock=sp.manage_stock,
+                                    virtual=sp.virtual,
+                                    downloadable=sp.downloadable,
+                                    language_code=sp.language_code,
+                                    catalog_visibility=sp.catalog_visibility,
+                                    description=sp.description,
+                                    short_description=sp.short_description,
+                                    attributes=sp.attributes,
+                                    source_modified_at=sp.source_modified_at,
+                                    is_active=sp.is_active,
+                                    category_name=sp.category_name,
+                                    categories=cats,
+                                    permalink=sp.permalink,
+                                    primary_image_url=extracted.image_url,
+                                    primary_thumbnail_url=extracted.thumbnail_url,
+                                    primary_image_alt=extracted.alt,
+                                    primary_image_external_id=extracted.external_id,
+                                    local_hosts=local_hosts,
+                                    media_delivery_host=media_delivery_host,
+                                )
+                                fields_changed = (
+                                    sp.primary_image_url != extracted.image_url
+                                    or sp.primary_thumbnail_url != extracted.thumbnail_url
+                                    or sp.primary_image_alt != extracted.alt
+                                    or sp.primary_image_external_id != extracted.external_id
+                                )
+                                hash_changed = sp.content_hash != new_hash
+                                if not fields_changed and not hash_changed:
+                                    unchanged_count += 1
+                                    continue
+
+                                sp.primary_image_url = extracted.image_url
+                                sp.primary_thumbnail_url = extracted.thumbnail_url
+                                sp.primary_image_alt = extracted.alt
+                                sp.primary_image_external_id = extracted.external_id
+                                sp.content_hash = new_hash
+
+                                if status == "populated":
+                                    populated_count += 1
+                                elif fields_changed:
+                                    cleared_count += 1
+                                if hash_changed:
+                                    hashes_updated_count += 1
+                            except Exception:
+                                failed_count += 1
+
+        return ProductImageBackfillReport(
+            source_codes=tuple(code for _, code, _, _, _ in source_specs),
+            dry_run=dry_run,
+            eligible_count=eligible_count,
+            populated_count=populated_count,
+            unchanged_count=unchanged_count,
+            missing_count=missing_count,
+            invalid_count=invalid_count,
+            failed_count=failed_count,
+            cleared_count=cleared_count,
+            hashes_updated_count=hashes_updated_count,
+        )
+
 
 class SqlAlchemyProductQueryRepository(ProductQueryRepository):
     """Read-only SQLAlchemy query adapter for source products."""
@@ -842,6 +1120,10 @@ class SqlAlchemyProductQueryRepository(ProductQueryRepository):
                     first_seen_at=row.SourceProductModel.first_seen_at,
                     last_seen_at=row.SourceProductModel.last_seen_at,
                     last_imported_at=row.last_imported_at,
+                    primary_image_url=row.SourceProductModel.primary_image_url,
+                    primary_thumbnail_url=row.SourceProductModel.primary_thumbnail_url,
+                    primary_image_alt=row.SourceProductModel.primary_image_alt,
+                    primary_image_external_id=row.SourceProductModel.primary_image_external_id,
                 )
                 for row in rows
             ]

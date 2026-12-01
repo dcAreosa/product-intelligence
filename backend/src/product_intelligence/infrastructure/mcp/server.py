@@ -117,10 +117,12 @@ class McpServerRuntime:
 
 
 def _resolve_server_version() -> str:
-    try:
-        return package_version("product-intelligence")
-    except PackageNotFoundError:
-        return "0.1.0"
+    for dist_name in ("product-intelligence-backend", "product-intelligence"):
+        try:
+            return package_version(dist_name)
+        except PackageNotFoundError:
+            continue
+    return "0.2.0"
 
 
 def _build_registry(settings: Settings, db_manager: DatabaseManager) -> AiToolRegistry:

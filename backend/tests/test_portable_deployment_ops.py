@@ -199,7 +199,12 @@ def test_shared_oidc_profile_validation_and_compose_hardening(tmp_path: Path) ->
     # 1. Valid shared_oidc passes config/network/profile validation
     script_ok, env_ok = _setup_isolated_runtime(tmp_path / "ok", extra_env=valid_shared_env)
     res_ok = _run_ops(script_ok, ["--env-file", str(env_ok), "validate"])
-    assert res_ok.returncode == 0, res_ok.stderr
+    if _has_local_rev_images():
+        assert res_ok.returncode == 0, res_ok.stderr
+    else:
+        assert "Validation FAILED with 2 error(s)." in res_ok.stderr, res_ok.stderr
+        assert "Backend image not available locally:" in res_ok.stderr
+        assert "Frontend image not available locally:" in res_ok.stderr
     assert "oidc_client_secret_never_print_me" not in (res_ok.stdout + res_ok.stderr)
 
     # 2. Rendered Compose config for shared_oidc has NO backend host ports & uses shared Nginx

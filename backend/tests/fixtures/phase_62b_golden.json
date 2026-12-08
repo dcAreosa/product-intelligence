@@ -4115,6 +4115,14 @@
   "1_context": {
     "ads_accounts": [
       {
+        "coverage_end_date": "2026-11-20",
+        "coverage_intervals": [
+          {
+            "end": "2026-11-20",
+            "start": "2026-11-01"
+          }
+        ],
+        "coverage_start_date": "2026-11-01",
         "currency_code": "EUR",
         "display_name": "Zoca Ads EUR",
         "eligible_source_codes": [
@@ -4122,12 +4130,18 @@
         ],
         "ga4_property_id": "1234567890",
         "is_preferred": true,
+        "last_succeeded_import_at": "2026-11-23T12:00:00Z",
         "lifecycle_status": "active",
+        "max_observed_fact_date": "2026-11-18",
         "property_code": "zoca-ads",
+        "reporting_timezone": "Europe/Madrid",
         "site_url": null,
         "source_kind": "google_ads_api"
       },
       {
+        "coverage_end_date": null,
+        "coverage_intervals": [],
+        "coverage_start_date": null,
         "currency_code": "USD",
         "display_name": "Zoca Ads USD",
         "eligible_source_codes": [
@@ -4135,8 +4149,11 @@
         ],
         "ga4_property_id": "9241747099",
         "is_preferred": false,
+        "last_succeeded_import_at": "2026-11-23T12:00:00Z",
         "lifecycle_status": "active",
+        "max_observed_fact_date": "2026-11-10",
         "property_code": "zoca-ads-usd",
+        "reporting_timezone": "Europe/Madrid",
         "site_url": null,
         "source_kind": "google_ads_api"
       }
@@ -4182,6 +4199,14 @@
     ],
     "ga4_properties": [
       {
+        "coverage_end_date": "2026-11-20",
+        "coverage_intervals": [
+          {
+            "end": "2026-11-20",
+            "start": "2026-11-01"
+          }
+        ],
+        "coverage_start_date": "2026-11-01",
         "currency_code": "EUR",
         "display_name": "Zoca GA4 Preferred",
         "eligible_source_codes": [
@@ -4189,12 +4214,23 @@
         ],
         "ga4_property_id": "100000010",
         "is_preferred": true,
+        "last_succeeded_import_at": "2026-11-23T12:00:00Z",
         "lifecycle_status": "active",
+        "max_observed_fact_date": "2026-11-18",
         "property_code": "zoca-ga4",
+        "reporting_timezone": "Europe/Madrid",
         "site_url": null,
         "source_kind": "ga4_data_api"
       },
       {
+        "coverage_end_date": "2026-11-20",
+        "coverage_intervals": [
+          {
+            "end": "2026-11-20",
+            "start": "2026-11-01"
+          }
+        ],
+        "coverage_start_date": "2026-11-01",
         "currency_code": "USD",
         "display_name": "Zoca USD GA4",
         "eligible_source_codes": [
@@ -4202,12 +4238,23 @@
         ],
         "ga4_property_id": "999888777",
         "is_preferred": false,
+        "last_succeeded_import_at": "2026-11-23T12:00:00Z",
         "lifecycle_status": "active",
+        "max_observed_fact_date": "2026-11-10",
         "property_code": "zoca-usd",
+        "reporting_timezone": "America/New_York",
         "site_url": null,
         "source_kind": "ga4_data_api"
       },
       {
+        "coverage_end_date": "2026-11-20",
+        "coverage_intervals": [
+          {
+            "end": "2026-11-20",
+            "start": "2026-11-01"
+          }
+        ],
+        "coverage_start_date": "2026-11-01",
         "currency_code": "EUR",
         "display_name": "Zoca Legacy GA4",
         "eligible_source_codes": [
@@ -4215,14 +4262,25 @@
         ],
         "ga4_property_id": "100000020",
         "is_preferred": false,
+        "last_succeeded_import_at": "2026-11-23T12:00:00Z",
         "lifecycle_status": "legacy",
+        "max_observed_fact_date": "2026-11-10",
         "property_code": "zoca-es",
+        "reporting_timezone": "Europe/Madrid",
         "site_url": null,
         "source_kind": "ga4_data_api"
       }
     ],
     "gsc_properties": [
       {
+        "coverage_end_date": "2026-11-15",
+        "coverage_intervals": [
+          {
+            "end": "2026-11-15",
+            "start": "2026-11-01"
+          }
+        ],
+        "coverage_start_date": "2026-11-01",
         "currency_code": null,
         "display_name": "Zoca Search Console",
         "eligible_source_codes": [
@@ -4230,8 +4288,11 @@
         ],
         "ga4_property_id": null,
         "is_preferred": false,
+        "last_succeeded_import_at": "2026-11-23T12:00:00Z",
         "lifecycle_status": null,
+        "max_observed_fact_date": "2026-11-12",
         "property_code": "zoca-gsc",
+        "reporting_timezone": "America/Los_Angeles",
         "site_url": "sc-domain:zoca.es",
         "source_kind": "gsc_api"
       }

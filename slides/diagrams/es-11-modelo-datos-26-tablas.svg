@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="326" viewBox="0 0 900 326" role="img" aria-label="Esquema relacional de 26 tablas de aplicación en PostgreSQL 17">
+  <title>Esquema relacional de 26 tablas de aplicación en PostgreSQL 17</title>
+  <desc>Las 26 tablas de aplicación de PIP (27 físicas con alembic_version) agrupadas en configuración, catálogo, reconciliación/WPML, hechos crudos sin clave canónica, auditoría de ejecuciones y sincronización/sesiones OIDC.</desc>
+  <defs><style>
+      .h1 { font: 700 15px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .h2 { font: 700 13.2px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .kicker { font: 700 10.8px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.04em; }
+      .txt { font: 400 12px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #334155; }
+      .txt-sm { font: 400 11.2px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #475569; }
+      .bold { font: 700 12px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #0F172A; }
+      .mono { font: 700 10.8px 'PIP Mono', 'Ubuntu Mono', 'JetBrains Mono', ui-monospace, monospace; fill: #334155; }
+      .pill { font: 700 10px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.02em; }
+      .edge { font: 700 10.8px 'PIP Sans', 'Ubuntu', 'Inter', 'Segoe UI', system-ui, sans-serif; fill: #1E293B; }
+    </style>
+    <marker id="a-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#4338CA"/></marker><marker id="a-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#1D4ED8"/></marker><marker id="a-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#0F766E"/></marker><marker id="a-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#6D28D9"/></marker><marker id="a-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#B45309"/></marker><marker id="a-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#475569"/></marker><marker id="a-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#047857"/></marker></defs>
+  <rect x="1" y="1" width="898" height="324" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <rect x="18.0" y="16.0" width="276.0" height="138.0" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.4"/><rect x="26.0" y="16.0" width="260.0" height="4" rx="2" fill="#475569"/>
+  <text x="30" y="41" class="h2" fill="#1E293B">1. Configuración (4)</text>
+  <text x="30" y="62" class="mono" style="font-size:10px">• source_systems (hosts, IVA)</text>
+  <text x="30" y="80" class="mono" style="font-size:10px">• gsc_properties</text>
+  <text x="30" y="98" class="mono" style="font-size:10px">• analytics_properties</text>
+  <text x="30" y="116" class="mono" style="font-size:10px">• ads_accounts</text>
+  <rect x="312.0" y="16.0" width="276.0" height="138.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="320.0" y="16.0" width="260.0" height="4" rx="2" fill="#1D4ED8"/>
+  <text x="324" y="41" class="h2" fill="#1E3A8A">2. Catálogo (4)</text>
+  <text x="324" y="62" class="mono" style="font-size:10px">• canonical_products</text>
+  <text x="324" y="80" class="mono" style="font-size:10px">• source_products</text>
+  <text x="324" y="98" class="mono" style="font-size:10px">• source_categories</text>
+  <text x="324" y="116" class="mono" style="font-size:10px">• source_product_categories</text>
+  <rect x="606.0" y="16.0" width="276.0" height="138.0" rx="10" fill="#FFFFFF" stroke="#FCD34D" stroke-width="1.4"/><rect x="614.0" y="16.0" width="260.0" height="4" rx="2" fill="#B45309"/>
+  <text x="618" y="41" class="h2" fill="#78350F">3. Identidad y WPML (4)</text>
+  <text x="618" y="62" class="mono" style="font-size:10px">• match_candidates</text>
+  <text x="618" y="80" class="mono" style="font-size:10px">• reconciliation_decisions</text>
+  <text x="618" y="98" class="mono" style="font-size:10px">• source_product_identifier_history</text>
+  <text x="618" y="116" class="mono" style="font-size:10px">• source_product_url_aliases</text>
+  <rect x="18.0" y="170.0" width="276.0" height="140.0" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.4"/><rect x="26.0" y="170.0" width="260.0" height="4" rx="2" fill="#0F766E"/>
+  <text x="30" y="195" class="h2" fill="#134E4A">4. Hechos crudos (4)</text>
+  <text x="30" y="216" class="mono" style="font-size:10px">• gsc_page_daily_facts</text>
+  <text x="30" y="234" class="mono" style="font-size:10px">• ga4_item_daily_facts</text>
+  <text x="30" y="252" class="mono" style="font-size:10px">• ads_product_daily_facts</text>
+  <text x="30" y="270" class="mono" style="font-size:10px">• ads_campaign_daily_facts</text>
+  <rect x="312.0" y="170.0" width="276.0" height="140.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="320.0" y="170.0" width="260.0" height="4" rx="2" fill="#4338CA"/>
+  <text x="324" y="195" class="h2" fill="#312E81">5. Auditoría de runs (5)</text>
+  <text x="324" y="216" class="mono" style="font-size:10px">• ingestion_runs</text>
+  <text x="324" y="232.5" class="mono" style="font-size:10px">• localization_sync_runs</text>
+  <text x="324" y="249.0" class="mono" style="font-size:10px">• gsc_import_runs</text>
+  <text x="324" y="265.5" class="mono" style="font-size:10px">• analytics_import_runs</text>
+  <text x="324" y="282.0" class="mono" style="font-size:10px">• ads_import_runs</text>
+  <rect x="606.0" y="170.0" width="276.0" height="140.0" rx="10" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.4"/><rect x="614.0" y="170.0" width="260.0" height="4" rx="2" fill="#6D28D9"/>
+  <text x="618" y="195" class="h2" fill="#4C1D95">6. Sync y sesiones OIDC (5)</text>
+  <text x="618" y="216" class="mono" style="font-size:10px">• sync_dataset_states</text>
+  <text x="618" y="232.5" class="mono" style="font-size:10px">• sync_jobs</text>
+  <text x="618" y="249.0" class="mono" style="font-size:10px">• sync_worker_runtime</text>
+  <text x="618" y="265.5" class="mono" style="font-size:10px">• auth_oidc_flows</text>
+  <text x="618" y="282.0" class="mono" style="font-size:10px">• auth_sessions</text>
+  <rect x="168.0" y="282.0" width="116.0" height="20" rx="10" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.2"/><text x="226.0" y="295.5" text-anchor="middle" class="pill" fill="#134E4A">0 FK a canonical</text>
+</svg>

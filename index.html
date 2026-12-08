@@ -1,3 +1,141 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Proyecto | PIP</title><link rel="stylesheet" href="./style.css"></head>
-<body><header><nav aria-label="Recursos del proyecto"><a href="./">Proyecto</a><a href="./slides/">Presentación viva</a><a href="./video/">Vídeo (MVP)</a><a href="https://github.com/dcAreosa/product-intelligence">GitHub</a></nav></header><main><p class="label">Proyecto de máster · Evolución activa</p><h1>Product Intelligence Platform</h1><p class="intro">Una plataforma de análisis de producto para ecommerce que reúne el catálogo, la búsqueda orgánica, el comportamiento y la publicidad en un mismo entorno de consulta.</p><p><a class="button" href="https://github.com/dcAreosa/product-intelligence">Ver versión actual (v0.2.0) en GitHub</a></p><p>Entrega académica histórica: <a href="https://github.com/dcAreosa/product-intelligence/tree/v0.1.0-mvp">v0.1.0-mvp</a> · <a href="./video/">vídeo original de defensa</a> · <a href="./slides/">presentación viva</a>.</p><section><h2>Qué permite investigar</h2><ul><li>Explorar el catálogo y revisar las métricas por producto y tienda.</li><li>Comparar productos, periodos y cohortes de una categoría.</li><li>Consultar el origen, la cobertura y la fecha de actualización de los datos.</li></ul><p>La aplicación separa las métricas por fuente y muestra cuándo la identidad del producto es ambigua o faltan datos. La versión pública usa datos sintéticos.</p></section><figure><img src="https://raw.githubusercontent.com/dcAreosa/product-intelligence/2ee6d84820354214a4a0a90af3026bc20a0f3ae1/docs/screenshots/01-products-explorer.png" alt="Explorador de productos de PIP con métricas de catálogo y de distintos canales"><figcaption>Explorador de productos con datos sintéticos.</figcaption></figure><section><h2>Arquitectura</h2><p>React y TypeScript para la interfaz, FastAPI para la API de consulta y PostgreSQL para el modelo analítico. La ingesta y la reconciliación se ejecutan mediante una CLI independiente.</p><p><a href="https://github.com/dcAreosa/product-intelligence/blob/main/docs/architecture.md">Documentación de arquitectura</a> · <a href="https://github.com/dcAreosa/product-intelligence/tree/v0.1.0-mvp/docs/architecture.md">Versión histórica v0.1.0-mvp</a></p></section></main><footer>David Castro · Proyecto de máster · Versión actual: <a href="https://github.com/dcAreosa/product-intelligence">v0.2.0</a> · Hito académico: <a href="https://github.com/dcAreosa/product-intelligence/tree/v0.1.0-mvp">v0.1.0-mvp</a></footer></body></html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product Intelligence Platform (PIP) | Inteligencia de producto para ecommerce</title>
+  <meta name="description" content="Product Intelligence Platform (PIP): plataforma de inteligencia de producto para ecommerce que unifica WooCommerce, WPML, Google Search Console, GA4 y Google Ads con identidad determinista y cobertura real.">
+  <link rel="icon" href="./slides/logos/pip-favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <nav aria-label="Recursos del proyecto">
+      <a href="./" aria-current="page">Proyecto</a>
+      <a href="./slides/">Presentación viva</a>
+      <a href="./video/">Presentación original</a>
+      <a href="https://github.com/dcAreosa/product-intelligence">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <p class="label">Inteligencia de producto para ecommerce</p>
+    <h1>Product Intelligence Platform</h1>
+    <p class="intro">
+      Plataforma de inteligencia comercial para ecommerce que unifica catálogo WooCommerce, URLs localizadas WPML, Google Search Console, GA4 y Google Ads sobre PostgreSQL, preservando la identidad de cada referencia, su granularidad y las lagunas reales del dato.
+    </p>
+
+    <div class="actions">
+      <a class="button" href="./slides/">Abrir presentación viva (es-ES)</a>
+      <a class="button button-secondary" href="https://github.com/dcAreosa/product-intelligence">Repositorio público (v0.2.0)</a>
+    </div>
+
+    <p class="meta-line">
+      Distribución pública actual: <a href="https://github.com/dcAreosa/product-intelligence/releases/tag/v0.2.0">v0.2.0</a> ·
+      Versión inicial preservada: <a href="https://github.com/dcAreosa/product-intelligence/tree/v0.1.0-mvp">v0.1.0-mvp</a> ·
+      <a href="./video/">presentación original en vídeo</a>
+    </p>
+
+    <section aria-labelledby="cap-heading">
+      <h2 id="cap-heading">Qué permite investigar y operar</h2>
+      <div class="grid grid-2">
+        <article class="card">
+          <h3>Explorador y ficha de producto</h3>
+          <p>Consulta unificada de catálogo y rendimiento por canal con miniaturas, flujos comerciales predefinidos, filtros por métrica, ordenación por 19 campos gobernados, jerarquía de categorías, base fiscal verificada y URLs localizadas.</p>
+        </article>
+        <article class="card">
+          <h3>Comparativas, canales y señales</h3>
+          <p>Comparación homogénea de productos, periodos y cohortes de categoría, vistas aisladas de búsqueda orgánica, comportamiento y publicidad de pago separando Shopping por SKU del gasto residual, y señales comerciales auditables sin puntuaciones opacas.</p>
+        </article>
+        <article class="card">
+          <h3>Cobertura real e integridad del dato</h3>
+          <p>Ventanas por defecto de 28 días y rangos rápidos (7/14/28/90 días) alineados a la cobertura procesada común, avisos compactos ante cobertura parcial o fuentes desfasadas y 7 estados de validez para nunca convertir ausencias o SKUs ambiguos en cero.</p>
+        </article>
+        <article class="card">
+          <h3>Custodia de identidad y sincronización</h3>
+          <p>Diagnóstico estructurado de identidad y candidatos de reconciliación entre tiendas junto con supervisión continua de sincronizaciones programadas, horarios, historial de ejecuciones y disponibilidad del proceso de sincronización.</p>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="visuals-heading">
+      <h2 id="visuals-heading">Interfaz con datos sintéticos</h2>
+      <div class="gallery">
+        <figure>
+          <img src="./images/products-explorer.png" alt="Explorador de productos de PIP con siete vistas laterales, flujos comerciales predefinidos, filtros de métricas y ventana alineada a la cobertura procesada sobre datos sintéticos">
+          <figcaption>Explorador de productos: flujos comerciales, filtros componibles y ventana de 28 días alineada a la cobertura procesada común (dataset sintético <code>demo_store_eu</code>).</figcaption>
+        </figure>
+        <figure>
+          <img src="./images/data-sources.png" alt="Vista Fuentes de datos de PIP mostrando resumen operativo, estado del proceso de sincronización y programación por fuente sobre datos sintéticos">
+          <figcaption>Fuentes de datos: supervisión de salud de sincronización, programación por fuente y disponibilidad operativa del proceso en segundo plano (dataset sintético).</figcaption>
+        </figure>
+      </div>
+      <p class="note">
+        <strong>Transparencia del entorno de demostración:</strong> todas las capturas, cifras, SKUs y tiendas visibles en esta web y en la presentación pertenecen al conjunto sintético offline <code>seed-demo</code> (<code>demo_store_eu</code> / <code>demo_store_us</code>). No contienen datos comerciales reales ni credenciales.
+      </p>
+    </section>
+
+    <section aria-labelledby="arch-heading">
+      <h2 id="arch-heading">Arquitectura, operación y base de IA</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Monolito modular y contratos</h3>
+          <p>Frontend React 19 + TypeScript + Mantine v8; backend FastAPI en 4 capas (<code>api → application → domain ← infrastructure</code>) sobre PostgreSQL 17 con sesiones analíticas de solo lectura, OpenAPI 3.1 sincronizado con TypeScript y 19 métricas en registro único.</p>
+        </article>
+        <article class="card">
+          <h3>Operación portátil y acceso OIDC</h3>
+          <p>Empaquetado autocontenido fijado por revisión (separado del entorno de desarrollo) con copias de seguridad verificadas mediante restauración aislada, resiliencia a reinicios, sincronización programada de proceso único y capa OIDC BFF con sesiones en servidor y perfiles <code>Analyst</code> / <code>Operator</code>.</p>
+        </article>
+        <article class="card">
+          <h3>Analista IA y servidor MCP local</h3>
+          <p>Backend de solo lectura sobre 7 herramientas tipadas, normalizador determinista de evidencia, cliente neutral (<code>llama.cpp</code> local u OpenAI opt-in sin salto silencioso), evaluación offline de 19 casos y servidor <code>stdio</code> MCP cerrado a datos sintéticos por defecto.</p>
+        </article>
+      </div>
+      <p class="meta-line">
+        <a href="https://github.com/dcAreosa/product-intelligence/blob/main/docs/architecture.md">Documentación de arquitectura (v0.2.0)</a> ·
+        <a href="https://github.com/dcAreosa/product-intelligence/tree/v0.1.0-mvp/docs/architecture.md">Arquitectura de la versión inicial (v0.1.0-mvp)</a>
+      </p>
+    </section>
+
+    <section aria-labelledby="maturity-heading">
+      <h2 id="maturity-heading">Madurez actual y dirección futura</h2>
+      <div class="grid">
+        <article class="card">
+          <span class="pill pill-ok">Validado operativamente</span>
+          <h3>Plataforma actual (rev. 8112e3f)</h3>
+          <ul>
+            <li>7 espacios de trabajo web (incluida la supervisión de fuentes de datos), cobertura procesada y flujos comerciales.</li>
+            <li>Sincronización automática programada, paquetes portátiles fijados por revisión y copias con verificación de restauración.</li>
+            <li>Autenticación OIDC BFF verificada localmente con RS256 y HTTPS; backend IA y servidor MCP local probados.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="pill pill-info">Distribución abierta</span>
+          <h3>Repositorio público (v0.2.0)</h3>
+          <ul>
+            <li>Código reproducible con demo sintética offline (<code>seed-demo</code>), Docker Compose y CI en verde.</li>
+            <li>Preserva intacta la versión inicial <a href="https://github.com/dcAreosa/product-intelligence/tree/v0.1.0-mvp">v0.1.0-mvp</a>.</li>
+            <li>Las mejoras posteriores a <code>v0.2.0</code> se exportarán en un futuro hito público estable.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="pill pill-plan">Planificado · Pendiente</span>
+          <h3>Siguientes etapas</h3>
+          <ul>
+            <li>Despliegue compartido en nube (VM única), HTTPS en producción y aceptación real con Microsoft Entra ID.</li>
+            <li>Copias automatizadas fuera del host y piloto controlado con equipo comercial.</li>
+            <li>Extensiones independientes: benchmark empírico y chat IA, pedidos y reembolsos WooCommerce, nuevas tiendas e integración DAM.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    David Castro · Product Intelligence Platform (PIP) ·
+    Distribución pública: <a href="https://github.com/dcAreosa/product-intelligence/releases/tag/v0.2.0">v0.2.0</a> ·
+    Versión inicial: <a href="https://github.com/dcAreosa/product-intelligence/tree/v0.1.0-mvp">v0.1.0-mvp</a> ·
+    <a href="./slides/">Presentación viva</a>
+  </footer>
+</body>
+</html>

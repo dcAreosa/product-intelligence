@@ -19,46 +19,46 @@
   <text x="26" y="50" class="bold" fill="#312E81">Frontend SPA</text>
   <rect x="162.0" y="22.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="162.0" y="28.0" width="4.5" height="35.0" rx="2.2" fill="#4338CA"/>
   <text x="174" y="41" class="bold" style="font-size:11.4px">React 19 + TS 5.7</text>
-  <text x="174" y="57" class="txt-sm" style="font-size:10.4px">SPA en 6 rutas tipadas</text>
+  <text x="174" y="57" class="txt-sm" style="font-size:10.4px">SPA en 7 vistas + auth</text>
   <rect x="342.0" y="22.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="342.0" y="28.0" width="4.5" height="35.0" rx="2.2" fill="#4338CA"/>
   <text x="354" y="41" class="bold" style="font-size:11.4px">Mantine v8 + Lucide</text>
   <text x="354" y="57" class="txt-sm" style="font-size:10.4px">AppShell, tema AA</text>
   <rect x="522.0" y="22.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="522.0" y="28.0" width="4.5" height="35.0" rx="2.2" fill="#4338CA"/>
   <text x="534" y="41" class="bold" style="font-size:11.4px">TanStack Query/Table</text>
-  <text x="534" y="57" class="txt-sm" style="font-size:10.4px">Caché y tablas</text>
+  <text x="534" y="57" class="txt-sm" style="font-size:10.4px">Caché, presets y tablas</text>
   <rect x="702.0" y="22.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="702.0" y="28.0" width="4.5" height="35.0" rx="2.2" fill="#4338CA"/>
   <text x="714" y="41" class="bold" style="font-size:11.4px">Router v7 · Zod · Recharts</text>
-  <text x="714" y="57" class="txt-sm" style="font-size:10.4px">URLs + huecos nulos</text>
+  <text x="714" y="57" class="txt-sm" style="font-size:10.4px">URLs + cobertura real</text>
   <rect x="14" y="84" width="872" height="63" rx="9" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1.2"/>
   <text x="26" y="120" class="bold" fill="#1E3A8A">Backend y API</text>
   <rect x="162.0" y="92.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="162.0" y="98.0" width="4.5" height="35.0" rx="2.2" fill="#1D4ED8"/>
   <text x="174" y="111" class="bold" style="font-size:11.4px">Python 3.13</text>
-  <text x="174" y="127" class="txt-sm" style="font-size:10.4px">Monolito + 23 cmd CLI</text>
+  <text x="174" y="127" class="txt-sm" style="font-size:10.4px">Monolito + 37 cmd CLI</text>
   <rect x="342.0" y="92.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="342.0" y="98.0" width="4.5" height="35.0" rx="2.2" fill="#1D4ED8"/>
   <text x="354" y="111" class="bold" style="font-size:11.4px">FastAPI + Uvicorn</text>
-  <text x="354" y="127" class="txt-sm" style="font-size:10.4px">32 rutas /api/v1</text>
+  <text x="354" y="127" class="txt-sm" style="font-size:10.4px">43 rutas /api/v1</text>
   <rect x="522.0" y="92.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="522.0" y="98.0" width="4.5" height="35.0" rx="2.2" fill="#1D4ED8"/>
-  <text x="534" y="111" class="bold" style="font-size:11.4px">Pydantic v2</text>
-  <text x="534" y="127" class="txt-sm" style="font-size:10.4px">extra=&#39;forbid&#39; y config</text>
+  <text x="534" y="111" class="bold" style="font-size:11.4px">Authlib + joserfc</text>
+  <text x="534" y="127" class="txt-sm" style="font-size:10.4px">OIDC PKCE + sesiones PG</text>
   <rect x="702.0" y="92.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="702.0" y="98.0" width="4.5" height="35.0" rx="2.2" fill="#1D4ED8"/>
   <text x="714" y="111" class="bold" style="font-size:11.4px">OpenAPI 3.1 -&gt; TS</text>
   <text x="714" y="127" class="txt-sm" style="font-size:10.4px">schema.ts sin deriva</text>
   <rect x="14" y="154" width="872" height="63" rx="9" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1.2"/>
-  <text x="26" y="190" class="bold" fill="#134E4A">Datos y conectores</text>
+  <text x="26" y="190" class="bold" fill="#134E4A">Datos y sync</text>
   <rect x="162.0" y="162.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.4"/><rect x="162.0" y="168.0" width="4.5" height="35.0" rx="2.2" fill="#0F766E"/>
   <text x="174" y="181" class="bold" style="font-size:11.4px">PostgreSQL 17</text>
-  <text x="174" y="197" class="txt-sm" style="font-size:10.4px">21 tablas, RO + locks</text>
+  <text x="174" y="197" class="txt-sm" style="font-size:10.4px">26 tablas, RO + locks</text>
   <rect x="342.0" y="162.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.4"/><rect x="342.0" y="168.0" width="4.5" height="35.0" rx="2.2" fill="#0F766E"/>
   <text x="354" y="181" class="bold" style="font-size:11.4px">SQLAlchemy 2 + psycopg</text>
   <text x="354" y="197" class="txt-sm" style="font-size:10.4px">Consultas tipadas</text>
   <rect x="522.0" y="162.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.4"/><rect x="522.0" y="168.0" width="4.5" height="35.0" rx="2.2" fill="#0F766E"/>
   <text x="534" y="181" class="bold" style="font-size:11.4px">Alembic</text>
-  <text x="534" y="197" class="txt-sm" style="font-size:10.4px">13 migraciones</text>
+  <text x="534" y="197" class="txt-sm" style="font-size:10.4px">18 migraciones</text>
   <rect x="702.0" y="162.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.4"/><rect x="702.0" y="168.0" width="4.5" height="35.0" rx="2.2" fill="#0F766E"/>
-  <text x="714" y="181" class="bold" style="font-size:11.4px">HTTPX + google-auth</text>
-  <text x="714" y="197" class="txt-sm" style="font-size:10.4px">Conectores solo lectura</text>
+  <text x="714" y="181" class="bold" style="font-size:11.4px">sync-worker + HTTPX</text>
+  <text x="714" y="197" class="txt-sm" style="font-size:10.4px">Colas, horarios y cuotas</text>
   <rect x="14" y="224" width="872" height="63" rx="9" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1.2"/>
-  <text x="26" y="260" class="bold" fill="#4C1D95">IA e infraestructura</text>
+  <text x="26" y="260" class="bold" fill="#4C1D95">IA y despliegue</text>
   <rect x="162.0" y="232.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.4"/><rect x="162.0" y="238.0" width="4.5" height="35.0" rx="2.2" fill="#6D28D9"/>
   <text x="174" y="251" class="bold" style="font-size:11.4px">MCP Python SDK 2.x</text>
   <text x="174" y="267" class="txt-sm" style="font-size:10.4px">serve-mcp por stdio</text>
@@ -66,8 +66,8 @@
   <text x="354" y="251" class="bold" style="font-size:11.4px">LlmClient (ADR 0010)</text>
   <text x="354" y="267" class="txt-sm" style="font-size:10.4px">llama.cpp / OpenAI</text>
   <rect x="522.0" y="232.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.4"/><rect x="522.0" y="238.0" width="4.5" height="35.0" rx="2.2" fill="#6D28D9"/>
-  <text x="534" y="251" class="bold" style="font-size:11.4px">Docker Compose</text>
-  <text x="534" y="267" class="txt-sm" style="font-size:10.4px">PG 17 y --profile full</text>
+  <text x="534" y="251" class="bold" style="font-size:11.4px">pip-ops.sh + Compose</text>
+  <text x="534" y="267" class="txt-sm" style="font-size:10.4px">Paquetes portátiles rev-*</text>
   <rect x="702.0" y="232.0" width="174.0" height="47.0" rx="10" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.4"/><rect x="702.0" y="238.0" width="4.5" height="35.0" rx="2.2" fill="#6D28D9"/>
   <text x="714" y="251" class="bold" style="font-size:11.4px">Nginx 1.27 / Vite 8</text>
   <text x="714" y="267" class="txt-sm" style="font-size:10.4px">CSP estricta y proxy</text>

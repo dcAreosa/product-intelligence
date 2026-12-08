@@ -53,7 +53,7 @@
   <text x="500" y="55" class="h2" fill="#312E81">Interfaz y API</text>
   <rect x="496.0" y="70.0" width="180.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="496.0" y="76.0" width="4.5" height="31.0" rx="2.2" fill="#4338CA"/>
   <text x="508" y="88" class="bold" style="font-size:11.8px">Explorador y ficha</text>
-  <text x="508" y="104" class="txt-sm" style="font-size:10.7px">Catálogo y evolución diaria</text>
+  <text x="508" y="104" class="txt-sm" style="font-size:10.7px">Catálogo, filtros y presets</text>
   <rect x="496.0" y="119.0" width="180.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1.4"/><rect x="496.0" y="125.0" width="4.5" height="31.0" rx="2.2" fill="#4338CA"/>
   <text x="508" y="137" class="bold" style="font-size:11.8px">Comparativas</text>
   <text x="508" y="153" class="txt-sm" style="font-size:10.7px">Productos, periodos y cohortes</text>
@@ -61,8 +61,8 @@
   <text x="508" y="186" class="bold" style="font-size:11.8px">Canales y Pulso</text>
   <text x="508" y="202" class="txt-sm" style="font-size:10.7px">GSC, GA4, Ads y señales</text>
   <rect x="496.0" y="217.0" width="180.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#BFDBFE" stroke-width="1.4"/><rect x="496.0" y="223.0" width="4.5" height="31.0" rx="2.2" fill="#1D4ED8"/>
-  <text x="508" y="235" class="bold" style="font-size:11.8px">Custodia de datos</text>
-  <text x="508" y="251" class="txt-sm" style="font-size:10.7px">Diagnóstico y ayuda CLI</text>
+  <text x="508" y="235" class="bold" style="font-size:11.8px">Custodia y Fuentes</text>
+  <text x="508" y="251" class="txt-sm" style="font-size:10.7px">Reconciliación y sync worker</text>
   <rect x="496.0" y="266.0" width="180.0" height="43.0" rx="10" fill="#FFFFFF" stroke="#DDD6FE" stroke-width="1.4"/><rect x="496.0" y="272.0" width="4.5" height="31.0" rx="2.2" fill="#6D28D9"/>
   <text x="508" y="284" class="bold" style="font-size:11.8px">Analista IA y MCP</text>
   <text x="508" y="300" class="txt-sm" style="font-size:10.7px">Backend y 7 herramientas*</text>

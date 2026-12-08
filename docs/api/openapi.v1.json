@@ -125,6 +125,173 @@
         "title": "AdsAccountResponse",
         "type": "object"
       },
+      "AdsAttributionDiagnosticsResponse": {
+        "description": "Google Ads Shopping attribution quality summary and unresolved identifier lists.",
+        "properties": {
+          "account_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Code"
+          },
+          "ambiguous_distinct_identifiers": {
+            "default": 0,
+            "title": "Ambiguous Distinct Identifiers",
+            "type": "integer"
+          },
+          "ambiguous_distinct_offers": {
+            "default": 0,
+            "title": "Ambiguous Distinct Offers",
+            "type": "integer"
+          },
+          "ambiguous_fact_rows": {
+            "default": 0,
+            "title": "Ambiguous Fact Rows",
+            "type": "integer"
+          },
+          "ambiguous_items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AdsDiagnosticItemResponse"
+            },
+            "title": "Ambiguous Items",
+            "type": "array"
+          },
+          "ambiguous_totals": {
+            "$ref": "#/components/schemas/AdsDiagnosticMetricTotalsResponse",
+            "default": {
+              "clicks": 0,
+              "conversions": "0.000000",
+              "conversions_value": "0.000000",
+              "cost": "0.00",
+              "impressions": 0
+            }
+          },
+          "availability": {
+            "enum": [
+              "configured",
+              "not_configured",
+              "unauthorized"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "blank_item_id_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdsBlankIdentifierSummaryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency Code"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "unmatched_distinct_identifiers": {
+            "default": 0,
+            "title": "Unmatched Distinct Identifiers",
+            "type": "integer"
+          },
+          "unmatched_distinct_offers": {
+            "default": 0,
+            "title": "Unmatched Distinct Offers",
+            "type": "integer"
+          },
+          "unmatched_fact_rows": {
+            "default": 0,
+            "title": "Unmatched Fact Rows",
+            "type": "integer"
+          },
+          "unmatched_items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AdsDiagnosticItemResponse"
+            },
+            "title": "Unmatched Items",
+            "type": "array"
+          },
+          "unmatched_totals": {
+            "$ref": "#/components/schemas/AdsDiagnosticMetricTotalsResponse",
+            "default": {
+              "clicks": 0,
+              "conversions": "0.000000",
+              "conversions_value": "0.000000",
+              "cost": "0.00",
+              "impressions": 0
+            }
+          }
+        },
+        "required": [
+          "availability"
+        ],
+        "title": "AdsAttributionDiagnosticsResponse",
+        "type": "object"
+      },
+      "AdsBlankIdentifierSummaryResponse": {
+        "description": "Aggregated Ads Shopping observations with blank product_item_id.",
+        "properties": {
+          "clicks": {
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "conversions": {
+            "title": "Conversions",
+            "type": "string"
+          },
+          "conversions_value": {
+            "title": "Conversions Value",
+            "type": "string"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "string"
+          },
+          "impressions": {
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "observation_rows": {
+            "title": "Observation Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "observation_rows",
+          "impressions",
+          "clicks",
+          "cost",
+          "conversions",
+          "conversions_value"
+        ],
+        "title": "AdsBlankIdentifierSummaryResponse",
+        "type": "object"
+      },
       "AdsCampaignPerformanceRowResponse": {
         "description": "Campaign performance totals within the queried date range.",
         "properties": {
@@ -308,6 +475,109 @@
           "roas"
         ],
         "title": "AdsChannelTotalsResponse",
+        "type": "object"
+      },
+      "AdsDiagnosticItemResponse": {
+        "description": "Aggregated Ads Shopping ambiguous or unmatched identifier with distinct offer count.",
+        "properties": {
+          "attribution_status": {
+            "enum": [
+              "ambiguous",
+              "unmatched"
+            ],
+            "title": "Attribution Status",
+            "type": "string"
+          },
+          "clicks": {
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "conversions": {
+            "title": "Conversions",
+            "type": "string"
+          },
+          "conversions_value": {
+            "title": "Conversions Value",
+            "type": "string"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "string"
+          },
+          "distinct_offers": {
+            "title": "Distinct Offers",
+            "type": "integer"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "feed_labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Feed Labels",
+            "type": "array"
+          },
+          "identifier": {
+            "title": "Identifier",
+            "type": "string"
+          },
+          "impressions": {
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "observation_rows": {
+            "title": "Observation Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "identifier",
+          "attribution_status",
+          "distinct_offers",
+          "feed_labels",
+          "observation_rows",
+          "impressions",
+          "clicks",
+          "cost",
+          "conversions",
+          "conversions_value",
+          "explanation"
+        ],
+        "title": "AdsDiagnosticItemResponse",
+        "type": "object"
+      },
+      "AdsDiagnosticMetricTotalsResponse": {
+        "description": "Aggregated Google Ads Shopping diagnostic materiality metrics.",
+        "properties": {
+          "clicks": {
+            "default": 0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "conversions": {
+            "default": "0.000000",
+            "title": "Conversions",
+            "type": "string"
+          },
+          "conversions_value": {
+            "default": "0.000000",
+            "title": "Conversions Value",
+            "type": "string"
+          },
+          "cost": {
+            "default": "0.00",
+            "title": "Cost",
+            "type": "string"
+          },
+          "impressions": {
+            "default": 0,
+            "title": "Impressions",
+            "type": "integer"
+          }
+        },
+        "title": "AdsDiagnosticMetricTotalsResponse",
         "type": "object"
       },
       "AdsIdentityCoverageResponse": {
@@ -2436,6 +2706,16 @@
           "reported_totals": {
             "$ref": "#/components/schemas/MetricTotalsResponse"
           },
+          "supplementary_classification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupplementaryClassificationSummaryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "time_zone": {
             "title": "Time Zone",
             "type": "string"
@@ -2646,6 +2926,39 @@
             ],
             "title": "Canonical Title"
           },
+          "classification_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification Label"
+          },
+          "classification_provenance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification Provenance"
+          },
+          "classification_rule_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification Rule Name"
+          },
           "currency_code": {
             "title": "Currency Code",
             "type": "string"
@@ -2664,6 +2977,15 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "item_classification": {
+            "default": "unclassified",
+            "enum": [
+              "supplementary_addon",
+              "unclassified"
+            ],
+            "title": "Item Classification",
+            "type": "string"
           },
           "item_id": {
             "title": "Item Id",
@@ -2700,10 +3022,60 @@
             "title": "Normalized Item Variant",
             "type": "string"
           },
+          "observed_parent_sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Parent Sku"
+          },
+          "parent_resolution_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "resolved",
+                  "ambiguous",
+                  "unmatched",
+                  "not_applicable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Resolution Status"
+          },
           "report_date": {
             "format": "date",
             "title": "Report Date",
             "type": "string"
+          },
+          "resolved_parent_canonical_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Parent Canonical Id"
+          },
+          "resolved_parent_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Parent Title"
           },
           "sku": {
             "anyOf": [
@@ -2763,11 +3135,262 @@
         "title": "AttributedItemResponse",
         "type": "object"
       },
+      "AttributionQualityDiagnosticsResponse": {
+        "description": "Unified source-scoped cross-channel attribution quality diagnostics.",
+        "properties": {
+          "ads": {
+            "$ref": "#/components/schemas/AdsAttributionDiagnosticsResponse"
+          },
+          "cross_channel_corroborations": {
+            "items": {
+              "$ref": "#/components/schemas/CrossChannelIdentifierCorroborationResponse"
+            },
+            "title": "Cross Channel Corroborations",
+            "type": "array"
+          },
+          "date_from": {
+            "format": "date",
+            "title": "Date From",
+            "type": "string"
+          },
+          "date_to": {
+            "format": "date",
+            "title": "Date To",
+            "type": "string"
+          },
+          "ga4": {
+            "$ref": "#/components/schemas/Ga4AttributionDiagnosticsResponse"
+          },
+          "gsc": {
+            "$ref": "#/components/schemas/GscAttributionDiagnosticsResponse"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "source_name",
+          "date_from",
+          "date_to",
+          "gsc",
+          "ga4",
+          "ads",
+          "cross_channel_corroborations"
+        ],
+        "title": "AttributionQualityDiagnosticsResponse",
+        "type": "object"
+      },
+      "AuthLogoutResponse": {
+        "additionalProperties": false,
+        "description": "Response confirming server-side session revocation and cookie clearing.",
+        "properties": {
+          "end_session_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Session Url"
+          },
+          "logged_out": {
+            "title": "Logged Out",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "logged_out"
+        ],
+        "title": "AuthLogoutResponse",
+        "type": "object"
+      },
+      "AuthMeResponse": {
+        "additionalProperties": false,
+        "description": "Non-sensitive authenticated principal and session status for frontend bootstrap.",
+        "properties": {
+          "access_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "analyst",
+                  "operator"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Level"
+          },
+          "admitted": {
+            "title": "Admitted",
+            "type": "boolean"
+          },
+          "allow_all_scopes": {
+            "default": false,
+            "title": "Allow All Scopes",
+            "type": "boolean"
+          },
+          "allowed_source_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Source Codes",
+            "type": "array"
+          },
+          "auth_context_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Context Fingerprint"
+          },
+          "auth_mode": {
+            "enum": [
+              "local_dev",
+              "bearer_token",
+              "oidc_session",
+              "test_context"
+            ],
+            "title": "Auth Mode",
+            "type": "string"
+          },
+          "authenticated": {
+            "title": "Authenticated",
+            "type": "boolean"
+          },
+          "can_trigger_sync": {
+            "default": false,
+            "title": "Can Trigger Sync",
+            "type": "boolean"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "login_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login Url"
+          },
+          "logout_supported": {
+            "default": false,
+            "title": "Logout Supported",
+            "type": "boolean"
+          },
+          "principal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Principal Id"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local_analyst",
+                  "scoped_analyst",
+                  "admin_readonly"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "authenticated",
+          "admitted",
+          "auth_mode"
+        ],
+        "title": "AuthMeResponse",
+        "type": "object"
+      },
       "CategoryOptionResponse": {
         "description": "Normalized source-scoped category option with authoritative external ID.",
         "properties": {
+          "depth": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth"
+          },
           "external_category_id": {
             "title": "External Category Id",
+            "type": "string"
+          },
+          "hierarchy_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hierarchy Path"
+          },
+          "hierarchy_status": {
+            "default": "unknown",
+            "enum": [
+              "unknown",
+              "root",
+              "resolved",
+              "unresolved_parent",
+              "cycle_detected",
+              "self_parent"
+            ],
+            "title": "Hierarchy Status",
             "type": "string"
           },
           "is_authoritative_id": {
@@ -2778,6 +3401,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "parent_external_category_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent External Category Id"
           },
           "product_count": {
             "anyOf": [
@@ -4215,6 +4849,107 @@
         "title": "ComparisonProductTargetRequest",
         "type": "object"
       },
+      "CoverageDateIntervalResponse": {
+        "description": "Inclusive YYYY-MM-DD interval of succeeded analytical ingestion coverage.",
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "CoverageDateIntervalResponse",
+        "type": "object"
+      },
+      "CrossChannelIdentifierCorroborationResponse": {
+        "description": "Exact normalized identifier corroboration across catalogue, GA4, and Ads diagnostics.",
+        "properties": {
+          "ads_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ads Cost"
+          },
+          "ads_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ads Status"
+          },
+          "catalogue_duplicate_sku": {
+            "title": "Catalogue Duplicate Sku",
+            "type": "boolean"
+          },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "ga4_revenue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ga4 Revenue"
+          },
+          "ga4_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ga4 Status"
+          },
+          "normalized_identifier": {
+            "title": "Normalized Identifier",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "normalized_identifier",
+          "channels",
+          "catalogue_duplicate_sku",
+          "ga4_status",
+          "ads_status",
+          "ga4_revenue",
+          "ads_cost",
+          "note"
+        ],
+        "title": "CrossChannelIdentifierCorroborationResponse",
+        "type": "object"
+      },
       "DailyTrendPointResponse": {
         "description": "Daily aggregated reported vs attributed metrics.",
         "properties": {
@@ -4275,6 +5010,485 @@
           "points"
         ],
         "title": "DailyTrendResponse",
+        "type": "object"
+      },
+      "Ga4AttributionDiagnosticsResponse": {
+        "description": "GA4 attribution quality summary separating ambiguous, supplementary, and unmatched items.",
+        "properties": {
+          "ambiguous_distinct_item_ids": {
+            "default": 0,
+            "title": "Ambiguous Distinct Item Ids",
+            "type": "integer"
+          },
+          "ambiguous_fact_rows": {
+            "default": 0,
+            "title": "Ambiguous Fact Rows",
+            "type": "integer"
+          },
+          "ambiguous_items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Ga4DiagnosticItemResponse"
+            },
+            "title": "Ambiguous Items",
+            "type": "array"
+          },
+          "ambiguous_totals": {
+            "$ref": "#/components/schemas/Ga4DiagnosticMetricTotalsResponse",
+            "default": {
+              "item_revenue": "0.00",
+              "items_added_to_cart": 0,
+              "items_purchased": 0,
+              "items_viewed": 0
+            }
+          },
+          "availability": {
+            "enum": [
+              "configured",
+              "not_configured",
+              "unauthorized"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "configured_classification_rules": {
+            "default": 0,
+            "title": "Configured Classification Rules",
+            "type": "integer"
+          },
+          "currency_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency Code"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "invalid_distinct_item_ids": {
+            "default": 0,
+            "title": "Invalid Distinct Item Ids",
+            "type": "integer"
+          },
+          "invalid_fact_rows": {
+            "default": 0,
+            "title": "Invalid Fact Rows",
+            "type": "integer"
+          },
+          "invalid_totals": {
+            "$ref": "#/components/schemas/Ga4DiagnosticMetricTotalsResponse",
+            "default": {
+              "item_revenue": "0.00",
+              "items_added_to_cart": 0,
+              "items_purchased": 0,
+              "items_viewed": 0
+            }
+          },
+          "property_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Property Code"
+          },
+          "supplementary_distinct_item_ids": {
+            "default": 0,
+            "title": "Supplementary Distinct Item Ids",
+            "type": "integer"
+          },
+          "supplementary_fact_rows": {
+            "default": 0,
+            "title": "Supplementary Fact Rows",
+            "type": "integer"
+          },
+          "supplementary_items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Ga4DiagnosticItemResponse"
+            },
+            "title": "Supplementary Items",
+            "type": "array"
+          },
+          "supplementary_totals": {
+            "$ref": "#/components/schemas/Ga4DiagnosticMetricTotalsResponse",
+            "default": {
+              "item_revenue": "0.00",
+              "items_added_to_cart": 0,
+              "items_purchased": 0,
+              "items_viewed": 0
+            }
+          },
+          "unmatched_items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Ga4DiagnosticItemResponse"
+            },
+            "title": "Unmatched Items",
+            "type": "array"
+          },
+          "unmatched_unclassified_distinct_item_ids": {
+            "default": 0,
+            "title": "Unmatched Unclassified Distinct Item Ids",
+            "type": "integer"
+          },
+          "unmatched_unclassified_fact_rows": {
+            "default": 0,
+            "title": "Unmatched Unclassified Fact Rows",
+            "type": "integer"
+          },
+          "unmatched_unclassified_totals": {
+            "$ref": "#/components/schemas/Ga4DiagnosticMetricTotalsResponse",
+            "default": {
+              "item_revenue": "0.00",
+              "items_added_to_cart": 0,
+              "items_purchased": 0,
+              "items_viewed": 0
+            }
+          }
+        },
+        "required": [
+          "availability"
+        ],
+        "title": "Ga4AttributionDiagnosticsResponse",
+        "type": "object"
+      },
+      "Ga4DiagnosticItemResponse": {
+        "description": "Aggregated GA4 diagnostic item with classification and observed parent SKU evidence.",
+        "properties": {
+          "attribution_status": {
+            "enum": [
+              "ambiguous",
+              "unmatched",
+              "invalid"
+            ],
+            "title": "Attribution Status",
+            "type": "string"
+          },
+          "classification_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification Label"
+          },
+          "classification_provenance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification Provenance"
+          },
+          "classification_rule_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification Rule Name"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "item_classification": {
+            "enum": [
+              "supplementary_addon",
+              "unclassified"
+            ],
+            "title": "Item Classification",
+            "type": "string"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "item_revenue": {
+            "title": "Item Revenue",
+            "type": "string"
+          },
+          "items_added_to_cart": {
+            "title": "Items Added To Cart",
+            "type": "integer"
+          },
+          "items_purchased": {
+            "title": "Items Purchased",
+            "type": "integer"
+          },
+          "items_viewed": {
+            "title": "Items Viewed",
+            "type": "integer"
+          },
+          "observation_rows": {
+            "title": "Observation Rows",
+            "type": "integer"
+          },
+          "observed_parent_skus": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Observed Parent Skus",
+            "type": "array"
+          },
+          "parent_resolution_status": {
+            "enum": [
+              "resolved",
+              "ambiguous",
+              "unmatched",
+              "not_applicable"
+            ],
+            "title": "Parent Resolution Status",
+            "type": "string"
+          },
+          "resolved_parent_canonical_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Parent Canonical Id"
+          },
+          "resolved_parent_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Parent Title"
+          }
+        },
+        "required": [
+          "item_id",
+          "attribution_status",
+          "item_classification",
+          "classification_rule_name",
+          "classification_label",
+          "classification_provenance",
+          "observation_rows",
+          "items_viewed",
+          "items_added_to_cart",
+          "items_purchased",
+          "item_revenue",
+          "observed_parent_skus",
+          "parent_resolution_status",
+          "resolved_parent_canonical_id",
+          "resolved_parent_title",
+          "explanation"
+        ],
+        "title": "Ga4DiagnosticItemResponse",
+        "type": "object"
+      },
+      "Ga4DiagnosticMetricTotalsResponse": {
+        "description": "Aggregated GA4 diagnostic materiality metrics.",
+        "properties": {
+          "item_revenue": {
+            "default": "0.00",
+            "title": "Item Revenue",
+            "type": "string"
+          },
+          "items_added_to_cart": {
+            "default": 0,
+            "title": "Items Added To Cart",
+            "type": "integer"
+          },
+          "items_purchased": {
+            "default": 0,
+            "title": "Items Purchased",
+            "type": "integer"
+          },
+          "items_viewed": {
+            "default": 0,
+            "title": "Items Viewed",
+            "type": "integer"
+          }
+        },
+        "title": "Ga4DiagnosticMetricTotalsResponse",
+        "type": "object"
+      },
+      "GroupAttributionImpactResponse": {
+        "description": "Windowed GA4 and Ads ambiguous-attribution impact linked to a duplicate SKU group.",
+        "properties": {
+          "ads_ambiguous_fact_rows": {
+            "title": "Ads Ambiguous Fact Rows",
+            "type": "integer"
+          },
+          "ads_clicks": {
+            "title": "Ads Clicks",
+            "type": "integer"
+          },
+          "ads_conversions": {
+            "title": "Ads Conversions",
+            "type": "string"
+          },
+          "ads_conversions_value": {
+            "title": "Ads Conversions Value",
+            "type": "string"
+          },
+          "ads_distinct_offers": {
+            "title": "Ads Distinct Offers",
+            "type": "integer"
+          },
+          "ads_impressions": {
+            "title": "Ads Impressions",
+            "type": "integer"
+          },
+          "ads_withheld_cost": {
+            "title": "Ads Withheld Cost",
+            "type": "string"
+          },
+          "ga4_ambiguous_fact_rows": {
+            "title": "Ga4 Ambiguous Fact Rows",
+            "type": "integer"
+          },
+          "ga4_items_added_to_cart": {
+            "title": "Ga4 Items Added To Cart",
+            "type": "integer"
+          },
+          "ga4_items_purchased": {
+            "title": "Ga4 Items Purchased",
+            "type": "integer"
+          },
+          "ga4_items_viewed": {
+            "title": "Ga4 Items Viewed",
+            "type": "integer"
+          },
+          "ga4_withheld_revenue": {
+            "title": "Ga4 Withheld Revenue",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ga4_ambiguous_fact_rows",
+          "ga4_items_viewed",
+          "ga4_items_added_to_cart",
+          "ga4_items_purchased",
+          "ga4_withheld_revenue",
+          "ads_ambiguous_fact_rows",
+          "ads_distinct_offers",
+          "ads_impressions",
+          "ads_clicks",
+          "ads_withheld_cost",
+          "ads_conversions",
+          "ads_conversions_value"
+        ],
+        "title": "GroupAttributionImpactResponse",
+        "type": "object"
+      },
+      "GscAttributionDiagnosticsResponse": {
+        "description": "GSC attribution quality summary and top unresolved product-like URLs.",
+        "properties": {
+          "availability": {
+            "enum": [
+              "configured",
+              "not_configured",
+              "unauthorized"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "fallback_matching_enabled": {
+            "default": false,
+            "title": "Fallback Matching Enabled",
+            "type": "boolean"
+          },
+          "matched_url_count": {
+            "default": 0,
+            "title": "Matched Url Count",
+            "type": "integer"
+          },
+          "non_product_url_count": {
+            "default": 0,
+            "title": "Non Product Url Count",
+            "type": "integer"
+          },
+          "property_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Property Code"
+          },
+          "unresolved_clicks": {
+            "default": 0,
+            "title": "Unresolved Clicks",
+            "type": "integer"
+          },
+          "unresolved_fact_rows": {
+            "default": 0,
+            "title": "Unresolved Fact Rows",
+            "type": "integer"
+          },
+          "unresolved_impressions": {
+            "default": 0,
+            "title": "Unresolved Impressions",
+            "type": "integer"
+          },
+          "unresolved_product_url_count": {
+            "default": 0,
+            "title": "Unresolved Product Url Count",
+            "type": "integer"
+          },
+          "unresolved_urls": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/GscUnresolvedUrlDiagnosticResponse"
+            },
+            "title": "Unresolved Urls",
+            "type": "array"
+          }
+        },
+        "required": [
+          "availability"
+        ],
+        "title": "GscAttributionDiagnosticsResponse",
         "type": "object"
       },
       "GscBucketTotalsResponse": {
@@ -5201,6 +6415,45 @@
         "title": "GscSummaryResponse",
         "type": "object"
       },
+      "GscUnresolvedUrlDiagnosticResponse": {
+        "description": "Unresolved product-like GSC URL with aggregated window materiality.",
+        "properties": {
+          "clicks": {
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "impressions": {
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "normalized_path": {
+            "title": "Normalized Path",
+            "type": "string"
+          },
+          "observation_rows": {
+            "title": "Observation Rows",
+            "type": "integer"
+          },
+          "raw_page_url": {
+            "title": "Raw Page Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw_page_url",
+          "normalized_path",
+          "observation_rows",
+          "clicks",
+          "impressions",
+          "explanation"
+        ],
+        "title": "GscUnresolvedUrlDiagnosticResponse",
+        "type": "object"
+      },
       "IdentityCoverageResponse": {
         "description": "Explicit attribution coverage and ambiguity counts for GSC, GA4, and Google Ads.",
         "properties": {
@@ -5620,8 +6873,39 @@
         "type": "object"
       },
       "IntelligencePropertyOptionResponse": {
-        "description": "Selectable GSC or GA4 property.",
+        "description": "Selectable GSC, GA4, or Google Ads property/account with processed coverage metadata.",
         "properties": {
+          "coverage_end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage End Date"
+          },
+          "coverage_intervals": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageDateIntervalResponse"
+            },
+            "title": "Coverage Intervals",
+            "type": "array"
+          },
+          "coverage_start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Start Date"
+          },
           "currency_code": {
             "anyOf": [
               {
@@ -5660,6 +6944,18 @@
             "title": "Is Preferred",
             "type": "boolean"
           },
+          "last_succeeded_import_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Succeeded Import At"
+          },
           "lifecycle_status": {
             "anyOf": [
               {
@@ -5671,9 +6967,32 @@
             ],
             "title": "Lifecycle Status"
           },
+          "max_observed_fact_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Observed Fact Date"
+          },
           "property_code": {
             "title": "Property Code",
             "type": "string"
+          },
+          "reporting_timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Timezone"
           },
           "site_url": {
             "anyOf": [
@@ -5723,6 +7042,40 @@
             "title": "Name",
             "type": "string"
           },
+          "price_tax_basis": {
+            "default": "unspecified",
+            "enum": [
+              "tax_inclusive",
+              "tax_exclusive",
+              "unspecified",
+              "uncertain_pending_reconciliation"
+            ],
+            "title": "Price Tax Basis",
+            "type": "string"
+          },
+          "price_tax_basis_provenance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Tax Basis Provenance"
+          },
+          "price_tax_basis_verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Tax Basis Verified At"
+          },
           "product_count": {
             "title": "Product Count",
             "type": "integer"
@@ -5740,6 +7093,414 @@
           "last_import_at"
         ],
         "title": "IntelligenceSourceOptionResponse",
+        "type": "object"
+      },
+      "IntraStoreDuplicateGroupResponse": {
+        "description": "Source-scoped duplicate SKU or external catalogue identifier group with evidence.",
+        "properties": {
+          "attribution_impact": {
+            "$ref": "#/components/schemas/GroupAttributionImpactResponse"
+          },
+          "co_occurring_identifier_kinds": {
+            "items": {
+              "enum": [
+                "sku",
+                "dcatalogo_id"
+              ],
+              "type": "string"
+            },
+            "title": "Co Occurring Identifier Kinds",
+            "type": "array"
+          },
+          "identifier_kind": {
+            "enum": [
+              "sku",
+              "dcatalogo_id"
+            ],
+            "title": "Identifier Kind",
+            "type": "string"
+          },
+          "in_stock_member_count": {
+            "title": "In Stock Member Count",
+            "type": "integer"
+          },
+          "member_count": {
+            "title": "Member Count",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/IntraStoreDuplicateMemberResponse"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "normalized_value": {
+            "title": "Normalized Value",
+            "type": "string"
+          },
+          "observed_values": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Observed Values",
+            "type": "array"
+          },
+          "pattern_explanation": {
+            "title": "Pattern Explanation",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "structural_pattern": {
+            "enum": [
+              "suspected_localization_anomaly",
+              "duplicate_same_language_listing",
+              "unclassified_duplicate"
+            ],
+            "title": "Structural Pattern",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "identifier_kind",
+          "normalized_value",
+          "observed_values",
+          "member_count",
+          "in_stock_member_count",
+          "structural_pattern",
+          "pattern_explanation",
+          "co_occurring_identifier_kinds",
+          "members",
+          "attribution_impact"
+        ],
+        "title": "IntraStoreDuplicateGroupResponse",
+        "type": "object"
+      },
+      "IntraStoreDuplicateMemberResponse": {
+        "description": "Member-level catalogue identity evidence inside a duplicate identifier group.",
+        "properties": {
+          "active_alias_count": {
+            "title": "Active Alias Count",
+            "type": "integer"
+          },
+          "canonical_product_id": {
+            "title": "Canonical Product Id",
+            "type": "integer"
+          },
+          "dcatalogo_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dcatalogo Id"
+          },
+          "external_id": {
+            "title": "External Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language Code"
+          },
+          "localized_aliases": {
+            "items": {
+              "$ref": "#/components/schemas/LocalizedAliasEvidenceResponse"
+            },
+            "title": "Localized Aliases",
+            "type": "array"
+          },
+          "permalink": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permalink"
+          },
+          "primary_thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Thumbnail Url"
+          },
+          "reconciliation_decision_count": {
+            "title": "Reconciliation Decision Count",
+            "type": "integer"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku"
+          },
+          "source_product_id": {
+            "title": "Source Product Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stock_quantity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stock Quantity"
+          },
+          "stock_status": {
+            "title": "Stock Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "translation_map_languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Translation Map Languages",
+            "type": "array"
+          },
+          "translation_map_size": {
+            "title": "Translation Map Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_product_id",
+          "canonical_product_id",
+          "external_id",
+          "sku",
+          "dcatalogo_id",
+          "title",
+          "primary_thumbnail_url",
+          "status",
+          "stock_status",
+          "stock_quantity",
+          "is_active",
+          "language_code",
+          "permalink",
+          "active_alias_count",
+          "localized_aliases",
+          "translation_map_languages",
+          "translation_map_size",
+          "reconciliation_decision_count"
+        ],
+        "title": "IntraStoreDuplicateMemberResponse",
+        "type": "object"
+      },
+      "IntraStoreIdentityDiagnosticsResponse": {
+        "description": "Source-scoped intra-store catalogue identity anomaly summary and paginated groups.",
+        "properties": {
+          "ads_account_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ads Account Code"
+          },
+          "ads_currency_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ads Currency Code"
+          },
+          "date_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date From"
+          },
+          "date_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date To"
+          },
+          "duplicate_dcatalogo_id_group_count": {
+            "title": "Duplicate Dcatalogo Id Group Count",
+            "type": "integer"
+          },
+          "duplicate_dcatalogo_id_product_count": {
+            "title": "Duplicate Dcatalogo Id Product Count",
+            "type": "integer"
+          },
+          "duplicate_external_id_groups": {
+            "title": "Duplicate External Id Groups",
+            "type": "integer"
+          },
+          "duplicate_same_language_groups": {
+            "title": "Duplicate Same Language Groups",
+            "type": "integer"
+          },
+          "duplicate_sku_group_count": {
+            "title": "Duplicate Sku Group Count",
+            "type": "integer"
+          },
+          "duplicate_sku_product_count": {
+            "title": "Duplicate Sku Product Count",
+            "type": "integer"
+          },
+          "external_id_unique_enforced": {
+            "title": "External Id Unique Enforced",
+            "type": "boolean"
+          },
+          "ga4_currency_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ga4 Currency Code"
+          },
+          "ga4_property_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ga4 Property Code"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/IntraStoreDuplicateGroupResponse"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          },
+          "suspected_localization_anomaly_groups": {
+            "title": "Suspected Localization Anomaly Groups",
+            "type": "integer"
+          },
+          "total_ads_withheld_cost": {
+            "title": "Total Ads Withheld Cost",
+            "type": "string"
+          },
+          "total_ga4_withheld_revenue": {
+            "title": "Total Ga4 Withheld Revenue",
+            "type": "string"
+          },
+          "total_groups": {
+            "title": "Total Groups",
+            "type": "integer"
+          },
+          "total_source_products": {
+            "title": "Total Source Products",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_code",
+          "source_name",
+          "total_source_products",
+          "external_id_unique_enforced",
+          "duplicate_external_id_groups",
+          "duplicate_sku_group_count",
+          "duplicate_sku_product_count",
+          "duplicate_dcatalogo_id_group_count",
+          "duplicate_dcatalogo_id_product_count",
+          "suspected_localization_anomaly_groups",
+          "duplicate_same_language_groups",
+          "date_from",
+          "date_to",
+          "ga4_property_code",
+          "ads_account_code",
+          "ga4_currency_code",
+          "ads_currency_code",
+          "total_ga4_withheld_revenue",
+          "total_ads_withheld_cost",
+          "total_groups",
+          "limit",
+          "offset",
+          "has_more",
+          "groups"
+        ],
+        "title": "IntraStoreIdentityDiagnosticsResponse",
         "type": "object"
       },
       "LivenessResponse": {
@@ -5765,6 +7526,30 @@
           "environment"
         ],
         "title": "LivenessResponse",
+        "type": "object"
+      },
+      "LocalizedAliasEvidenceResponse": {
+        "description": "Active localized URL alias attached to a source product.",
+        "properties": {
+          "alias_type": {
+            "title": "Alias Type",
+            "type": "string"
+          },
+          "language_code": {
+            "title": "Language Code",
+            "type": "string"
+          },
+          "normalized_path": {
+            "title": "Normalized Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language_code",
+          "normalized_path",
+          "alias_type"
+        ],
+        "title": "LocalizedAliasEvidenceResponse",
         "type": "object"
       },
       "LocalizedProductUrlResponse": {
@@ -8162,6 +9947,224 @@
         "title": "ReadinessResponse",
         "type": "object"
       },
+      "ReconciliationDecisionPageResponse": {
+        "description": "Paginated read-only reconciliation decision history.",
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationDecisionResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "has_more"
+        ],
+        "title": "ReconciliationDecisionPageResponse",
+        "type": "object"
+      },
+      "ReconciliationDecisionResponse": {
+        "description": "Read-only reconciliation decision audit record.",
+        "properties": {
+          "affected_source_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Affected Source Codes",
+            "type": "array"
+          },
+          "candidate_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Id"
+          },
+          "candidate_rule_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Rule Name"
+          },
+          "candidate_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "accepted",
+                  "rejected",
+                  "superseded"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Status"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "title": "Decided By",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "accepted",
+              "rejected",
+              "reassigned"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "previous_canonical_product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Canonical Product Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "source_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Code"
+          },
+          "source_external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source External Id"
+          },
+          "source_product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Product Id"
+          },
+          "source_sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Sku"
+          },
+          "source_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Title"
+          },
+          "target_canonical_product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Canonical Product Id"
+          }
+        },
+        "required": [
+          "id",
+          "decision",
+          "decided_by",
+          "decided_at",
+          "reason",
+          "candidate_id",
+          "candidate_rule_name",
+          "candidate_status",
+          "source_product_id",
+          "source_code",
+          "source_external_id",
+          "source_sku",
+          "source_title",
+          "affected_source_codes",
+          "target_canonical_product_id",
+          "previous_canonical_product_id"
+        ],
+        "title": "ReconciliationDecisionResponse",
+        "type": "object"
+      },
       "ReconciliationSummaryResponse": {
         "description": "Aggregate canonical and candidate counts.",
         "properties": {
@@ -8742,6 +10745,40 @@
             ],
             "title": "Price Amount"
           },
+          "price_tax_basis": {
+            "default": "unspecified",
+            "enum": [
+              "tax_inclusive",
+              "tax_exclusive",
+              "unspecified",
+              "uncertain_pending_reconciliation"
+            ],
+            "title": "Price Tax Basis",
+            "type": "string"
+          },
+          "price_tax_basis_provenance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Tax Basis Provenance"
+          },
+          "price_tax_basis_verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Tax Basis Verified At"
+          },
           "primary_image_alt": {
             "anyOf": [
               {
@@ -8913,6 +10950,1322 @@
           "source_type"
         ],
         "title": "SourceSummaryResponse",
+        "type": "object"
+      },
+      "SupplementaryClassificationSummaryResponse": {
+        "description": "Property-scoped supplementary item totals independent of catalog attribution.",
+        "properties": {
+          "configured_rules_count": {
+            "title": "Configured Rules Count",
+            "type": "integer"
+          },
+          "distinct_item_ids": {
+            "title": "Distinct Item Ids",
+            "type": "integer"
+          },
+          "fact_rows": {
+            "title": "Fact Rows",
+            "type": "integer"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/MetricTotalsResponse"
+          },
+          "unclassified_unmatched_distinct_item_ids": {
+            "title": "Unclassified Unmatched Distinct Item Ids",
+            "type": "integer"
+          },
+          "unclassified_unmatched_fact_rows": {
+            "title": "Unclassified Unmatched Fact Rows",
+            "type": "integer"
+          },
+          "unclassified_unmatched_totals": {
+            "$ref": "#/components/schemas/MetricTotalsResponse"
+          }
+        },
+        "required": [
+          "configured_rules_count",
+          "distinct_item_ids",
+          "fact_rows",
+          "totals",
+          "unclassified_unmatched_distinct_item_ids",
+          "unclassified_unmatched_fact_rows",
+          "unclassified_unmatched_totals"
+        ],
+        "title": "SupplementaryClassificationSummaryResponse",
+        "type": "object"
+      },
+      "SyncCuratedJobSummaryResponse": {
+        "properties": {
+          "chained_job_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Chained Job Ids",
+            "type": "array"
+          },
+          "created_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created Count"
+          },
+          "deactivated_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deactivated Count"
+          },
+          "fetched_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched Count"
+          },
+          "imported_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Imported Count"
+          },
+          "price_tax_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Tax Basis"
+          },
+          "report_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Type"
+          },
+          "requested_date_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Date End"
+          },
+          "requested_date_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Date Start"
+          },
+          "unchanged_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unchanged Count"
+          },
+          "updated_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated Count"
+          }
+        },
+        "title": "SyncCuratedJobSummaryResponse",
+        "type": "object"
+      },
+      "SyncDatasetStatusResponse": {
+        "properties": {
+          "ads_campaign_coverage_intervals": {
+            "items": {
+              "$ref": "#/components/schemas/SyncDateIntervalResponse"
+            },
+            "title": "Ads Campaign Coverage Intervals",
+            "type": "array"
+          },
+          "ads_product_coverage_intervals": {
+            "items": {
+              "$ref": "#/components/schemas/SyncDateIntervalResponse"
+            },
+            "title": "Ads Product Coverage Intervals",
+            "type": "array"
+          },
+          "configuration_status": {
+            "enum": [
+              "configured",
+              "pending_initial_sync",
+              "tax_reconciliation_required"
+            ],
+            "title": "Configuration Status",
+            "type": "string"
+          },
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "coverage_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Note"
+          },
+          "dataset_kind": {
+            "enum": [
+              "woocommerce_products",
+              "woocommerce_metadata",
+              "wpml_localization",
+              "gsc",
+              "ga4",
+              "ads"
+            ],
+            "title": "Dataset Kind",
+            "type": "string"
+          },
+          "dependency_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dependency Note"
+          },
+          "depends_on_dataset_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "woocommerce_products",
+                  "woocommerce_metadata",
+                  "wpml_localization",
+                  "gsc",
+                  "ga4",
+                  "ads"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depends On Dataset Kind"
+          },
+          "derived_coverage_intervals": {
+            "items": {
+              "$ref": "#/components/schemas/SyncDateIntervalResponse"
+            },
+            "title": "Derived Coverage Intervals",
+            "type": "array"
+          },
+          "display_label": {
+            "title": "Display Label",
+            "type": "string"
+          },
+          "execution_activity": {
+            "enum": [
+              "idle",
+              "queued",
+              "running"
+            ],
+            "title": "Execution Activity",
+            "type": "string"
+          },
+          "execution_health": {
+            "enum": [
+              "healthy",
+              "degraded",
+              "failing",
+              "never_run"
+            ],
+            "title": "Execution Health",
+            "type": "string"
+          },
+          "last_attempted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempted At"
+          },
+          "last_attempted_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "succeeded",
+                  "failed",
+                  "aborted",
+                  "cancelled",
+                  "attention_required"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempted Status"
+          },
+          "last_complete_reconciliation_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Complete Reconciliation At"
+          },
+          "last_completed_window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncDateIntervalResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Code"
+          },
+          "last_error_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error Summary"
+          },
+          "last_incremental_succeeded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Incremental Succeeded At"
+          },
+          "last_requested_window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncDateIntervalResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_succeeded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Succeeded At"
+          },
+          "latest_product_observation_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Product Observation Note"
+          },
+          "latest_product_observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Product Observed At"
+          },
+          "managed_history_start_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Managed History Start Date"
+          },
+          "max_observed_fact_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Observed Fact Date"
+          },
+          "next_complete_reconciliation_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Complete Reconciliation At"
+          },
+          "next_incremental_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Incremental At"
+          },
+          "next_queued_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncJobItemResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_scheduled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Scheduled At"
+          },
+          "price_tax_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Tax Basis"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "queued_job_count": {
+            "title": "Queued Job Count",
+            "type": "integer"
+          },
+          "reporting_timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Timezone"
+          },
+          "running_job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncJobItemResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schedule_enabled": {
+            "title": "Schedule Enabled",
+            "type": "boolean"
+          },
+          "schedule_mode": {
+            "enum": [
+              "interval_and_nightly",
+              "daily_rolling",
+              "dependency_chained"
+            ],
+            "title": "Schedule Mode",
+            "type": "string"
+          },
+          "schedule_summary": {
+            "title": "Schedule Summary",
+            "type": "string"
+          },
+          "schedule_timezone": {
+            "title": "Schedule Timezone",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "special_conditions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Special Conditions",
+            "type": "array"
+          },
+          "supported_manual_modes": {
+            "items": {
+              "enum": [
+                "default",
+                "complete"
+              ],
+              "type": "string"
+            },
+            "title": "Supported Manual Modes",
+            "type": "array"
+          },
+          "target_code": {
+            "title": "Target Code",
+            "type": "string"
+          },
+          "watermark_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watermark At"
+          }
+        },
+        "required": [
+          "dataset_kind",
+          "target_code",
+          "source_code",
+          "display_label",
+          "purpose",
+          "configuration_status",
+          "execution_activity",
+          "execution_health",
+          "schedule_enabled",
+          "schedule_timezone",
+          "schedule_mode",
+          "schedule_summary",
+          "consecutive_failures",
+          "queued_job_count"
+        ],
+        "title": "SyncDatasetStatusResponse",
+        "type": "object"
+      },
+      "SyncDateIntervalResponse": {
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "SyncDateIntervalResponse",
+        "type": "object"
+      },
+      "SyncJobHistoryPageResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SyncJobItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "SyncJobHistoryPageResponse",
+        "type": "object"
+      },
+      "SyncJobItemResponse": {
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "available_at": {
+            "format": "date-time",
+            "title": "Available At",
+            "type": "string"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dataset_kind": {
+            "enum": [
+              "woocommerce_products",
+              "woocommerce_metadata",
+              "wpml_localization",
+              "gsc",
+              "ga4",
+              "ads"
+            ],
+            "title": "Dataset Kind",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "elapsed_seconds": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Elapsed Seconds"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Summary"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "integer"
+          },
+          "max_attempts": {
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "incremental",
+              "complete",
+              "rolling",
+              "backfill",
+              "gap_recovery",
+              "metadata",
+              "tax_reconcile"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "native_run_refs": {
+            "items": {
+              "$ref": "#/components/schemas/SyncNativeRunRefResponse"
+            },
+            "title": "Native Run Refs",
+            "type": "array"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "abandoned"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SyncCuratedJobSummaryResponse"
+          },
+          "target_code": {
+            "title": "Target Code",
+            "type": "string"
+          },
+          "trigger_kind": {
+            "enum": [
+              "scheduled",
+              "manual",
+              "chained",
+              "cli"
+            ],
+            "title": "Trigger Kind",
+            "type": "string"
+          },
+          "triggered_by_principal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triggered By Principal Id"
+          }
+        },
+        "required": [
+          "job_id",
+          "dataset_kind",
+          "target_code",
+          "source_code",
+          "mode",
+          "trigger_kind",
+          "status",
+          "attempt",
+          "max_attempts",
+          "created_at",
+          "available_at",
+          "summary"
+        ],
+        "title": "SyncJobItemResponse",
+        "type": "object"
+      },
+      "SyncNativeRunRefResponse": {
+        "properties": {
+          "report_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Type"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "table": {
+            "title": "Table",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "run_id"
+        ],
+        "title": "SyncNativeRunRefResponse",
+        "type": "object"
+      },
+      "SyncOperationalStatusResponse": {
+        "properties": {
+          "active_job_count": {
+            "title": "Active Job Count",
+            "type": "integer"
+          },
+          "attention_dataset_count": {
+            "title": "Attention Dataset Count",
+            "type": "integer"
+          },
+          "can_trigger_sync": {
+            "title": "Can Trigger Sync",
+            "type": "boolean"
+          },
+          "configured_dataset_count": {
+            "title": "Configured Dataset Count",
+            "type": "integer"
+          },
+          "dataset_health_status": {
+            "enum": [
+              "healthy",
+              "attention_required",
+              "idle"
+            ],
+            "title": "Dataset Health Status",
+            "type": "string"
+          },
+          "overall_status": {
+            "enum": [
+              "healthy",
+              "syncing",
+              "attention_required",
+              "worker_unavailable",
+              "idle"
+            ],
+            "title": "Overall Status",
+            "type": "string"
+          },
+          "queued_job_count": {
+            "title": "Queued Job Count",
+            "type": "integer"
+          },
+          "running_job_count": {
+            "title": "Running Job Count",
+            "type": "integer"
+          },
+          "server_time": {
+            "format": "date-time",
+            "title": "Server Time",
+            "type": "string"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/SyncStoreGroupResponse"
+            },
+            "title": "Stores",
+            "type": "array"
+          },
+          "worker_runtime": {
+            "$ref": "#/components/schemas/SyncWorkerRuntimeResponse"
+          }
+        },
+        "required": [
+          "server_time",
+          "can_trigger_sync",
+          "overall_status",
+          "dataset_health_status",
+          "configured_dataset_count",
+          "active_job_count",
+          "running_job_count",
+          "queued_job_count",
+          "attention_dataset_count",
+          "worker_runtime"
+        ],
+        "title": "SyncOperationalStatusResponse",
+        "type": "object"
+      },
+      "SyncStoreGroupResponse": {
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/SyncDatasetStatusResponse"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "price_tax_basis": {
+            "title": "Price Tax Basis",
+            "type": "string"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "source_name": {
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code",
+          "source_name",
+          "price_tax_basis"
+        ],
+        "title": "SyncStoreGroupResponse",
+        "type": "object"
+      },
+      "SyncTriggerAllRequest": {
+        "additionalProperties": false,
+        "description": "Strict store-scoped Sync all request.",
+        "properties": {
+          "source_code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Source Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_code"
+        ],
+        "title": "SyncTriggerAllRequest",
+        "type": "object"
+      },
+      "SyncTriggerAllResponse": {
+        "properties": {
+          "accepted": {
+            "const": true,
+            "default": true,
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "correlation_id": {
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "enqueued_count": {
+            "title": "Enqueued Count",
+            "type": "integer"
+          },
+          "execution_note": {
+            "title": "Execution Note",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SyncTriggerResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "reused_count": {
+            "title": "Reused Count",
+            "type": "integer"
+          },
+          "satisfied_by_parent_count": {
+            "title": "Satisfied By Parent Count",
+            "type": "integer"
+          },
+          "skipped_count": {
+            "title": "Skipped Count",
+            "type": "integer"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "superseded_count": {
+            "title": "Superseded Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source_code",
+          "correlation_id",
+          "enqueued_count",
+          "reused_count",
+          "superseded_count",
+          "satisfied_by_parent_count",
+          "skipped_count",
+          "execution_note"
+        ],
+        "title": "SyncTriggerAllResponse",
+        "type": "object"
+      },
+      "SyncTriggerRequest": {
+        "additionalProperties": false,
+        "description": "Strict manual trigger request (no arbitrary dates, backfill, or CLI parameters).",
+        "properties": {
+          "dataset_kind": {
+            "enum": [
+              "woocommerce_products",
+              "woocommerce_metadata",
+              "wpml_localization",
+              "gsc",
+              "ga4",
+              "ads"
+            ],
+            "title": "Dataset Kind",
+            "type": "string"
+          },
+          "mode": {
+            "default": "default",
+            "enum": [
+              "default",
+              "complete"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "target_code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Target Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset_kind",
+          "target_code"
+        ],
+        "title": "SyncTriggerRequest",
+        "type": "object"
+      },
+      "SyncTriggerResponse": {
+        "properties": {
+          "accepted": {
+            "const": true,
+            "default": true,
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "accepted_jobs": {
+            "items": {
+              "$ref": "#/components/schemas/SyncJobItemResponse"
+            },
+            "title": "Accepted Jobs",
+            "type": "array"
+          },
+          "chained_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chained Note"
+          },
+          "dataset_kind": {
+            "enum": [
+              "woocommerce_products",
+              "woocommerce_metadata",
+              "wpml_localization",
+              "gsc",
+              "ga4",
+              "ads"
+            ],
+            "title": "Dataset Kind",
+            "type": "string"
+          },
+          "execution_note": {
+            "title": "Execution Note",
+            "type": "string"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncJobItemResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "enqueued",
+              "deduplicated",
+              "superseded_existing",
+              "coalesced",
+              "satisfied_by_parent",
+              "skipped"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "parent_job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Job Id"
+          },
+          "source_code": {
+            "title": "Source Code",
+            "type": "string"
+          },
+          "superseded_job_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Superseded Job Ids",
+            "type": "array"
+          },
+          "target_code": {
+            "title": "Target Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset_kind",
+          "target_code",
+          "source_code",
+          "outcome",
+          "execution_note"
+        ],
+        "title": "SyncTriggerResponse",
+        "type": "object"
+      },
+      "SyncWorkerRuntimeResponse": {
+        "properties": {
+          "app_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Revision"
+          },
+          "current_job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Job Id"
+          },
+          "heartbeat_age_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heartbeat Age Seconds"
+          },
+          "last_heartbeat_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Heartbeat At"
+          },
+          "scheduler_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduler Enabled"
+          },
+          "stale_after_seconds": {
+            "title": "Stale After Seconds",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "available_idle",
+              "available_executing",
+              "stale",
+              "gracefully_stopped",
+              "no_evidence"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stopped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped At"
+          },
+          "worker_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worker Id"
+          }
+        },
+        "required": [
+          "status",
+          "stale_after_seconds"
+        ],
+        "title": "SyncWorkerRuntimeResponse",
         "type": "object"
       },
       "UnifiedProductDetailResponse": {
@@ -9159,6 +12512,17 @@
               }
             ],
             "title": "Ga4 Item Revenue"
+          },
+          "ga4_items_added_to_cart": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ga4 Items Added To Cart"
           },
           "ga4_items_purchased": {
             "anyOf": [
@@ -10498,6 +13862,26 @@
           },
           {
             "in": "query",
+            "name": "classification",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "supplementary_addon",
+                    "unclassified"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Classification"
+            }
+          },
+          {
+            "in": "query",
             "name": "item_id",
             "required": false,
             "schema": {
@@ -10936,6 +14320,318 @@
         "summary": "Get Analytics Summary",
         "tags": [
           "analytics"
+        ]
+      }
+    },
+    "/api/v1/auth/callback": {
+      "get": {
+        "description": "Complete OIDC callback, verify ID token & browser binding, and issue session cookie.",
+        "operationId": "auth_callback_api_v1_auth_callback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "Auth Callback",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "get": {
+        "description": "Initiate server-side OIDC Authorization Code + PKCE S256 login flow.",
+        "operationId": "auth_login_api_v1_auth_login_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "next",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Next"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "Auth Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "Revoke server-side browser session and clear cookie (CSRF-guarded).",
+        "operationId": "auth_logout_api_v1_auth_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthLogoutResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "Auth Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "description": "Return current authentication & admission status without extending idle session expiry.",
+        "operationId": "auth_me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthMeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "Auth Me",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -12380,6 +16076,42 @@
           },
           {
             "in": "query",
+            "name": "assortment_scope",
+            "required": false,
+            "schema": {
+              "default": "all_catalogue",
+              "enum": [
+                "all_catalogue",
+                "in_stock_now",
+                "observed_in_period"
+              ],
+              "title": "Assortment Scope",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Repeatable typed metric filter conditions combined with AND: '<metric_id>:<gte|lte>:<number>' or '<metric_id>:<has_value|no_value>'.",
+            "in": "query",
+            "name": "metric_filter",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeatable typed metric filter conditions combined with AND: '<metric_id>:<gte|lte>:<number>' or '<metric_id>:<has_value|no_value>'.",
+              "title": "Metric Filter"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort_by",
             "required": false,
             "schema": {
@@ -12389,10 +16121,19 @@
                 "gsc_impressions",
                 "gsc_ctr",
                 "gsc_position",
+                "ga4_items_viewed",
+                "ga4_items_added_to_cart",
+                "ga4_items_purchased",
+                "ga4_item_revenue",
+                "ads_impressions",
                 "ads_cost",
                 "ads_clicks",
                 "ads_conversions",
                 "ads_conversion_value",
+                "ads_roas",
+                "ads_cpc",
+                "ads_ctr",
+                "stock_quantity",
                 "title",
                 "price"
               ],
@@ -13387,6 +17128,132 @@
         ]
       }
     },
+    "/api/v1/reconciliation/decisions": {
+      "get": {
+        "description": "Return paginated read-only reconciliation decision history across authorized sources.",
+        "operationId": "list_reconciliation_decisions_api_v1_reconciliation_decisions_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "decision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "accepted",
+                    "rejected",
+                    "reassigned"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decision"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationDecisionPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "List paginated reconciliation decision history (read-only)",
+        "tags": [
+          "reconciliation"
+        ]
+      }
+    },
     "/api/v1/reconciliation/summary": {
       "get": {
         "description": "Return aggregate counts of canonical products and candidate states.",
@@ -13446,6 +17313,803 @@
         "summary": "Get reconciliation status summary",
         "tags": [
           "reconciliation"
+        ]
+      }
+    },
+    "/api/v1/stewardship/attribution-quality": {
+      "get": {
+        "description": "Return read-only GSC, GA4, and Ads attribution quality diagnostics for a store and window.",
+        "operationId": "get_attribution_quality_api_v1_stewardship_attribution_quality_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source_code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Source Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "gsc_property",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gsc Property"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ga4_property",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ga4 Property"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ads_account",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ads Account"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttributionQualityDiagnosticsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "Inspect unified cross-channel attribution quality diagnostics (read-only)",
+        "tags": [
+          "stewardship"
+        ]
+      }
+    },
+    "/api/v1/stewardship/intra-store-issues": {
+      "get": {
+        "description": "Return read-only intra-store duplicate SKU and external catalogue ID diagnostics.",
+        "operationId": "get_intra_store_identity_issues_api_v1_stewardship_intra_store_issues_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source_code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Source Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "identifier_kind",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "sku",
+                "dcatalogo_id"
+              ],
+              "title": "Identifier Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ga4_property",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ga4 Property"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ads_account",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ads Account"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntraStoreIdentityDiagnosticsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "Inspect source-scoped intra-store catalogue identity anomalies (read-only)",
+        "tags": [
+          "stewardship"
+        ]
+      }
+    },
+    "/api/v1/sync/jobs": {
+      "get": {
+        "operationId": "list_sync_jobs_api_v1_sync_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "woocommerce_products",
+                    "woocommerce_metadata",
+                    "wpml_localization",
+                    "gsc",
+                    "ga4",
+                    "ads"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dataset Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "queued",
+                    "running",
+                    "succeeded",
+                    "failed",
+                    "cancelled",
+                    "abandoned"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncJobHistoryPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "Read paginated, authorized synchronization execution history",
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/v1/sync/status": {
+      "get": {
+        "operationId": "get_sync_status_api_v1_sync_status_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "source_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncOperationalStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "Read operational synchronization status grouped by authorized store",
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/v1/sync/trigger": {
+      "post": {
+        "operationId": "trigger_dataset_sync_api_v1_sync_trigger_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncTriggerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncTriggerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Dataset target not configured."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Content-Type must be application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Synchronization trigger rate-limited."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "Enqueue a policy-bounded asynchronous synchronization job for one dataset",
+        "tags": [
+          "sync"
+        ]
+      }
+    },
+    "/api/v1/sync/trigger-all": {
+      "post": {
+        "operationId": "trigger_store_sync_all_api_v1_sync_trigger_all_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncTriggerAllRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncTriggerAllResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Authentication required or invalid."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Caller lacks scope for requested data."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Store has no configured datasets."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Content-Type must be application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Validation or analytical rule error."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Synchronization trigger rate-limited."
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            },
+            "description": "Read-only analytical query timed out."
+          }
+        },
+        "summary": "Enqueue a coherent policy-driven current-store refresh across authorized datasets",
+        "tags": [
+          "sync"
         ]
       }
     }

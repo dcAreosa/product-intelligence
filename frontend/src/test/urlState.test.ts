@@ -41,7 +41,7 @@ describe("routing/urlState", () => {
 
   it("recovers gracefully from invalid dates, window limits, sorts, and IDs", () => {
     const qs = new URLSearchParams(
-      "store=bad store!&scope=unknown&from=2026-11-20&to=2026-11-01&sort=ga4_item_revenue&dir=sideways&page=-4&pageSize=500&mode=magic&ids=abc,10,10,20,30,40,50,60&target=0",
+      "store=bad store!&scope=unknown&from=2026-11-20&to=2026-11-01&sort=invalid_sort&dir=sideways&page=-4&pageSize=500&mode=magic&ids=abc,10,10,20,30,40,50,60&target=0",
     );
     const parsed = parseAnalyticalSearchParams(qs, { referenceDate: refDate });
 
@@ -272,5 +272,76 @@ describe("routing/urlState", () => {
     expect(inverted.state.candStatus).toBeNull();
     expect(inverted.state.minConfidence).toBeNull();
     expect(inverted.state.maxConfidence).toBeNull();
+  });
+
+  it("round-trips 2H.1 assortment scope, GA4/Ads sort fields, and repeatable metric filters (mf)", () => {
+    const parsed = parseAnalyticalSearchParams(
+      new URLSearchParams(
+        "store=demo_store_eu&from=2026-10-01&to=2026-11-29&assortment=in_stock_now&mf=ads_cost:gte:50&mf=ads_roas:lte:2.5&mf=gsc_impressions:no_value&mf=ads_cpc:has_value&sort=ads_roas&dir=asc",
+      ),
+      { referenceDate: refDate },
+    );
+    expect(parsed.hadInvalidParams).toBe(false);
+    expect(parsed.state.assortment).toBe("in_stock_now");
+    expect(parsed.state.metricFilters).toEqual([
+      "ads_cost:gte:50",
+      "ads_roas:lte:2.5",
+      "gsc_impressions:no_value",
+      "ads_cpc:has_value",
+    ]);
+    expect(parsed.state.sortBy).toBe("ads_roas");
+    expect(parsed.state.sortDir).toBe("asc");
+
+    // Invalid assortment and malformed/legacy mf tokens recover safely
+    const invalid = parseAnalyticalSearchParams(
+      new URLSearchParams(
+        "store=demo_store_eu&from=2026-10-01&to=2026-11-29&assortment=bogus&mf=bad_token&mf=gsc_clicks:observed&mf=woo_price:gte:10",
+      ),
+      { referenceDate: refDate },
+    );
+    expect(invalid.hadInvalidParams).toBe(true);
+    expect(invalid.state.assortment).toBe("all_catalogue");
+    expect(invalid.state.metricFilters).toEqual(["woo_price:gte:10"]);
+  });
+
+  it("tracks hasExplicitDates and applies coverage-aware defaultDateWindow only when URL dates are absent or invalid", () => {
+    const coverageDefault = {
+      dateFrom: "2026-11-06",
+      dateTo: "2026-12-03",
+    };
+
+    // Absent dates -> uses coverage default, hasExplicitDates = false
+    const omitted = parseAnalyticalSearchParams(
+      new URLSearchParams("store=zoca_woocommerce"),
+      { referenceDate: refDate, defaultDateWindow: coverageDefault },
+    );
+    expect(omitted.hasExplicitDates).toBe(false);
+    expect(omitted.hadInvalidParams).toBe(false);
+    expect(omitted.state.dateFrom).toBe("2026-11-06");
+    expect(omitted.state.dateTo).toBe("2026-12-03");
+
+    // Valid explicit dates -> always preserved over coverage default
+    const explicit = parseAnalyticalSearchParams(
+      new URLSearchParams(
+        "store=zoca_woocommerce&from=2026-10-01&to=2026-10-15",
+      ),
+      { referenceDate: refDate, defaultDateWindow: coverageDefault },
+    );
+    expect(explicit.hasExplicitDates).toBe(true);
+    expect(explicit.hadInvalidParams).toBe(false);
+    expect(explicit.state.dateFrom).toBe("2026-10-01");
+    expect(explicit.state.dateTo).toBe("2026-10-15");
+
+    // Invalid dates -> recovers to coverage default, hasExplicitDates = false
+    const invalidDates = parseAnalyticalSearchParams(
+      new URLSearchParams(
+        "store=zoca_woocommerce&from=2026-11-20&to=2026-11-01",
+      ),
+      { referenceDate: refDate, defaultDateWindow: coverageDefault },
+    );
+    expect(invalidDates.hasExplicitDates).toBe(false);
+    expect(invalidDates.hadInvalidParams).toBe(true);
+    expect(invalidDates.state.dateFrom).toBe("2026-11-06");
+    expect(invalidDates.state.dateTo).toBe("2026-12-03");
   });
 });

@@ -8,10 +8,10 @@ import type {
   ProductGscDailyPoint,
 } from "../api/intelligence";
 import {
-  formatCurrencyAmount,
   formatDecimalCount,
   formatPos,
   formatRoas,
+  normalizeSignedZero,
 } from "../api/intelligenceFormat";
 import {
   type AnalyticalMetricStatus,
@@ -20,6 +20,8 @@ import {
   formatStockStatusLabel,
 } from "./analyticalFormat";
 import type { StoreCapabilities } from "./capabilities";
+import type { PriceTaxBasis } from "./priceTaxBasis";
+import { formatPriceTaxBasis } from "./priceTaxBasis";
 import { buildDateSpine } from "./trendSeries";
 
 export type MetricSourceGroup = "woocommerce" | "gsc" | "ga4" | "google_ads";
@@ -127,9 +129,15 @@ export function mapMetricUnitToFormatUnit(
 export function formatMetricRowUnitLabel(
   def: MetricRegistryEntry,
   currency: string,
+  priceTaxBasis?: PriceTaxBasis | null,
 ): string {
   if (def.metric_id === "woo_stock_status") return "snapshot status";
-  if (def.metric_id === "woo_price") return `${currency} (snapshot)`;
+  if (def.metric_id === "woo_price") {
+    if (priceTaxBasis) {
+      return `${currency} (snapshot · ${formatPriceTaxBasis(priceTaxBasis).compactTag})`;
+    }
+    return `${currency} (snapshot)`;
+  }
   if (def.metric_id === "ga4_item_revenue") return `${currency} (GA4 events)`;
   if (
     def.metric_id === "ads_cost" ||
@@ -335,37 +343,56 @@ export function formatComparisonDeltaCell(
     };
   }
 
-  const sign = absNum > 0 ? "+" : "";
   let absStr: string;
   if (def.metric_id === "gsc_ctr" || def.metric_id === "ads_ctr") {
-    const pp = delta.percentage_point_change ?? absNum * 100;
+    const pp = normalizeSignedZero(
+      delta.percentage_point_change ?? absNum * 100,
+      2,
+    );
     const ppSign = pp > 0 ? "+" : "";
     absStr = `${ppSign}${pp.toFixed(2)} pp`;
   } else if (def.metric_id === "gsc_avg_position") {
-    absStr = `${sign}${formatPos(absNum)} pos`;
+    const norm = normalizeSignedZero(absNum, 2);
+    const sign = norm > 0 ? "+" : "";
+    absStr = `${sign}${formatPos(norm)} pos`;
   } else if (def.metric_id === "ads_roas") {
-    absStr = `${sign}${formatRoas(absNum)}`;
-  } else if (def.metric_id === "ads_cpc") {
-    absStr = `${sign}${absNum.toFixed(4)} ${currency}`;
+    const norm = normalizeSignedZero(absNum, 2);
+    const sign = norm > 0 ? "+" : "";
+    absStr = `${sign}${formatRoas(norm)}`;
   } else if (
+    def.metric_id === "ads_cpc" ||
     def.metric_id === "woo_price" ||
     def.metric_id === "ga4_item_revenue" ||
     def.metric_id === "ads_cost" ||
     def.metric_id === "ads_conversion_value"
   ) {
-    absStr = `${sign}${formatCurrencyAmount(absNum, currency, def.source_system === "google_ads")}`;
+    const norm = normalizeSignedZero(absNum, 2);
+    const sign = norm > 0 ? "+" : "";
+    const formatted = norm.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    absStr = `${sign}${formatted} ${currency}`;
   } else if (def.metric_id === "ads_conversions") {
-    absStr = `${sign}${formatDecimalCount(absNum)}`;
+    const norm = normalizeSignedZero(absNum, 2);
+    const sign = norm > 0 ? "+" : "";
+    absStr = `${sign}${formatDecimalCount(norm)}`;
   } else {
-    absStr = `${sign}${absNum.toLocaleString("en-US")}`;
+    const norm = normalizeSignedZero(absNum, 0);
+    const sign = norm > 0 ? "+" : "";
+    absStr = `${sign}${norm.toLocaleString("en-US")}`;
   }
 
-  const relPart =
+  let relPart = "";
+  if (
     delta.relative_change !== null &&
     delta.relative_change !== undefined &&
     Number.isFinite(delta.relative_change)
-      ? ` (${delta.relative_change > 0 ? "+" : ""}${(delta.relative_change * 100).toFixed(1)}%)`
-      : "";
+  ) {
+    const relPct = normalizeSignedZero(delta.relative_change * 100, 1);
+    const relSign = relPct > 0 ? "+" : "";
+    relPart = ` (${relSign}${relPct.toFixed(1)}%)`;
+  }
 
   // Lower rank is better for gsc_avg_position; neutral for cost/price
   let tone: "ok" | "danger" | "neutral" = "neutral";

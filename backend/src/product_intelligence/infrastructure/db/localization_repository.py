@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import UTC, datetime
+from typing import cast
 
-from sqlalchemy import select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from product_intelligence.domain.gsc import (
@@ -19,14 +20,17 @@ from product_intelligence.domain.localization import (
     LocalizationSnapshot,
     LocalizationSyncRepository,
     LocalizationSyncSummary,
+    SourceProductLocalizationSeed,
     VerifiedTranslationEntry,
 )
+from product_intelligence.domain.sync import SyncExecutionFence
 from product_intelligence.infrastructure.db.models import (
     LocalizationSyncRunModel,
     SourceProductModel,
     SourceProductUrlAliasModel,
     SourceSystemModel,
 )
+from product_intelligence.infrastructure.db.sync_fencing import verify_execution_fence
 
 _MANAGED_ALIAS_TYPES = frozenset({"wpml_translation", "wpml_display_fallback"})
 
@@ -41,11 +45,65 @@ class SqlAlchemyLocalizationSyncRepository(LocalizationSyncRepository):
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         self._session_factory = session_factory
 
+    async def list_primary_products_for_localization(
+        self,
+        source_code: str,
+        *,
+        primary_language: str,
+        limit: int | None = None,
+    ) -> tuple[SourceProductLocalizationSeed, ...]:
+        """Return active primary simple products with their persisted translation maps."""
+        lang_norm = primary_language.strip().lower()
+        async with self._session_factory() as session:
+            source_system = await session.scalar(
+                select(SourceSystemModel).where(SourceSystemModel.code == source_code)
+            )
+            if source_system is None:
+                raise GscNotFoundError(f"Source system '{source_code}' does not exist.")
+
+            stmt = (
+                select(SourceProductModel)
+                .where(
+                    SourceProductModel.source_system_id == source_system.id,
+                    SourceProductModel.is_active.is_(True),
+                    SourceProductModel.product_type == "simple",
+                    func.lower(SourceProductModel.language_code) == lang_norm,
+                )
+                .order_by(SourceProductModel.id.asc())
+            )
+            if limit is not None:
+                stmt = stmt.limit(limit)
+
+            rows = (await session.scalars(stmt)).all()
+
+        seeds: list[SourceProductLocalizationSeed] = []
+        for row in rows:
+            raw_translations: dict[str, str] = {}
+            t_map = row.raw_payload.get("translations")
+            if isinstance(t_map, dict):
+                typed_map = cast(dict[object, object], t_map)
+                for k, v in typed_map.items():
+                    lang_key = str(k).strip().lower()
+                    val_str = str(v).strip() if v is not None else ""
+                    if lang_key and val_str:
+                        raw_translations[lang_key] = val_str
+            seeds.append(
+                SourceProductLocalizationSeed(
+                    external_id=row.external_id,
+                    permalink=row.permalink,
+                    status=row.status,
+                    language_code=(row.language_code or lang_norm).strip().lower(),
+                    translations_map=raw_translations,
+                )
+            )
+        return tuple(seeds)
+
     async def sync_localization_snapshot(
         self,
         snapshot: LocalizationSnapshot,
         *,
         dry_run: bool = False,
+        fence: SyncExecutionFence | None = None,
     ) -> LocalizationSyncSummary:
         """Validate, upsert, and (if complete) safely deactivate stale aliases atomically."""
         if snapshot.schema_version != LOCALIZATION_SNAPSHOT_SCHEMA_VERSION:
@@ -70,6 +128,7 @@ class SqlAlchemyLocalizationSyncRepository(LocalizationSyncRepository):
                 snapshot=snapshot,
                 allowed_hosts=allowed_hosts,
                 dry_run=dry_run,
+                fence=fence,
             )
         except (GscConflictError, GscValidationError) as exc:
             if not dry_run:
@@ -115,8 +174,15 @@ class SqlAlchemyLocalizationSyncRepository(LocalizationSyncRepository):
         snapshot: LocalizationSnapshot,
         allowed_hosts: frozenset[str],
         dry_run: bool = False,
+        fence: SyncExecutionFence | None = None,
     ) -> LocalizationSyncSummary:
         async with self._session_factory() as session, session.begin():
+            if not dry_run:
+                await verify_execution_fence(session, fence)
+                await session.execute(
+                    text("SELECT pg_advisory_xact_lock(4, :lock_id)"),
+                    {"lock_id": int(source_system_id)},
+                )
             started_at = _utc_now()
             run = LocalizationSyncRunModel(
                 source_system_id=source_system_id,
@@ -161,20 +227,22 @@ class SqlAlchemyLocalizationSyncRepository(LocalizationSyncRepository):
                     primary_missing += 1
 
             # Enforce complete-snapshot safety: cannot deactivate stale aliases if primary catalog
-            # coverage is incomplete relative to active Spanish simple products in DB.
+            # coverage is incomplete relative to active primary-language simple products in DB.
             if snapshot.snapshot_mode == "complete":
-                active_es_simple_ids = {
+                primary_lang = snapshot.primary_language.strip().lower() or "es"
+                active_primary_simple_ids = {
                     sp.external_id
                     for sp in sp_rows
                     if sp.is_active
                     and sp.product_type == "simple"
-                    and (sp.language_code or "").lower() == "es"
+                    and (sp.language_code or "").lower() == primary_lang
                 }
-                missing_from_snapshot = active_es_simple_ids - seen_primary_ext_ids
+                missing_from_snapshot = active_primary_simple_ids - seen_primary_ext_ids
                 if missing_from_snapshot:
                     raise GscValidationError(
                         f"Refusing complete localization sync: {len(missing_from_snapshot)} "
-                        f"active Spanish simple product(s) missing from primary_products snapshot."
+                        f"active '{primary_lang}' simple product(s) missing from "
+                        f"primary_products snapshot."
                     )
 
             # 2. Normalize and validate incoming translation aliases

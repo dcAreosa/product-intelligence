@@ -461,9 +461,11 @@ class AiMcpDataExposurePolicy:
         )
 
     def clamp_principal(self, principal: PrincipalContext) -> PrincipalContext:
-        """Restrict a principal to read-only access and synthetic demo scopes unless allowed."""
+        """Restrict a principal to read-only access, no sync trigger, and synthetic scopes."""
         if self.allow_real_data:
-            return principal if principal.read_only else replace(principal, read_only=True)
+            if principal.read_only and not principal.can_trigger_sync:
+                return principal
+            return replace(principal, read_only=True, can_trigger_sync=False)
         sources = (
             self.synthetic_source_codes
             if principal.allow_all_scopes
@@ -492,6 +494,7 @@ class AiMcpDataExposurePolicy:
             allowed_ads_accounts=ads,
             allow_all_scopes=False,
             read_only=True,
+            can_trigger_sync=False,
         )
 
     def validate_tool_arguments(self, arguments: Mapping[str, object]) -> tuple[bool, str | None]:

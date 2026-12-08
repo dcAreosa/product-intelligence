@@ -13,6 +13,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse
 
 from product_intelligence.domain.localization import DEFAULT_LOCALIZED_PRODUCT_PATH_PREFIXES
 from product_intelligence.domain.products import IngestionStatus
+from product_intelligence.domain.sync import SyncExecutionFence
 
 ACTIVE_GSC_REPORT_DEFINITION: str = "daily_page_web_final_v1"
 GSC_SEARCH_TYPE_WEB: GscSearchType = "web"
@@ -152,6 +153,30 @@ def is_potential_product_path(
 ) -> bool:
     """Return True when a normalized store path matches configured store product prefixes."""
     return any(normalized_path.startswith(prefix) for prefix in prefixes)
+
+
+@dataclass(frozen=True, slots=True)
+class GscUrlAggregateRow:
+    """SQL-aggregated GSC metrics per distinct raw page URL within a reporting window."""
+
+    raw_page_url: str
+    normalized_path: str
+    observation_rows: int
+    clicks: int
+    impressions: int
+    position_impressions_sum: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class GscDailyAggregateRow:
+    """SQL-aggregated GSC daily metrics across all URLs for trend visualization."""
+
+    report_date: date
+    observation_rows: int
+    distinct_urls: int
+    clicks: int
+    impressions: int
+    position_impressions_sum: Decimal
 
 
 @dataclass(frozen=True, slots=True)
@@ -660,6 +685,7 @@ class GscIngestionRepository(Protocol):
         data_state: GscDataState,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedGscFactInput],
+        fence: SyncExecutionFence | None = None,
     ) -> GscImportSummary:
         """Atomically replace GSC daily facts for the target window and record provenance."""
         ...
@@ -697,6 +723,30 @@ class GscQueryRepository(Protocol):
         """Return GSC daily page facts within the requested window."""
         ...
 
+    async def list_url_aggregates_for_window(
+        self,
+        *,
+        property_code: str,
+        report_definition: str,
+        search_type: GscSearchType,
+        date_from: date,
+        date_to: date,
+    ) -> tuple[GscUrlAggregateRow, ...]:
+        """Return SQL-aggregated GSC metrics grouped by (raw_page_url, normalized_path)."""
+        ...
+
+    async def list_daily_aggregates_for_window(
+        self,
+        *,
+        property_code: str,
+        report_definition: str,
+        search_type: GscSearchType,
+        date_from: date,
+        date_to: date,
+    ) -> tuple[GscDailyAggregateRow, ...]:
+        """Return SQL-aggregated daily GSC totals ordered by report_date ASC."""
+        ...
+
     async def list_eligible_candidates(
         self,
         eligible_source_codes: Sequence[str],
@@ -709,6 +759,14 @@ class GscQueryRepository(Protocol):
         eligible_source_codes: Sequence[str],
     ) -> tuple[GscUrlAliasRecord, ...]:
         """Return active verified URL aliases for eligible source systems."""
+        ...
+
+    async def get_lookup_index(
+        self,
+        eligible_source_codes: Sequence[str],
+        allowed_catalog_hosts: frozenset[str],
+    ) -> tuple[dict[str, list[GscCatalogCandidate]], dict[str, list[GscUrlAliasRecord]]]:
+        """Return watermark-validated (direct_by_path, alias_by_path) lookup indexes."""
         ...
 
     async def list_import_runs(

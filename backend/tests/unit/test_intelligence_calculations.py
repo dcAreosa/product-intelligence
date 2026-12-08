@@ -282,3 +282,97 @@ def test_quality_deltas_and_cohort_analysis() -> None:
     assert by_metric["ga4_items_viewed"].observed_count == 3
     assert by_metric["ads_cost"].ambiguous_withheld_count == 1
     assert any("duplicate-SKU ambiguity" in r for r in coh.insufficient_evidence_reasons)
+
+
+def test_cohort_analysis_excludes_unconfigured_sources_from_low_sample_warnings() -> None:
+    target_slice = assemble_target_period_slice(
+        commercial=TargetCommercialInput(Decimal("233"), "instock", 5, "EUR"),
+        date_from=date(2026, 11, 1),
+        date_to=date(2026, 11, 10),
+        metric_ids=("woo_price", "gsc_clicks", "ga4_items_viewed", "ads_cost", "ads_clicks"),
+        t_gsc=TargetGscSliceInput(
+            clicks=10, impressions=100, pos_sum=Decimal("500"), observed_urls=1
+        ),
+        t_ga4=TargetGa4SliceInput(viewed=50, matched_rows=1),
+        t_ads=TargetAdsSliceInput(),
+        gsc_prop_status=_avail(code="zoca-gsc"),
+        ga4_prop_status=_avail(code="zoca-ga4"),
+        ads_prop_status=_avail(state="not_configured", code=None),
+        ga4_currency_code="EUR",
+        ads_currency_code=None,
+        property_has_purchase_inst=True,
+        currency_compatible=True,
+        ads_currency_compatible=False,
+    )
+    peers = [
+        CohortPeerInput(10, "EUR", "instock", Decimal("100"), 2, frozenset({101})),
+        CohortPeerInput(11, "EUR", "instock", Decimal("200"), 4, frozenset({102})),
+        CohortPeerInput(12, "EUR", "outofstock", Decimal("300"), 0, frozenset({103})),
+    ]
+
+    # Case 1: Ads is not_configured, GSC has 1/3 observed (< 3), GA4 has 3/3 observed.
+    # Low-sample warning must cite GSC (configured) and must NOT cite unconfigured Ads.
+    coh_partial = compute_cohort_analysis(
+        peers=peers,
+        target_currency="EUR",
+        target_slice=target_slice,
+        metric_ids=("woo_price", "gsc_clicks", "ga4_items_viewed", "ads_cost", "ads_clicks"),
+        gsc_avail=_avail(code="zoca-gsc"),
+        ga4_avail=_avail(code="zoca-ga4"),
+        ads_avail=_avail(state="not_configured", code=None),
+        gsc_by_sp={101: GscSpAgg(clicks=5, impressions=50, pos_sum=Decimal("200"))},
+        gsc_ambig_sp=set(),
+        ga4_by_sp={
+            101: Ga4SpAgg(viewed=20),
+            102: Ga4SpAgg(viewed=40),
+            103: Ga4SpAgg(viewed=60),
+        },
+        ga4_ambig_sp=set(),
+        ads_by_sp={},
+        ads_ambig_sp=set(),
+        has_purchase_inst=True,
+        ga4_currency="EUR",
+        slice_ga4_currency_ok=True,
+        ads_currency=None,
+        slice_ads_currency_ok=False,
+        base_insufficient_reasons=(),
+    )
+    low_sample_msgs = [
+        r for r in coh_partial.insufficient_evidence_reasons if "Small or zero observed" in r
+    ]
+    assert len(low_sample_msgs) == 1
+    assert "Organic Clicks (1 of 3 eligible)" in low_sample_msgs[0]
+    assert "Ads" not in low_sample_msgs[0]
+
+    # Case 2: All configured sources have >= 3 observed peers; unconfigured Ads must not
+    # trigger any "Small or zero observed peer sample" warning.
+    coh_full = compute_cohort_analysis(
+        peers=peers,
+        target_currency="EUR",
+        target_slice=target_slice,
+        metric_ids=("woo_price", "gsc_clicks", "ga4_items_viewed", "ads_cost", "ads_clicks"),
+        gsc_avail=_avail(code="zoca-gsc"),
+        ga4_avail=_avail(code="zoca-ga4"),
+        ads_avail=_avail(state="not_configured", code=None),
+        gsc_by_sp={
+            101: GscSpAgg(clicks=5, impressions=50, pos_sum=Decimal("200")),
+            102: GscSpAgg(clicks=8, impressions=80, pos_sum=Decimal("320")),
+            103: GscSpAgg(clicks=12, impressions=120, pos_sum=Decimal("480")),
+        },
+        gsc_ambig_sp=set(),
+        ga4_by_sp={
+            101: Ga4SpAgg(viewed=20),
+            102: Ga4SpAgg(viewed=40),
+            103: Ga4SpAgg(viewed=60),
+        },
+        ga4_ambig_sp=set(),
+        ads_by_sp={},
+        ads_ambig_sp=set(),
+        has_purchase_inst=True,
+        ga4_currency="EUR",
+        slice_ga4_currency_ok=True,
+        ads_currency=None,
+        slice_ads_currency_ok=False,
+        base_insufficient_reasons=(),
+    )
+    assert not any("Small or zero observed" in r for r in coh_full.insufficient_evidence_reasons)

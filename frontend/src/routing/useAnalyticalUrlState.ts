@@ -20,7 +20,13 @@ export type AnalyticalUrlStatePatch =
   | Partial<AnalyticalUrlState>
   | ((current: AnalyticalUrlState) => Partial<AnalyticalUrlState>);
 
-export function useAnalyticalUrlState(): ParsedUrlStateResult & {
+export interface UseAnalyticalUrlStateOptions {
+  defaultDateWindow?: { dateFrom: string; dateTo: string } | null;
+}
+
+export function useAnalyticalUrlState(
+  options?: UseAnalyticalUrlStateOptions,
+): ParsedUrlStateResult & {
   rawSearch: string;
   maxWindowDays: number;
   updateUrlState: (
@@ -33,14 +39,27 @@ export function useAnalyticalUrlState(): ParsedUrlStateResult & {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawSearch = searchParams.toString();
+  const defaultDateFrom = options?.defaultDateWindow?.dateFrom ?? null;
+  const defaultDateTo = options?.defaultDateWindow?.dateTo ?? null;
+  const defaultDateWindow = useMemo(
+    () =>
+      defaultDateFrom && defaultDateTo
+        ? { dateFrom: defaultDateFrom, dateTo: defaultDateTo }
+        : null,
+    [defaultDateFrom, defaultDateTo],
+  );
 
   const maxWindowDays = location.pathname.startsWith("/compare")
     ? MAX_COMPARISON_WINDOW_DAYS
     : MAX_GENERAL_WINDOW_DAYS;
 
   const parsed = useMemo(
-    () => parseAnalyticalSearchParams(searchParams, { maxWindowDays }),
-    [searchParams, maxWindowDays],
+    () =>
+      parseAnalyticalSearchParams(searchParams, {
+        maxWindowDays,
+        defaultDateWindow,
+      }),
+    [searchParams, maxWindowDays, defaultDateWindow],
   );
 
   // Keep synchronous refs for the latest committed searchParams and any queued
@@ -50,6 +69,10 @@ export function useAnalyticalUrlState(): ParsedUrlStateResult & {
   const latestSearchParamsRef = useRef<URLSearchParams>(searchParams);
   const latestLocationStateRef = useRef<unknown>(location.state);
   const latestMaxWindowRef = useRef<number>(maxWindowDays);
+  const latestDefaultWindowRef = useRef<{
+    dateFrom: string;
+    dateTo: string;
+  } | null>(defaultDateWindow);
   const committedRawRef = useRef<string>(rawSearch);
   const pendingParamsRef = useRef<URLSearchParams | null>(null);
   const pendingQueueRef = useRef<Set<string>>(new Set());
@@ -57,6 +80,7 @@ export function useAnalyticalUrlState(): ParsedUrlStateResult & {
   latestSearchParamsRef.current = searchParams;
   latestLocationStateRef.current = location.state;
   latestMaxWindowRef.current = maxWindowDays;
+  latestDefaultWindowRef.current = defaultDateWindow;
 
   useLayoutEffect(() => {
     if (committedRawRef.current !== rawSearch) {
@@ -81,6 +105,7 @@ export function useAnalyticalUrlState(): ParsedUrlStateResult & {
         pendingParamsRef.current ?? latestSearchParamsRef.current;
       const current = parseAnalyticalSearchParams(baseParams, {
         maxWindowDays: latestMaxWindowRef.current,
+        defaultDateWindow: latestDefaultWindowRef.current,
       }).state;
       const resolvedPatch =
         typeof patch === "function" ? patch(current) : patch;

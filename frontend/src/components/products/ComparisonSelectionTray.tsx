@@ -11,11 +11,13 @@ import { Link } from "react-router";
 import { MAX_COMPARE_PRODUCTS } from "../../routing/urlState";
 import { getSemanticToneColors } from "../../theme/pipTheme";
 import { SemanticPill } from "../analytical/SemanticPill";
+import { ProductThumbnail } from "./ProductThumbnail";
 
 export interface SelectedProductSummary {
   canonicalId: number;
   title: string;
   sku: string | null;
+  primaryThumbnailUrl?: string | null;
 }
 
 export interface ComparisonSelectionTrayProps {
@@ -78,18 +80,26 @@ export function ComparisonSelectionTray({
             return (
               <Group
                 key={id}
-                gap={4}
+                gap={6}
                 wrap="nowrap"
-                px={8}
+                px={6}
                 py={2}
                 style={{
                   borderRadius: 4,
                   backgroundColor: dark ? "#1e293b" : "#ffffff",
                   border: `1px solid ${accentColors.bd}`,
-                  maxWidth: 220,
+                  maxWidth: 235,
                 }}
               >
-                <Text size="xs" truncate="end" style={{ maxWidth: 175 }}>
+                {meta?.primaryThumbnailUrl && (
+                  <ProductThumbnail
+                    src={meta.primaryThumbnailUrl}
+                    size={20}
+                    decorative
+                    testId={`compare-tray-thumb-${id}`}
+                  />
+                )}
+                <Text size="xs" truncate="end" style={{ maxWidth: 165 }}>
                   {label}
                 </Text>
                 <ActionIcon

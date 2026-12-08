@@ -1,7 +1,9 @@
 import {
+  ActionIcon,
   Alert,
   Button,
   Group,
+  NativeSelect,
   Paper,
   SegmentedControl,
   Select,
@@ -12,7 +14,16 @@ import {
   UnstyledButton,
   useComputedColorScheme,
 } from "@mantine/core";
-import { ArrowLeft, RotateCcw, Search, X } from "lucide-react";
+import { useMediaQuery } from "@mantine/hooks";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Filter,
+  RotateCcw,
+  Search,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
@@ -21,9 +32,11 @@ import {
   useOutletContext,
 } from "react-router";
 import {
+  type AssortmentScope,
   type IntelligenceSortField,
   type UnifiedProductListItem,
   categoryOptionKey,
+  findDuplicateCategoryNames,
   formatCategoryOptionLabel,
   normalizeCategoryOptions,
   resolveCategoryFilterPayload,
@@ -38,6 +51,8 @@ import {
   ComparisonSelectionTray,
   type SelectedProductSummary,
 } from "../components/products/ComparisonSelectionTray";
+import { ExplorerMetricFilterBar } from "../components/products/ExplorerMetricFilterBar";
+import { ExplorerWorkflowPresetBar } from "../components/products/ExplorerWorkflowPresetBar";
 import { ProductPaginationBar } from "../components/products/ProductPaginationBar";
 import {
   type ColumnPreset,
@@ -45,6 +60,12 @@ import {
 } from "../components/products/SelectedStoreProductsTable";
 import { decodeHtmlEntities } from "../domain/analyticalFormat";
 import { resolveBoundProperty } from "../domain/capabilities";
+import {
+  type ExplorerWorkflowPreset,
+  formatSortDirectionLabel,
+  formatSortFieldLabel,
+  getGroupedSortOptions,
+} from "../domain/explorerWorkflows";
 import { translateApiError } from "../query/errorTranslation";
 import {
   useAllStoresCatalogQuery,
@@ -238,14 +259,36 @@ export function ProductsPage() {
     );
   }, [isAllStores, activeContext]);
 
-  const categorySelectData = useMemo(
-    () =>
-      categoryOptions.map((opt) => ({
+  const categorySelectData = useMemo(() => {
+    const duplicateNames = findDuplicateCategoryNames(categoryOptions);
+    return categoryOptions
+      .map((opt) => ({
         value: categoryOptionKey(opt),
-        label: formatCategoryOptionLabel(opt),
-      })),
-    [categoryOptions],
+        label: formatCategoryOptionLabel(opt, duplicateNames),
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label, "es"));
+  }, [categoryOptions]);
+
+  const activeSourceOption = useMemo(
+    () =>
+      !isAllStores && activeContext
+        ? activeContext.sources.find((s) => s.code === state.store) ?? null
+        : null,
+    [isAllStores, activeContext, state.store],
   );
+
+  const sortSelectData = useMemo(
+    () => getGroupedSortOptions(capabilities),
+    [capabilities],
+  );
+
+  const isMobileViewport = useMediaQuery("(max-width: 47.99em)", false, {
+    getInitialValueInEffect: true,
+  });
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [filterAdjustmentNote, setFilterAdjustmentNote] = useState<
+    string | null
+  >(null);
 
   const resolvedCategory = useMemo(
     () => resolveCategoryFilterPayload(state.category ?? ""),
@@ -262,9 +305,12 @@ export function ProductsPage() {
     [capabilities.channels.ads, state.adsAccount],
   );
 
-  // Avoid displaying/requesting telemetry sort fields (gsc_*/ads_*) on catalog-only stores
+  // Avoid displaying/requesting telemetry sort fields (gsc_*/ga4_*/ads_*) on catalog-only stores
   const effectiveSortBy: IntelligenceSortField = useMemo(() => {
     if (!capabilities.channels.hasGsc && state.sortBy.startsWith("gsc_")) {
+      return "title";
+    }
+    if (!capabilities.channels.hasGa4 && state.sortBy.startsWith("ga4_")) {
       return "title";
     }
     if (!capabilities.channels.hasAds && state.sortBy.startsWith("ads_")) {
@@ -273,6 +319,7 @@ export function ProductsPage() {
     return state.sortBy;
   }, [
     capabilities.channels.hasGsc,
+    capabilities.channels.hasGa4,
     capabilities.channels.hasAds,
     state.sortBy,
   ]);
@@ -292,6 +339,8 @@ export function ProductsPage() {
     category: resolvedCategory.category_name,
     status: state.status,
     stockStatus: state.stock,
+    assortmentScope: state.assortment,
+    metricFilters: state.metricFilters,
     sortBy: effectiveSortBy,
     sortDir: effectiveSortDir,
     page: state.page,
@@ -324,12 +373,14 @@ export function ProductsPage() {
         if (
           !existing ||
           existing.title !== title ||
-          existing.sku !== item.sku
+          existing.sku !== item.sku ||
+          existing.primaryThumbnailUrl !== (item.primary_thumbnail_url ?? null)
         ) {
           next[item.canonical_product_id] = {
             canonicalId: item.canonical_product_id,
             title,
             sku: item.sku,
+            primaryThumbnailUrl: item.primary_thumbnail_url ?? null,
           };
           changed = true;
         }
@@ -347,6 +398,7 @@ export function ProductsPage() {
           canonicalId: id,
           title: decodeHtmlEntities(item.canonical_title),
           sku: item.sku,
+          primaryThumbnailUrl: item.primary_thumbnail_url ?? null,
         },
       }));
       updateUrlState(
@@ -544,19 +596,97 @@ export function ProductsPage() {
     [buildHref],
   );
 
+  const handleApplyWorkflowPreset = useCallback(
+    (preset: ExplorerWorkflowPreset) => {
+      cancelPendingSearch();
+      setPageRecoveryNotice(null);
+      setFilterAdjustmentNote(null);
+      setColumnPreset(preset.columnPreset);
+      updateUrlState({
+        assortment: preset.assortment,
+        stock: preset.stock,
+        metricFilters: [...preset.metricFilters],
+        sortBy: preset.sortBy,
+        sortDir: preset.sortDir,
+        page: 1,
+      });
+    },
+    [cancelPendingSearch, updateUrlState],
+  );
+
+  const handleStockFilterChange = useCallback(
+    (val: string | null) => {
+      cancelPendingSearch();
+      setPageRecoveryNotice(null);
+      const nextStock = val ?? null;
+      const shouldResetInStockAssortment =
+        !isAllStores &&
+        state.assortment === "in_stock_now" &&
+        (nextStock === "outofstock" || nextStock === "onbackorder");
+      setFilterAdjustmentNote(
+        shouldResetInStockAssortment
+          ? `Assortment switched to All catalogue to show ${nextStock === "outofstock" ? "Out of stock" : "On backorder"} products.`
+          : null,
+      );
+      updateUrlState({
+        stock: nextStock,
+        ...(shouldResetInStockAssortment
+          ? { assortment: "all_catalogue" as AssortmentScope }
+          : {}),
+        page: 1,
+      });
+    },
+    [cancelPendingSearch, isAllStores, state.assortment, updateUrlState],
+  );
+
+  const handleAssortmentChange = useCallback(
+    (val: AssortmentScope) => {
+      cancelPendingSearch();
+      setPageRecoveryNotice(null);
+      const shouldClearNonInStockFilter =
+        val === "in_stock_now" &&
+        (state.stock === "outofstock" || state.stock === "onbackorder");
+      setFilterAdjustmentNote(
+        shouldClearNonInStockFilter
+          ? "Stock status filter cleared to match the In stock now assortment."
+          : null,
+      );
+      updateUrlState({
+        assortment: val,
+        ...(shouldClearNonInStockFilter ? { stock: null } : {}),
+        page: 1,
+      });
+    },
+    [cancelPendingSearch, state.stock, updateUrlState],
+  );
+
+  const secondaryFilterCount =
+    (state.category ? 1 : 0) +
+    (state.stock ? 1 : 0) +
+    (state.status ? 1 : 0) +
+    (!isAllStores && state.assortment !== "all_catalogue" ? 1 : 0);
+
   const hasActiveFilters = Boolean(
-    state.q || state.category || state.status || state.stock,
+    state.q ||
+    state.category ||
+    state.status ||
+    state.stock ||
+    (!isAllStores && state.assortment !== "all_catalogue") ||
+    (!isAllStores && state.metricFilters.length > 0),
   );
 
   const handleClearFilters = () => {
     cancelPendingSearch();
     setSearchDraft("");
     setPageRecoveryNotice(null);
+    setFilterAdjustmentNote(null);
     updateUrlState({
       q: "",
       category: null,
       status: null,
       stock: null,
+      assortment: "all_catalogue",
+      metricFilters: [],
       page: 1,
     });
   };
@@ -758,12 +888,13 @@ export function ProductsPage() {
       {/* Filter Toolbar */}
       <Paper withBorder p="sm">
         <Stack gap="xs">
+          {/* Primary Row: Search, Explicit Sort (19 fields), Mobile Filters Toggle & Reset */}
           <Group gap="xs" wrap="wrap" align="flex-end">
             <TextInput
               aria-label="Search products by title, SKU, or external ID"
               placeholder="Search title, SKU, or ID…"
               size="xs"
-              w={{ base: "100%", sm: 250 }}
+              w={{ base: "100%", sm: 240 }}
               value={searchDraft}
               onChange={(e) => handleSearchInputChange(e.currentTarget.value)}
               onKeyDown={(e) => {
@@ -789,69 +920,68 @@ export function ProductsPage() {
             />
 
             {!isAllStores && (
-              <Select
-                aria-label="Filter by category"
-                placeholder="All categories"
-                size="xs"
-                w={{ base: "100%", sm: 240 }}
-                clearable
-                searchable
-                value={state.category}
-                onChange={(val) => {
-                  cancelPendingSearch();
-                  setPageRecoveryNotice(null);
-                  updateUrlState({ category: val ?? null, page: 1 });
-                }}
-                data={categorySelectData}
-              />
+              <Group gap={4} wrap="nowrap" align="center">
+                <NativeSelect
+                  aria-label="Sort products by"
+                  size="xs"
+                  w={{ base: 185, sm: 195 }}
+                  value={effectiveSortBy}
+                  onChange={(e) => {
+                    const field = e.currentTarget
+                      .value as IntelligenceSortField;
+                    cancelPendingSearch();
+                    setPageRecoveryNotice(null);
+                    const defaultDir =
+                      field === "title" || field === "gsc_position"
+                        ? "asc"
+                        : "desc";
+                    updateUrlState({
+                      sortBy: field,
+                      sortDir: defaultDir,
+                      page: 1,
+                    });
+                  }}
+                  data={sortSelectData}
+                />
+                <ActionIcon
+                  size="sm"
+                  variant="default"
+                  title={`Sort direction: ${formatSortDirectionLabel(effectiveSortBy, effectiveSortDir)}. Click to reverse.`}
+                  aria-label={`Reverse sort direction (currently ${formatSortDirectionLabel(effectiveSortBy, effectiveSortDir)})`}
+                  onClick={() => {
+                    cancelPendingSearch();
+                    setPageRecoveryNotice(null);
+                    updateUrlState({
+                      sortBy: effectiveSortBy,
+                      sortDir: effectiveSortDir === "desc" ? "asc" : "desc",
+                      page: 1,
+                    });
+                  }}
+                >
+                  {effectiveSortDir === "desc" ? (
+                    <ArrowDown size={13} />
+                  ) : (
+                    <ArrowUp size={13} />
+                  )}
+                </ActionIcon>
+              </Group>
             )}
 
-            <Select
-              aria-label="Filter by stock status"
-              placeholder="All stock"
-              size="xs"
-              w={{ base: "48%", sm: 140 }}
-              clearable
-              value={state.stock}
-              onChange={(val) => {
-                cancelPendingSearch();
-                setPageRecoveryNotice(null);
-                updateUrlState({ stock: val ?? null, page: 1 });
-              }}
-              data={STOCK_OPTIONS}
-            />
-
-            <Select
-              aria-label="Filter by publish status"
-              placeholder="All statuses"
-              size="xs"
-              w={{ base: "48%", sm: 140 }}
-              clearable
-              value={state.status}
-              onChange={(val) => {
-                cancelPendingSearch();
-                setPageRecoveryNotice(null);
-                updateUrlState({ status: val ?? null, page: 1 });
-              }}
-              data={STATUS_OPTIONS}
-            />
-
-            {!isAllStores && capabilities.channels.ga4.length > 1 && (
-              <Select
-                aria-label="GA4 property"
+            {isMobileViewport && (
+              <Button
                 size="xs"
-                w={{ base: "100%", sm: 260 }}
-                value={boundGa4.active?.property_code ?? null}
-                onChange={(val) => {
-                  cancelPendingSearch();
-                  setPageRecoveryNotice(null);
-                  updateUrlState({ ga4Property: val ?? null, page: 1 });
-                }}
-                data={capabilities.channels.ga4.map((p) => ({
-                  value: p.property_code,
-                  label: formatPropertyOptionLabel(p),
-                }))}
-              />
+                variant={
+                  mobileFiltersOpen || secondaryFilterCount > 0
+                    ? "light"
+                    : "default"
+                }
+                leftSection={<Filter size={13} />}
+                aria-expanded={mobileFiltersOpen}
+                onClick={() => setMobileFiltersOpen((v) => !v)}
+              >
+                Filters
+                {secondaryFilterCount > 0 ? ` (${secondaryFilterCount})` : ""}
+              </Button>
             )}
 
             {hasActiveFilters && (
@@ -866,6 +996,140 @@ export function ProductsPage() {
             )}
           </Group>
 
+          {/* Secondary Filters & Commercial Workflow Presets (collapsible on mobile only) */}
+          {(!isMobileViewport || mobileFiltersOpen) && (
+            <Stack gap="xs">
+              <Group gap="xs" wrap="wrap" align="flex-end">
+                {!isAllStores && (
+                  <Select
+                    aria-label="Filter by category"
+                    placeholder="All categories"
+                    size="xs"
+                    w={{ base: "100%", sm: 240 }}
+                    clearable
+                    searchable
+                    value={state.category}
+                    onChange={(val) => {
+                      cancelPendingSearch();
+                      setPageRecoveryNotice(null);
+                      updateUrlState({ category: val ?? null, page: 1 });
+                    }}
+                    data={categorySelectData}
+                  />
+                )}
+
+                <Select
+                  aria-label="Filter by stock status"
+                  placeholder="All stock"
+                  size="xs"
+                  w={{ base: "48%", sm: 140 }}
+                  clearable
+                  value={state.stock}
+                  onChange={handleStockFilterChange}
+                  data={STOCK_OPTIONS}
+                />
+
+                <Select
+                  aria-label="Filter by publish status"
+                  placeholder="All statuses"
+                  size="xs"
+                  w={{ base: "48%", sm: 140 }}
+                  clearable
+                  value={state.status}
+                  onChange={(val) => {
+                    cancelPendingSearch();
+                    setPageRecoveryNotice(null);
+                    updateUrlState({ status: val ?? null, page: 1 });
+                  }}
+                  data={STATUS_OPTIONS}
+                />
+
+                {!isAllStores && capabilities.channels.ga4.length > 1 && (
+                  <Select
+                    aria-label="GA4 property"
+                    size="xs"
+                    w={{ base: "100%", sm: 260 }}
+                    value={boundGa4.active?.property_code ?? null}
+                    onChange={(val) => {
+                      cancelPendingSearch();
+                      setPageRecoveryNotice(null);
+                      updateUrlState({ ga4Property: val ?? null, page: 1 });
+                    }}
+                    data={capabilities.channels.ga4.map((p) => ({
+                      value: p.property_code,
+                      label: formatPropertyOptionLabel(p),
+                    }))}
+                  />
+                )}
+              </Group>
+
+              {!isAllStores && (
+                <Group gap="xs" wrap="wrap" align="center">
+                  <Text size="xs" fw={600} c="dimmed">
+                    Assortment:
+                  </Text>
+                  <SegmentedControl
+                    size="xs"
+                    aria-label="Product assortment scope"
+                    value={state.assortment}
+                    onChange={(val) =>
+                      handleAssortmentChange(val as AssortmentScope)
+                    }
+                    data={[
+                      { label: "All catalogue", value: "all_catalogue" },
+                      { label: "In stock now", value: "in_stock_now" },
+                      {
+                        label: "Observed in period",
+                        value: "observed_in_period",
+                      },
+                    ]}
+                  />
+                </Group>
+              )}
+
+              {!isAllStores && (
+                <ExplorerWorkflowPresetBar
+                  capabilities={capabilities}
+                  assortment={state.assortment}
+                  stock={state.stock}
+                  metricFilters={state.metricFilters}
+                  sortBy={effectiveSortBy}
+                  sortDir={effectiveSortDir}
+                  onApplyPreset={handleApplyWorkflowPreset}
+                />
+              )}
+            </Stack>
+          )}
+
+          {/* Composable Metric Filters & Editable Active Chips (Always Accessible) */}
+          {!isAllStores && (
+            <ExplorerMetricFilterBar
+              capabilities={capabilities}
+              currency={unifiedQuery.data?.quality?.catalog_currency ?? "EUR"}
+              activeFilters={state.metricFilters}
+              hideClearAll={hasActiveFilters}
+              onChangeFilters={(nextFilters) => {
+                cancelPendingSearch();
+                setPageRecoveryNotice(null);
+                updateUrlState({ metricFilters: nextFilters, page: 1 });
+              }}
+            />
+          )}
+
+          {filterAdjustmentNote && (
+            <Text size="xs" c="dimmed" role="status">
+              {filterAdjustmentNote}
+            </Text>
+          )}
+
+          {!isAllStores && (
+            <Text size="xs" c="dimmed">
+              Snapshot price &amp; stock reflect the latest catalog import;
+              channel metrics reflect the selected window ({state.dateFrom} →{" "}
+              {state.dateTo}).
+            </Text>
+          )}
+
           {/* Column Visibility Presets & Result Summary */}
           <Group justify="space-between" align="center" wrap="wrap" gap="xs">
             <Group gap="xs" wrap="wrap">
@@ -877,25 +1141,6 @@ export function ProductsPage() {
                   onChange={(val) => setColumnPreset(val as ColumnPreset)}
                   data={presetOptions}
                 />
-              )}
-              {!isAllStores && capabilities.channels.hasGa4 && (
-                <Button
-                  component={Link}
-                  to={buildHref("/channels/ga4", {
-                    channelView: "products",
-                    channelSort: "item_revenue",
-                    sortDir: "desc",
-                    page: 1,
-                  })}
-                  state={{
-                    returnTo: currentReturnTo,
-                    returnLabel: "Products",
-                  }}
-                  size="compact-xs"
-                  variant="subtle"
-                >
-                  Rank by GA4 in Channels →
-                </Button>
               )}
               {!isAllStores && quality?.ambiguous_identities_present && (
                 <UnstyledButton
@@ -915,8 +1160,9 @@ export function ProductsPage() {
               {!isAllStores && unifiedQuery.data && (
                 <Text size="xs" c="dimmed" className="pip-tabular">
                   {unifiedQuery.data.total.toLocaleString("en-US")} matching
-                  products · sorted by <strong>{effectiveSortBy}</strong> (
-                  {effectiveSortDir})
+                  products · sorted by{" "}
+                  <strong>{formatSortFieldLabel(effectiveSortBy)}</strong> (
+                  {formatSortDirectionLabel(effectiveSortBy, effectiveSortDir)})
                 </Text>
               )}
               {isAllStores && allStoresQuery.data && (
@@ -1017,24 +1263,47 @@ export function ProductsPage() {
             />
           )
         ) : unifiedQuery.data && unifiedQuery.data.items.length > 0 ? (
-          <Stack gap="xs">
-            <SelectedStoreProductsTable
-              items={unifiedQuery.data.items}
-              capabilities={capabilities}
-              columnPreset={columnPreset}
-              sortBy={effectiveSortBy}
-              sortDir={effectiveSortDir}
-              onSortChange={handleSortChange}
-              buildDetailHref={buildDetailHref}
-              returnTo={currentReturnTo}
-              gscAvailability={unifiedQuery.data.gsc_availability}
-              ga4Availability={unifiedQuery.data.ga4_availability}
-              adsAvailability={unifiedQuery.data.ads_availability}
-              quality={unifiedQuery.data.quality}
-              onInspectProvenance={openProvenance}
-              selectedCompareIds={state.compareIds}
-              onToggleCompareId={handleToggleCompareId}
-            />
+          <Stack gap="xs" aria-busy={unifiedQuery.isPlaceholderData}>
+            {unifiedQuery.isPlaceholderData && (
+              <Group gap="xs" role="status" aria-live="polite">
+                <Text size="xs" c="dimmed" fw={500}>
+                  Updating results…
+                </Text>
+              </Group>
+            )}
+            <div
+              style={
+                unifiedQuery.isPlaceholderData
+                  ? {
+                      opacity: 0.55,
+                      pointerEvents: "none",
+                      transition: "opacity 120ms ease",
+                    }
+                  : undefined
+              }
+            >
+              <SelectedStoreProductsTable
+                items={unifiedQuery.data.items}
+                capabilities={capabilities}
+                columnPreset={columnPreset}
+                sortBy={effectiveSortBy}
+                sortDir={effectiveSortDir}
+                onSortChange={handleSortChange}
+                buildDetailHref={buildDetailHref}
+                returnTo={currentReturnTo}
+                gscAvailability={unifiedQuery.data.gsc_availability}
+                ga4Availability={unifiedQuery.data.ga4_availability}
+                adsAvailability={unifiedQuery.data.ads_availability}
+                quality={unifiedQuery.data.quality}
+                onInspectProvenance={openProvenance}
+                selectedCompareIds={state.compareIds}
+                onToggleCompareId={handleToggleCompareId}
+                priceTaxBasis={activeSourceOption?.price_tax_basis}
+                priceTaxBasisProvenance={
+                  activeSourceOption?.price_tax_basis_provenance
+                }
+              />
+            </div>
             <ProductPaginationBar
               page={unifiedQuery.data.page}
               pageSize={unifiedQuery.data.page_size}

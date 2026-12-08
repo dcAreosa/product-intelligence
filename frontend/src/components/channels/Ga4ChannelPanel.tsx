@@ -559,6 +559,60 @@ export function Ga4ChannelPanel({
         />
       )}
 
+      {/* 2b. Property-Scoped Supplementary Classification Breakdown (independent of attribution) */}
+      {summary?.supplementary_classification &&
+        summary.supplementary_classification.configured_rules_count > 0 && (
+          <Paper withBorder px="sm" py="xs" radius="sm">
+            <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+              <Group gap="xs" wrap="wrap">
+                <SemanticPill tone="neutral">
+                  Supplementary Add-ons (
+                  {summary.supplementary_classification.distinct_item_ids} IDs)
+                </SemanticPill>
+                <Text size="xs" className="pip-tabular">
+                  <strong>
+                    {formatAnalyticalValue(
+                      summary.supplementary_classification.totals.item_revenue,
+                      "currency",
+                      currency,
+                    )}
+                  </strong>{" "}
+                  ·{" "}
+                  {formatAnalyticalValue(
+                    summary.supplementary_classification.totals
+                      .items_added_to_cart,
+                    "count",
+                  )}{" "}
+                  ATC ·{" "}
+                  {formatAnalyticalValue(
+                    summary.supplementary_classification.totals.items_purchased,
+                    "count",
+                  )}{" "}
+                  purch ({summary.supplementary_classification.fact_rows} rows)
+                </Text>
+              </Group>
+              <Text size="xs" c="dimmed">
+                Unclassified unmatched:{" "}
+                <strong>
+                  {
+                    summary.supplementary_classification
+                      .unclassified_unmatched_distinct_item_ids
+                  }{" "}
+                  IDs
+                </strong>{" "}
+                (
+                {formatAnalyticalValue(
+                  summary.supplementary_classification
+                    .unclassified_unmatched_totals.item_revenue,
+                  "currency",
+                  currency,
+                )}
+                ) · Supplementary metrics remain unallocated to parent products
+              </Text>
+            </Group>
+          </Paper>
+        )}
+
       {/* 3. Exploration Controls */}
       <Paper withBorder px="sm" py="xs">
         <Group justify="space-between" align="center" wrap="wrap" gap="xs">
@@ -1202,6 +1256,7 @@ export function Ga4ChannelPanel({
             total={itemsQuery.data.total}
             totalPages={itemsQuery.data.total_pages}
             disabled={itemsQuery.isFetching}
+            itemLabel="rows"
             onPageChange={(nextPage) => onUpdateState({ page: nextPage })}
             onPageSizeChange={(nextSize) =>
               onUpdateState({ pageSize: nextSize, page: 1 })

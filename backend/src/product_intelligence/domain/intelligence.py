@@ -7,14 +7,23 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Protocol
 
+from product_intelligence.domain.categories import (
+    CategoryHierarchyStatus,
+    PriceTaxBasis,
+)
 from product_intelligence.domain.comparison import (
     ComparisonDelta,
     MetricDistributionStats,
     MetricRegistryEntry,
     WindowCoverageReport,
 )
+from product_intelligence.domain.explorer_filters import (
+    AssortmentScope,
+    ExplorerMetricFilter,
+)
 from product_intelligence.domain.gsc import GscMatchKind
 from product_intelligence.domain.quality import AnalyticalQualityMetadata
+from product_intelligence.domain.sync import DateInterval
 
 SourceAvailabilityState = Literal[
     "not_configured",
@@ -53,11 +62,14 @@ class IntelligenceSourceOption:
     source_type: str
     product_count: int
     last_import_at: datetime | None
+    price_tax_basis: PriceTaxBasis = "unspecified"
+    price_tax_basis_provenance: str | None = None
+    price_tax_basis_verified_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class IntelligencePropertyOption:
-    """Selectable GSC or GA4 property compatible with a source system."""
+    """Selectable GSC, GA4, or Google Ads property/account compatible with a source system."""
 
     property_code: str
     display_name: str
@@ -68,6 +80,12 @@ class IntelligencePropertyOption:
     ga4_property_id: str | None = None
     lifecycle_status: str | None = None
     is_preferred: bool = False
+    reporting_timezone: str | None = None
+    coverage_start_date: date | None = None
+    coverage_end_date: date | None = None
+    coverage_intervals: tuple[DateInterval, ...] = ()
+    max_observed_fact_date: date | None = None
+    last_succeeded_import_at: datetime | None = None
 
 
 CategoryMembershipRule = Literal["exact_assigned"]
@@ -82,6 +100,10 @@ class CategoryOption:
     slug: str | None = None
     product_count: int | None = None
     is_authoritative_id: bool = True
+    parent_external_category_id: str | None = None
+    hierarchy_path: str | None = None
+    hierarchy_status: CategoryHierarchyStatus = "unknown"
+    depth: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,6 +163,7 @@ class UnifiedProductListItem:
     primary_thumbnail_url: str | None = None
     primary_image_alt: str | None = None
     primary_image_external_id: str | None = None
+    ga4_items_added_to_cart: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,6 +209,9 @@ class SourceProductCommercialMember:
     primary_thumbnail_url: str | None = None
     primary_image_alt: str | None = None
     primary_image_external_id: str | None = None
+    price_tax_basis: PriceTaxBasis = "unspecified"
+    price_tax_basis_provenance: str | None = None
+    price_tax_basis_verified_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -625,6 +651,8 @@ class IntelligenceQueryRepository(Protocol):
         page: int,
         page_size: int,
         ads_account_code: str | None = None,
+        assortment_scope: AssortmentScope = "all_catalogue",
+        metric_filters: tuple[ExplorerMetricFilter, ...] = (),
     ) -> UnifiedProductListPage:
         """Return paginated unified product explorer rows."""
         ...

@@ -21,6 +21,7 @@ import {
   formatIngestionTimestamp,
 } from "../../domain/analyticalFormat";
 import type { StoreCapabilities } from "../../domain/capabilities";
+import type { ProcessedWindowCoverageEvaluation } from "../../domain/reportingWindow";
 import { getSemanticToneColors } from "../../theme/pipTheme";
 import { CoverageIndicator } from "./CoverageIndicator";
 import type { MetricProvenancePayload } from "./MetricValue";
@@ -38,6 +39,7 @@ export interface FreshnessSummary {
   requestedDateFrom: string;
   requestedDateTo: string;
   windowCoverage?: WindowCoverageReport | null;
+  processedCoverage?: ProcessedWindowCoverageEvaluation | null;
   scopeLabel?: string;
   quality?: AnalyticalQuality | null;
   channelAvailabilities?: ChannelAvailabilityEntry[];
@@ -174,6 +176,71 @@ export function ProvenanceDrawer({
             or Google Ads imports.
           </Text>
         </Stack>
+
+        {freshness.processedCoverage &&
+          freshness.processedCoverage.perSource.length > 0 && (
+            <Stack gap="xs">
+              <Group justify="space-between" gap="xs">
+                <Text size="xs" fw={700} tt="uppercase" c="dimmed">
+                  Processed Ingestion Coverage
+                </Text>
+                {freshness.processedCoverage.badgeLabel && (
+                  <SemanticPill tone="warn">
+                    {freshness.processedCoverage.badgeLabel}
+                  </SemanticPill>
+                )}
+              </Group>
+              <Paper withBorder p="xs">
+                <Stack gap="xs">
+                  {freshness.processedCoverage.perSource.map((source) => (
+                    <Stack
+                      key={`${source.channel}-${source.propertyCode}`}
+                      gap={2}
+                    >
+                      <Group justify="space-between" gap="xs">
+                        <Text size="xs" fw={600}>
+                          {source.label} ({source.propertyCode})
+                        </Text>
+                        <Group gap={4} wrap="nowrap">
+                          <SemanticPill
+                            tone={
+                              !source.hasAnyCoverage ||
+                              source.isPartiallyCovered
+                                ? "warn"
+                                : "ok"
+                            }
+                          >
+                            {source.hasAnyCoverage
+                              ? `${source.coveredDays}/${source.requestedDays}d covered`
+                              : "No succeeded import"}
+                          </SemanticPill>
+                          {source.isStale && (
+                            <SemanticPill tone="warn">Stale</SemanticPill>
+                          )}
+                        </Group>
+                      </Group>
+                      <Text size="xs" c="dimmed" className="pip-tabular">
+                        Processed range:{" "}
+                        {source.coverageStartDate && source.coverageEndDate
+                          ? `${source.coverageStartDate} → ${source.coverageEndDate}`
+                          : "None"}{" "}
+                        · Latest observed fact:{" "}
+                        {source.maxObservedFactDate ?? "None"}
+                        {source.lastSucceededImportAt
+                          ? ` · Synced: ${formatIngestionTimestamp(source.lastSucceededImportAt)}`
+                          : ""}
+                      </Text>
+                    </Stack>
+                  ))}
+                </Stack>
+              </Paper>
+              <Text size="xs" c="dimmed">
+                Processed ingestion ranges reflect succeeded import runs in PIP
+                and do not guarantee source completeness or finality. Uncovered
+                dates are not zero.
+              </Text>
+            </Stack>
+          )}
 
         {freshness.channelAvailabilities &&
           freshness.channelAvailabilities.length > 0 && (

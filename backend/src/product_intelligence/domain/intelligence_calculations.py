@@ -1166,10 +1166,19 @@ def compute_cohort_analysis(
             f"Small eligible cohort size ({eligible_cohort_size} product(s)); "
             "distribution quartiles are sensitive to individual items."
         )
+    unconfigured_sources: set[str] = set()
+    if gsc_avail.state == "not_configured":
+        unconfigured_sources.add("gsc")
+    if ga4_avail.state == "not_configured":
+        unconfigured_sources.add("ga4")
+    if ads_avail.state == "not_configured":
+        unconfigured_sources.add("google_ads")
+
     low_obs_metrics = [
         f"{d.display_name} ({d.observed_count} of {d.eligible_count} eligible)"
         for d in distributions
-        if d.observed_count < MIN_BENCHMARK_OBSERVED_SIZE
+        if d.source_system not in unconfigured_sources
+        and d.observed_count < MIN_BENCHMARK_OBSERVED_SIZE
         and d.eligible_count > 0
         and d.insufficient_evidence
     ]

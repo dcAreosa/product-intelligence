@@ -46,6 +46,16 @@ export interface QualityWarnings {
   measurement_notices?: string[];
 }
 
+export interface SupplementaryClassificationSummary {
+  configured_rules_count: number;
+  distinct_item_ids: number;
+  fact_rows: number;
+  totals: MetricTotals;
+  unclassified_unmatched_distinct_item_ids: number;
+  unclassified_unmatched_fact_rows: number;
+  unclassified_unmatched_totals: MetricTotals;
+}
+
 export interface AnalyticsSummary {
   property_code: string;
   display_name: string;
@@ -75,6 +85,7 @@ export interface AnalyticsSummary {
   attributed_cart_coverage?: number | null;
   attributed_purchase_coverage?: number | null;
   attributed_revenue_coverage?: number | null;
+  supplementary_classification?: SupplementaryClassificationSummary | null;
 }
 
 export interface ProductPerformanceRow {
@@ -118,6 +129,15 @@ export interface AttributedItemRow {
   sku: string | null;
   attribution_rule: string;
   attribution_explanation: string;
+  item_classification?: "supplementary_addon" | "unclassified";
+  classification_rule_name?: string | null;
+  classification_label?: string | null;
+  classification_provenance?: string | null;
+  observed_parent_sku?: string | null;
+  parent_resolution_status?:
+    "resolved" | "ambiguous" | "unmatched" | "not_applicable" | null;
+  resolved_parent_canonical_id?: number | null;
+  resolved_parent_title?: string | null;
 }
 
 export interface AttributedItemPage {

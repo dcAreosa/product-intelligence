@@ -1,7 +1,8 @@
 import hashlib
 import json
-from collections.abc import Sequence
-from dataclasses import dataclass
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Protocol
@@ -12,11 +13,20 @@ from product_intelligence.domain.products import (
     SkuNormalizationPolicy,
     normalize_sku_with_policy,
 )
+from product_intelligence.domain.sync import SyncExecutionFence
 
 ItemIdStrategy = Literal["external_id", "sku", "sku_then_external_id"]
 PropertySourceKind = Literal["synthetic", "ga4_data_api"]
 PropertyLifecycleStatus = Literal["active", "legacy"]
 AttributionStatus = Literal["matched", "unmatched", "ambiguous", "invalid"]
+Ga4ItemClassificationKind = Literal["supplementary_addon", "unclassified"]
+Ga4ParentSkuSource = Literal["item_variant", "none"]
+Ga4ParentResolutionStatus = Literal["resolved", "ambiguous", "unmatched", "not_applicable"]
+
+MAX_GA4_CLASSIFICATION_RULES_PER_PROPERTY = 10
+MAX_GA4_CLASSIFICATION_PATTERN_LEN = 128
+MAX_GA4_CLASSIFICATION_INPUT_LEN = 255
+_UNSAFE_REGEX_NESTED_QUANTIFIER_RE = re.compile(r"\([^)]*[+*][^)]*\)[+*?{]")
 
 ACTIVE_GA4_REPORT_DEFINITION: str = "daily_item_performance_v1"
 
@@ -167,6 +177,79 @@ class Ga4FactRecord:
     items_purchased: int
     item_revenue: Decimal
     imported_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class Ga4ItemAggregateRow:
+    """SQL-aggregated GA4 metrics per distinct (item_id, item_variant, normalized_item_variant)."""
+
+    item_id: str
+    item_variant: str | None
+    normalized_item_variant: str
+    currency_code: str
+    report_definition: str
+    observation_rows: int
+    items_viewed: int
+    items_added_to_cart: int
+    items_purchased: int
+    item_revenue: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class Ga4DailyItemAggregateRow:
+    """Lightweight daily GA4 item projection for daily trend aggregation without ORM hydration."""
+
+    report_date: date
+    item_id: str
+    item_variant: str | None
+    normalized_item_variant: str
+    currency_code: str
+    report_definition: str
+    items_viewed: int
+    items_added_to_cart: int
+    items_purchased: int
+    item_revenue: Decimal
+
+
+def build_ga4_candidate_index(
+    candidates: Sequence[CatalogAttributionCandidate],
+    *,
+    sku_normalization_policy: SkuNormalizationPolicy = "exact_trimmed",
+) -> tuple[
+    dict[str, list[CatalogAttributionCandidate]],
+    dict[str, list[CatalogAttributionCandidate]],
+]:
+    """Index eligible GA4 catalog candidates by normalized SKU and external_id for O(1) lookup."""
+    by_sku: dict[str, list[CatalogAttributionCandidate]] = {}
+    by_ext: dict[str, list[CatalogAttributionCandidate]] = {}
+    for cand in candidates:
+        norm_sku = normalize_sku_with_policy(cand.sku, sku_normalization_policy)
+        if norm_sku is not None:
+            by_sku.setdefault(norm_sku, []).append(cand)
+        if cand.external_id:
+            by_ext.setdefault(cand.external_id, []).append(cand)
+    return by_sku, by_ext
+
+
+def lookup_ga4_candidates(
+    item_id: str,
+    *,
+    by_sku: dict[str, list[CatalogAttributionCandidate]],
+    by_ext: dict[str, list[CatalogAttributionCandidate]],
+    sku_normalization_policy: SkuNormalizationPolicy = "exact_trimmed",
+) -> list[CatalogAttributionCandidate]:
+    """Return deduplicated candidate subset matching item_id by SKU or external_id."""
+    cleaned_id = item_id.strip()
+    if not cleaned_id:
+        return []
+    target_sku = normalize_sku_with_policy(cleaned_id, sku_normalization_policy)
+    matched: dict[int, CatalogAttributionCandidate] = {}
+    if target_sku is not None:
+        for cand in by_sku.get(target_sku, ()):
+            matched[cand.source_product_id] = cand
+    for cand in by_ext.get(cleaned_id, ()):
+        matched[cand.source_product_id] = cand
+    return list(matched.values())
 
 
 @dataclass(frozen=True, slots=True)
@@ -436,6 +519,7 @@ class AnalyticsIngestionRepository(Protocol):
         date_end: date,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedGa4FactInput],
+        fence: SyncExecutionFence | None = None,
     ) -> Ga4ImportSummary:
         """Persist a complete GA4 report snapshot atomically with replacement semantics."""
         ...
@@ -479,6 +563,43 @@ class AnalyticsQueryRepository(Protocol):
         """Load GA4 daily facts for a property, active currency, report definition, and window."""
         ...
 
+    async def list_item_aggregates_for_window(
+        self,
+        *,
+        property_code: str,
+        date_from: date,
+        date_to: date,
+        report_definition: str = ACTIVE_GA4_REPORT_DEFINITION,
+    ) -> tuple[Ga4ItemAggregateRow, ...]:
+        """Return SQL-aggregated GA4 metrics grouped by distinct item identity."""
+        ...
+
+    async def list_daily_item_aggregates_for_window(
+        self,
+        *,
+        property_code: str,
+        date_from: date,
+        date_to: date,
+        report_definition: str = ACTIVE_GA4_REPORT_DEFINITION,
+    ) -> tuple[Ga4DailyItemAggregateRow, ...]:
+        """Return lightweight daily GA4 item projections without full ORM hydration."""
+        ...
+
+    async def list_facts_page_for_window(
+        self,
+        *,
+        property_code: str,
+        date_from: date,
+        date_to: date,
+        report_definition: str = ACTIVE_GA4_REPORT_DEFINITION,
+        item_id_contains: str | None = None,
+        report_date: date | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[tuple[Ga4FactRecord, ...], int]:
+        """Return a SQL-paginated page of GA4 daily facts and total row count."""
+        ...
+
     async def list_quality_warnings_for_window(
         self,
         *,
@@ -506,3 +627,212 @@ class AnalyticsQueryRepository(Protocol):
     ) -> tuple[Sequence[AnalyticsImportRunView], int]:
         """List paginated analytics import runs ordered newest first."""
         ...
+
+
+def validate_ga4_classification_pattern(pattern: str) -> re.Pattern[str]:
+    """Validate and compile an anchored, bounded GA4 item classification regex."""
+    cleaned = pattern.strip()
+    if not cleaned:
+        raise AnalyticsValidationError("GA4 classification item_id_pattern must not be blank.")
+    if len(cleaned) > MAX_GA4_CLASSIFICATION_PATTERN_LEN:
+        raise AnalyticsValidationError(
+            f"GA4 item_id_pattern exceeds max {MAX_GA4_CLASSIFICATION_PATTERN_LEN} chars."
+        )
+    if not (cleaned.startswith("^") and cleaned.endswith("$")):
+        raise AnalyticsValidationError(
+            "GA4 classification item_id_pattern must be explicitly anchored with '^' and '$'."
+        )
+    if _UNSAFE_REGEX_NESTED_QUANTIFIER_RE.search(cleaned):
+        raise AnalyticsValidationError(
+            "GA4 classification item_id_pattern must not contain nested quantifiers."
+        )
+    try:
+        return re.compile(cleaned)
+    except re.error as exc:
+        raise AnalyticsValidationError(
+            f"Invalid GA4 classification item_id_pattern regex: {exc}"
+        ) from exc
+
+
+@dataclass(frozen=True, slots=True)
+class Ga4ItemClassificationRule:
+    """Property-scoped deterministic classification rule for GA4 item identifiers."""
+
+    property_code: str
+    rule_name: str
+    classification: Literal["supplementary_addon"]
+    item_id_pattern: str
+    label: str
+    provenance: str
+    parent_sku_source: Ga4ParentSkuSource = "none"
+    _compiled: re.Pattern[str] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if not self.property_code.strip():
+            raise AnalyticsValidationError("GA4 classification rule requires a property_code.")
+        if not self.rule_name.strip():
+            raise AnalyticsValidationError("GA4 classification rule requires a rule_name.")
+        if not self.label.strip():
+            raise AnalyticsValidationError("GA4 classification rule requires a label.")
+        if not self.provenance.strip():
+            raise AnalyticsValidationError("GA4 classification rule requires provenance.")
+        compiled = validate_ga4_classification_pattern(self.item_id_pattern)
+        object.__setattr__(self, "_compiled", compiled)
+
+    def matches(self, item_id: str) -> bool:
+        """Return True when trimmed item_id matches this rule's anchored pattern."""
+        cleaned = item_id.strip()
+        if not cleaned or len(cleaned) > MAX_GA4_CLASSIFICATION_INPUT_LEN:
+            return False
+        return self._compiled.fullmatch(cleaned) is not None
+
+
+@dataclass(frozen=True, slots=True)
+class Ga4ItemClassificationConfig:
+    """Bounded, property-scoped registry of GA4 item classification rules."""
+
+    rules_by_property: Mapping[str, tuple[Ga4ItemClassificationRule, ...]]
+
+    @classmethod
+    def empty(cls) -> "Ga4ItemClassificationConfig":
+        """Return an empty classification configuration (zero configured rules)."""
+        return cls(rules_by_property={})
+
+    @classmethod
+    def from_rules(
+        cls, rules: Sequence[Ga4ItemClassificationRule]
+    ) -> "Ga4ItemClassificationConfig":
+        """Group and validate classification rules by explicit property_code."""
+        grouped: dict[str, list[Ga4ItemClassificationRule]] = {}
+        seen_names: dict[str, set[str]] = {}
+        for rule in rules:
+            prop = rule.property_code.strip()
+            bucket = grouped.setdefault(prop, [])
+            names = seen_names.setdefault(prop, set())
+            if rule.rule_name in names:
+                raise AnalyticsValidationError(
+                    f"Duplicate GA4 classification rule_name '{rule.rule_name}' "
+                    f"for property '{prop}'."
+                )
+            if len(bucket) >= MAX_GA4_CLASSIFICATION_RULES_PER_PROPERTY:
+                raise AnalyticsValidationError(
+                    f"Property '{prop}' exceeds maximum of "
+                    f"{MAX_GA4_CLASSIFICATION_RULES_PER_PROPERTY} GA4 classification rules."
+                )
+            names.add(rule.rule_name)
+            bucket.append(rule)
+        return cls(rules_by_property={k: tuple(v) for k, v in grouped.items()})
+
+    def rules_for_property(self, property_code: str) -> tuple[Ga4ItemClassificationRule, ...]:
+        """Return ordered rules explicitly scoped to property_code (never global)."""
+        return self.rules_by_property.get(property_code, ())
+
+
+@dataclass(frozen=True, slots=True)
+class Ga4ParentSkuEvidence:
+    """Read-only parent SKU observation extracted from item_variant without attribution rollup."""
+
+    observed_parent_sku: str
+    resolution_status: Ga4ParentResolutionStatus
+    canonical_product_id: int | None = None
+    canonical_title: str | None = None
+    matching_source_product_count: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Ga4ItemClassificationResult:
+    """Deterministic classification result independent of catalog attribution status."""
+
+    classification: Ga4ItemClassificationKind
+    rule_name: str | None = None
+    label: str | None = None
+    provenance: str | None = None
+    parent_sku_evidence: Ga4ParentSkuEvidence | None = None
+
+
+def resolve_observed_parent_sku_evidence(
+    raw_item_variant: str | None,
+    *,
+    by_sku: Mapping[str, Sequence[CatalogAttributionCandidate]],
+    sku_normalization_policy: SkuNormalizationPolicy = "exact_trimmed",
+) -> Ga4ParentSkuEvidence | None:
+    """Inspect observed item_variant as a potential parent SKU without asserting false links."""
+    if raw_item_variant is None:
+        return None
+    cleaned = raw_item_variant.strip()
+    if not cleaned or cleaned.lower() in _INVALID_GA4_IDENTIFIERS:
+        return None
+    target_sku = normalize_sku_with_policy(cleaned, sku_normalization_policy)
+    if target_sku is None:
+        return Ga4ParentSkuEvidence(
+            observed_parent_sku=cleaned,
+            resolution_status="unmatched",
+            matching_source_product_count=0,
+        )
+    candidates = _dedupe_candidates_by_source_product(by_sku.get(target_sku, ()))
+    if not candidates:
+        return Ga4ParentSkuEvidence(
+            observed_parent_sku=cleaned,
+            resolution_status="unmatched",
+            matching_source_product_count=0,
+        )
+    canonical_ids = {c.canonical_product_id for c in candidates}
+    if len(canonical_ids) == 1 and len(candidates) == 1:
+        only = candidates[0]
+        return Ga4ParentSkuEvidence(
+            observed_parent_sku=cleaned,
+            resolution_status="resolved",
+            canonical_product_id=only.canonical_product_id,
+            canonical_title=only.canonical_title,
+            matching_source_product_count=1,
+        )
+    return Ga4ParentSkuEvidence(
+        observed_parent_sku=cleaned,
+        resolution_status="ambiguous",
+        canonical_product_id=None,
+        canonical_title=None,
+        matching_source_product_count=len(candidates),
+    )
+
+
+def classify_ga4_item_observation(
+    *,
+    property_code: str,
+    item_id: str,
+    item_variant: str | None,
+    config: Ga4ItemClassificationConfig,
+    by_sku: Mapping[str, Sequence[CatalogAttributionCandidate]] | None = None,
+    sku_normalization_policy: SkuNormalizationPolicy = "exact_trimmed",
+) -> Ga4ItemClassificationResult:
+    """Deterministically classify a GA4 item observation under property-scoped rules.
+
+    Classification is strictly independent from AttributionResolution and never
+    changes catalog attribution status or allocates metrics to parent products.
+    """
+    rules = config.rules_for_property(property_code)
+    if not rules:
+        return Ga4ItemClassificationResult(classification="unclassified")
+    for rule in rules:
+        if rule.matches(item_id):
+            parent_evidence: Ga4ParentSkuEvidence | None = None
+            if rule.parent_sku_source == "item_variant" and by_sku is not None:
+                parent_evidence = resolve_observed_parent_sku_evidence(
+                    item_variant,
+                    by_sku=by_sku,
+                    sku_normalization_policy=sku_normalization_policy,
+                )
+            elif rule.parent_sku_source == "item_variant" and item_variant:
+                cleaned_var = item_variant.strip()
+                if cleaned_var and cleaned_var.lower() not in _INVALID_GA4_IDENTIFIERS:
+                    parent_evidence = Ga4ParentSkuEvidence(
+                        observed_parent_sku=cleaned_var,
+                        resolution_status="not_applicable",
+                    )
+            return Ga4ItemClassificationResult(
+                classification=rule.classification,
+                rule_name=rule.rule_name,
+                label=rule.label,
+                provenance=rule.provenance,
+                parent_sku_evidence=parent_evidence,
+            )
+    return Ga4ItemClassificationResult(classification="unclassified")

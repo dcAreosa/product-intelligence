@@ -11,6 +11,11 @@ from sqlalchemy import exists, func, literal, or_, select
 from sqlalchemy.engine import Row
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from product_intelligence.domain.categories import (
+    CategoryHierarchyInput,
+    PriceTaxBasis,
+    resolve_category_hierarchy,
+)
 from product_intelligence.domain.gsc import (
     GscAliasType,
     GscNotFoundError,
@@ -85,6 +90,9 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
                     SourceSystemModel.code,
                     SourceSystemModel.name,
                     SourceSystemModel.source_type,
+                    SourceSystemModel.price_tax_basis,
+                    SourceSystemModel.price_tax_basis_provenance,
+                    SourceSystemModel.price_tax_basis_verified_at,
                     func.count(SourceProductModel.id).label("product_count"),
                 )
                 .outerjoin(
@@ -115,15 +123,25 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
                 source_type=r.source_type,
                 product_count=int(r.product_count),
                 last_import_at=last_import_by_src.get(r.id),
+                price_tax_basis=cast(PriceTaxBasis, r.price_tax_basis),
+                price_tax_basis_provenance=(
+                    str(r.price_tax_basis_provenance)
+                    if r.price_tax_basis_provenance is not None
+                    else None
+                ),
+                price_tax_basis_verified_at=r.price_tax_basis_verified_at,
             )
             for r in src_rows
         )
 
         cat_stmt = (
             select(
+                SourceCategoryModel.source_system_id,
                 SourceCategoryModel.external_category_id,
                 SourceCategoryModel.name,
                 SourceCategoryModel.slug,
+                SourceCategoryModel.parent_external_category_id,
+                SourceCategoryModel.hierarchy_synced_at,
                 SourceCategoryModel.is_authoritative_id,
                 func.count(func.distinct(SourceProductCategoryModel.source_product_id)).label(
                     "product_count"
@@ -139,9 +157,12 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
             )
             .group_by(
                 SourceCategoryModel.id,
+                SourceCategoryModel.source_system_id,
                 SourceCategoryModel.external_category_id,
                 SourceCategoryModel.name,
                 SourceCategoryModel.slug,
+                SourceCategoryModel.parent_external_category_id,
+                SourceCategoryModel.hierarchy_synced_at,
                 SourceCategoryModel.is_authoritative_id,
             )
             .order_by(
@@ -153,6 +174,26 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
         if source_code is not None:
             cat_stmt = cat_stmt.where(SourceSystemModel.code == source_code)
         cat_rows = (await session.execute(cat_stmt)).all()
+
+        # Resolve category hierarchy strictly within each source_system_id boundary.
+        inputs_by_source: dict[int, list[CategoryHierarchyInput]] = defaultdict(list)
+        for r in cat_rows:
+            inputs_by_source[int(r.source_system_id)].append(
+                CategoryHierarchyInput(
+                    external_category_id=str(r.external_category_id),
+                    name=str(r.name),
+                    parent_external_category_id=(
+                        str(r.parent_external_category_id)
+                        if r.parent_external_category_id is not None
+                        else None
+                    ),
+                    hierarchy_synced_at=r.hierarchy_synced_at,
+                )
+            )
+        resolved_by_source = {
+            src_id: resolve_category_hierarchy(items) for src_id, items in inputs_by_source.items()
+        }
+
         category_options = tuple(
             CategoryOption(
                 external_category_id=str(r.external_category_id),
@@ -160,6 +201,24 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
                 slug=str(r.slug) if r.slug is not None else None,
                 product_count=int(r.product_count or 0),
                 is_authoritative_id=bool(r.is_authoritative_id),
+                parent_external_category_id=(
+                    resolved_by_source[int(r.source_system_id)][
+                        str(r.external_category_id)
+                    ].parent_external_category_id
+                ),
+                hierarchy_path=(
+                    resolved_by_source[int(r.source_system_id)][
+                        str(r.external_category_id)
+                    ].hierarchy_path
+                ),
+                hierarchy_status=(
+                    resolved_by_source[int(r.source_system_id)][
+                        str(r.external_category_id)
+                    ].hierarchy_status
+                ),
+                depth=(
+                    resolved_by_source[int(r.source_system_id)][str(r.external_category_id)].depth
+                ),
             )
             for r in cat_rows
         )
@@ -375,6 +434,9 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
                 primary_thumbnail_url=sp.primary_thumbnail_url,
                 primary_image_alt=sp.primary_image_alt,
                 primary_image_external_id=sp.primary_image_external_id,
+                price_tax_basis=cast(PriceTaxBasis, ss.price_tax_basis),
+                price_tax_basis_provenance=ss.price_tax_basis_provenance,
+                price_tax_basis_verified_at=ss.price_tax_basis_verified_at,
             )
             for sp, ss in member_rows
         )
@@ -454,6 +516,7 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
         category_options = await self._load_product_categories(
             session,
             source_product_id=selected_sp_row.id,
+            source_system_id=selected_src_id,
         )
         categories = tuple(opt.name for opt in category_options)
 
@@ -687,6 +750,7 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
         target_cat_options = await self._load_product_categories(
             session,
             source_product_id=target_sp_id,
+            source_system_id=source_system_id,
         )
         target_available_categories = tuple(opt.name for opt in target_cat_options)
 
@@ -952,6 +1016,7 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
         session: AsyncSession,
         *,
         source_product_id: int,
+        source_system_id: int,
     ) -> tuple[CategoryOption, ...]:
         rows = (
             await session.execute(
@@ -965,16 +1030,66 @@ class SqlAlchemyCatalogIntelligenceReader(CatalogIntelligenceReader):
                     SourceProductCategoryModel,
                     SourceProductCategoryModel.source_category_id == SourceCategoryModel.id,
                 )
-                .where(SourceProductCategoryModel.source_product_id == source_product_id)
+                .where(
+                    SourceProductCategoryModel.source_product_id == source_product_id,
+                    SourceCategoryModel.source_system_id == source_system_id,
+                )
                 .order_by(SourceProductCategoryModel.position.asc(), SourceCategoryModel.id.asc())
             )
         ).all()
+        if not rows:
+            return ()
+        all_source_cat_rows = (
+            await session.execute(
+                select(
+                    SourceCategoryModel.external_category_id,
+                    SourceCategoryModel.name,
+                    SourceCategoryModel.parent_external_category_id,
+                    SourceCategoryModel.hierarchy_synced_at,
+                ).where(SourceCategoryModel.source_system_id == source_system_id)
+            )
+        ).all()
+        resolved = resolve_category_hierarchy(
+            [
+                CategoryHierarchyInput(
+                    external_category_id=str(c.external_category_id),
+                    name=str(c.name),
+                    parent_external_category_id=(
+                        str(c.parent_external_category_id)
+                        if c.parent_external_category_id is not None
+                        else None
+                    ),
+                    hierarchy_synced_at=c.hierarchy_synced_at,
+                )
+                for c in all_source_cat_rows
+            ]
+        )
         return tuple(
             CategoryOption(
                 external_category_id=str(r.external_category_id),
                 name=str(r.name),
                 slug=str(r.slug) if r.slug is not None else None,
                 is_authoritative_id=bool(r.is_authoritative_id),
+                parent_external_category_id=(
+                    resolved[str(r.external_category_id)].parent_external_category_id
+                    if str(r.external_category_id) in resolved
+                    else None
+                ),
+                hierarchy_path=(
+                    resolved[str(r.external_category_id)].hierarchy_path
+                    if str(r.external_category_id) in resolved
+                    else None
+                ),
+                hierarchy_status=(
+                    resolved[str(r.external_category_id)].hierarchy_status
+                    if str(r.external_category_id) in resolved
+                    else "unknown"
+                ),
+                depth=(
+                    resolved[str(r.external_category_id)].depth
+                    if str(r.external_category_id) in resolved
+                    else None
+                ),
             )
             for r in rows
         )

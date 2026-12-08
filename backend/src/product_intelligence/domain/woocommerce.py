@@ -1,10 +1,11 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Literal, Protocol, cast
 from urllib.parse import urlparse
 
+from product_intelligence.domain.categories import PriceTaxBasis
 from product_intelligence.domain.products import (
     NormalizedProductInput,
     ProductStatus,
@@ -16,11 +17,169 @@ from product_intelligence.domain.products import (
     normalize_sku,
 )
 
-SyncMode = Literal["sample", "complete"]
+SyncMode = Literal["sample", "complete", "modified_since"]
 
 _NON_DEFAULT_LANG_PREFIXES: tuple[str, ...] = ("en", "fr", "it", "pt-pt")
 _ALLOWED_STATUSES: frozenset[str] = frozenset({"publish", "private", "draft"})
 _ALLOWED_STOCK_STATUSES: frozenset[str] = frozenset({"instock", "outofstock", "onbackorder"})
+
+WOOCOMMERCE_RAW_PAYLOAD_ALLOWED_KEYS: frozenset[str] = frozenset(
+    {
+        "id",
+        "slug",
+        "type",
+        "status",
+        "lang",
+        "translations",
+        "permalink",
+        "date_modified_gmt",
+        "images",
+        "categories",
+    }
+)
+WOOCOMMERCE_RAW_IMAGE_ALLOWED_KEYS: tuple[str, ...] = (
+    "id",
+    "src",
+    "thumbnail",
+    "srcset",
+    "alt",
+)
+WOOCOMMERCE_RAW_CATEGORY_ALLOWED_KEYS: tuple[str, ...] = (
+    "id",
+    "name",
+    "slug",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class PayloadSanitationReport:
+    """Summary of a dry-run or executed WooCommerce raw_payload sanitation pass."""
+
+    source_code: str
+    dry_run: bool
+    scanned_products: int
+    eligible_products: int
+    updated_products: int
+    unchanged_products: int
+    bytes_before: int
+    bytes_after: int
+    bytes_saved: int
+    removed_top_level_key_counts: dict[str, int] = field(default_factory=dict[str, int])
+    removed_meta_key_counts: dict[str, int] = field(default_factory=dict[str, int])
+
+
+def _sanitize_scalar(value: object) -> str | int | None:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str):
+        cleaned = value.strip()
+        return cleaned if cleaned else None
+    return None
+
+
+def _sanitize_translations_map(raw_translations: object) -> dict[str, str] | None:
+    if not isinstance(raw_translations, Mapping):
+        return None
+    mapping = cast(Mapping[object, object], raw_translations)
+    sanitized: dict[str, str] = {}
+    for k, v in mapping.items():
+        if not isinstance(k, str):
+            continue
+        lang_key = k.strip().lower()
+        if not lang_key or v is None or isinstance(v, bool):
+            continue
+        val_str = str(v).strip()
+        if val_str:
+            sanitized[lang_key] = val_str
+    if not sanitized:
+        return None
+    return dict(sorted(sanitized.items()))
+
+
+def _sanitize_primary_image_list(raw_images: object) -> list[dict[str, object]] | None:
+    if not isinstance(raw_images, list):
+        return None
+    images_list = cast(list[object], raw_images)
+    if not images_list:
+        return []
+    first = images_list[0]
+    if not isinstance(first, Mapping):
+        return None
+    first_map = cast(Mapping[object, object], first)
+    sanitized_img: dict[str, object] = {}
+    for key in WOOCOMMERCE_RAW_IMAGE_ALLOWED_KEYS:
+        val = first_map.get(key)
+        if key == "id":
+            scalar = _sanitize_scalar(val)
+            if scalar is not None:
+                sanitized_img[key] = scalar
+        elif isinstance(val, str):
+            cleaned = val.strip()
+            if cleaned:
+                sanitized_img[key] = cleaned
+    return [sanitized_img] if sanitized_img else []
+
+
+def _sanitize_categories_list(raw_categories: object) -> list[dict[str, object]] | None:
+    if not isinstance(raw_categories, list):
+        return None
+    cats_list = cast(list[object], raw_categories)
+    sanitized_cats: list[dict[str, object]] = []
+    for entry in cats_list:
+        if not isinstance(entry, Mapping):
+            continue
+        entry_map = cast(Mapping[object, object], entry)
+        sanitized_entry: dict[str, object] = {}
+        for key in WOOCOMMERCE_RAW_CATEGORY_ALLOWED_KEYS:
+            val = entry_map.get(key)
+            if key == "id":
+                scalar = _sanitize_scalar(val)
+                if scalar is not None:
+                    sanitized_entry[key] = scalar
+            elif isinstance(val, str):
+                cleaned = val.strip()
+                if cleaned:
+                    sanitized_entry[key] = cleaned
+        if sanitized_entry:
+            sanitized_cats.append(sanitized_entry)
+    return sanitized_cats
+
+
+def sanitize_woocommerce_raw_payload(raw: Mapping[str, object] | None) -> dict[str, object]:
+    """Return a minimal, deterministic allowlist projection of a WooCommerce product payload.
+
+    Excludes all unknown top-level keys and all ``meta_data`` entries by default.
+    Structured commercial identifiers (``dcatalogo_id``, ``gtin``, ``mpn``), descriptions,
+    prices, stock, and attributes are extracted into dedicated columns before sanitation.
+    """
+    if not raw:
+        return {}
+    result: dict[str, object] = {}
+
+    for scalar_key in ("id", "slug", "type", "status", "lang", "permalink", "date_modified_gmt"):
+        if scalar_key in raw:
+            val = _sanitize_scalar(raw.get(scalar_key))
+            if val is not None:
+                result[scalar_key] = val
+
+    if "translations" in raw:
+        t_map = _sanitize_translations_map(raw.get("translations"))
+        if t_map is not None:
+            result["translations"] = t_map
+
+    if "images" in raw:
+        imgs = _sanitize_primary_image_list(raw.get("images"))
+        if imgs is not None:
+            result["images"] = imgs
+
+    if "categories" in raw:
+        cats = _sanitize_categories_list(raw.get("categories"))
+        if cats is not None:
+            result["categories"] = cats
+
+    return result
 
 
 class WooCommerceTransportError(RuntimeError):
@@ -79,8 +238,53 @@ class WooCommerceRestClient(Protocol):
         product_type: str,
         language: str,
         modified_after: datetime | None = None,
+        modified_before: datetime | None = None,
     ) -> WooCommercePage:
         """Fetch one page of products from /wp-json/wc/v3/products."""
+        ...
+
+
+class WooCommerceBatchProductClient(Protocol):
+    """Segregated port for bounded read-only WooCommerce REST v3 batch lookups by post ID."""
+
+    async def fetch_products_by_ids(
+        self,
+        *,
+        post_ids: Sequence[str],
+        language: str,
+        fields: Sequence[str] | None = None,
+    ) -> Sequence[dict[str, object]]:
+        """Fetch a bounded batch of products by ID in the requested language context."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class WooCommerceTaxSettingsProbe:
+    """Read-only result of probing WooCommerce REST v3 tax configuration."""
+
+    price_tax_basis: PriceTaxBasis
+    provenance: str | None
+    accessible: bool
+    prices_include_tax_raw: str | None = None
+    calc_taxes_raw: str | None = None
+    tax_display_shop_raw: str | None = None
+
+
+class WooCommerceMetadataClient(Protocol):
+    """Segregated port for read-only WooCommerce category hierarchy and tax-basis retrieval."""
+
+    async def fetch_categories_page(
+        self,
+        *,
+        page: int,
+        per_page: int,
+        language: str,
+    ) -> WooCommercePage:
+        """Fetch one page of product categories from /wp-json/wc/v3/products/categories."""
+        ...
+
+    async def fetch_price_tax_basis(self) -> WooCommerceTaxSettingsProbe:
+        """Read-only probe of WooCommerce catalogue price tax settings when permitted."""
         ...
 
 
@@ -391,6 +595,6 @@ def normalize_woocommerce_simple_product(
         primary_image_alt=primary_image.alt,
         primary_image_external_id=primary_image.external_id,
         content_hash=content_hash,
-        raw_payload=dict(raw),
+        raw_payload=sanitize_woocommerce_raw_payload(raw),
     )
     return product, None, None

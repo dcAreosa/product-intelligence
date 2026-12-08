@@ -459,6 +459,49 @@ class DecisionOutcome:
 
 
 @dataclass(frozen=True, slots=True)
+class ReconciliationDecisionView:
+    """Read-only audit record for a persisted reconciliation decision."""
+
+    id: int
+    decision: DecisionType
+    decided_by: str
+    decided_at: datetime
+    reason: str | None
+    candidate_id: int | None
+    candidate_rule_name: str | None
+    candidate_status: CandidateStatus | None
+    source_product_id: int | None
+    source_code: str | None
+    source_external_id: str | None
+    source_sku: str | None
+    source_title: str | None
+    affected_source_codes: tuple[str, ...]
+    target_canonical_product_id: int | None
+    previous_canonical_product_id: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class ReconciliationDecisionFilterQuery:
+    """Filter and pagination parameters for read-only reconciliation decision history."""
+
+    decision: DecisionType | None = None
+    source_code: str | None = None
+    limit: int = 50
+    offset: int = 0
+    allowed_source_codes: tuple[str, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ReconciliationDecisionPage:
+    """Paginated reconciliation decision audit history."""
+
+    items: tuple[ReconciliationDecisionView, ...]
+    total: int
+    limit: int
+    offset: int
+
+
+@dataclass(frozen=True, slots=True)
 class IngestionRunView:
     """Read-model projection of an ingestion run."""
 
@@ -587,6 +630,13 @@ class ObservabilityQueryRepository(Protocol):
         allowed_source_codes: Sequence[str] | None = None,
     ) -> ReconciliationSummary:
         """Return aggregate reconciliation and canonical link counts."""
+        ...
+
+    async def list_decisions_page(
+        self,
+        query: ReconciliationDecisionFilterQuery,
+    ) -> ReconciliationDecisionPage:
+        """Return paginated reconciliation decisions authorized across all affected sources."""
         ...
 
 

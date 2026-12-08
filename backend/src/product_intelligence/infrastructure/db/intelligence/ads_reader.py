@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import case, func, select
@@ -41,6 +41,11 @@ from product_intelligence.domain.intelligence_ports import (
     AnalyticalReadContext,
 )
 from product_intelligence.domain.quality import AdsQualityStats
+from product_intelligence.domain.sync import DateInterval
+from product_intelligence.domain.sync_planning import (
+    intersect_coverage_intervals,
+    merge_coverage_intervals,
+)
 from product_intelligence.infrastructure.db.catalog_lookups import load_ads_catalog_candidates
 from product_intelligence.infrastructure.db.intelligence.read_session import (
     require_sqlalchemy_context,
@@ -100,20 +105,114 @@ class SqlAlchemyAdsIntelligenceReader(AdsIntelligenceReader):
                 )
             )
         ).all()
-        return tuple(
-            IntelligencePropertyOption(
-                property_code=m.account_code,
-                display_name=m.display_name,
-                source_kind=m.source_kind,
-                eligible_source_codes=tuple(str(c) for c in m.eligible_source_codes),
-                currency_code=m.currency_code,
-                ga4_property_id=m.customer_id,
-                lifecycle_status=m.lifecycle_status,
-                is_preferred=bool(m.is_preferred),
+        matching = [
+            m for m in ads_models if source_code is None or source_code in m.eligible_source_codes
+        ]
+        if not matching:
+            return ()
+
+        acct_ids = [m.id for m in matching]
+        currency_by_acct = {m.id: m.currency_code for m in matching}
+        run_rows = (
+            await session.execute(
+                select(
+                    AdsImportRunModel.account_id,
+                    AdsImportRunModel.report_type,
+                    AdsImportRunModel.date_start,
+                    AdsImportRunModel.date_end,
+                    AdsImportRunModel.finished_at,
+                    AdsImportRunModel.started_at,
+                ).where(
+                    AdsImportRunModel.account_id.in_(acct_ids),
+                    AdsImportRunModel.status == "succeeded",
+                )
             )
-            for m in ads_models
-            if source_code is None or source_code in m.eligible_source_codes
-        )
+        ).all()
+        camp_by_acct: dict[int, list[DateInterval]] = defaultdict(list)
+        prod_by_acct: dict[int, list[DateInterval]] = defaultdict(list)
+        last_ok_by_acct: dict[int, datetime] = {}
+        for row in run_rows:
+            aid = int(row.account_id)
+            iv = DateInterval(start=row.date_start, end=row.date_end)
+            if row.report_type in ("campaign", "all"):
+                camp_by_acct[aid].append(iv)
+            if row.report_type in ("product", "all"):
+                prod_by_acct[aid].append(iv)
+            ts = row.finished_at or row.started_at
+            if ts is not None and (aid not in last_ok_by_acct or ts > last_ok_by_acct[aid]):
+                last_ok_by_acct[aid] = ts
+
+        camp_max_rows = (
+            await session.execute(
+                select(
+                    AdsCampaignDailyFactModel.account_id,
+                    AdsCampaignDailyFactModel.currency_code,
+                    func.max(AdsCampaignDailyFactModel.report_date),
+                )
+                .where(
+                    AdsCampaignDailyFactModel.account_id.in_(acct_ids),
+                    AdsCampaignDailyFactModel.report_definition
+                    == ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
+                )
+                .group_by(
+                    AdsCampaignDailyFactModel.account_id,
+                    AdsCampaignDailyFactModel.currency_code,
+                )
+            )
+        ).all()
+        prod_max_rows = (
+            await session.execute(
+                select(
+                    AdsProductDailyFactModel.account_id,
+                    AdsProductDailyFactModel.currency_code,
+                    func.max(AdsProductDailyFactModel.report_date),
+                )
+                .where(
+                    AdsProductDailyFactModel.account_id.in_(acct_ids),
+                    AdsProductDailyFactModel.report_definition
+                    == ACTIVE_ADS_PRODUCT_REPORT_DEFINITION,
+                )
+                .group_by(
+                    AdsProductDailyFactModel.account_id,
+                    AdsProductDailyFactModel.currency_code,
+                )
+            )
+        ).all()
+        max_fact_by_acct: dict[int, date] = {}
+        for r in (*camp_max_rows, *prod_max_rows):
+            aid = int(r[0])
+            d_val: date | None = r[2]
+            if (
+                d_val is not None
+                and r[1] == currency_by_acct.get(aid)
+                and (aid not in max_fact_by_acct or d_val > max_fact_by_acct[aid])
+            ):
+                max_fact_by_acct[aid] = d_val
+
+        options: list[IntelligencePropertyOption] = []
+        for m in matching:
+            camp_ivs = merge_coverage_intervals(camp_by_acct.get(m.id, ()))
+            prod_ivs = merge_coverage_intervals(prod_by_acct.get(m.id, ()))
+            combined = intersect_coverage_intervals(camp_ivs, prod_ivs)
+            options.append(
+                IntelligencePropertyOption(
+                    property_code=m.account_code,
+                    display_name=m.display_name,
+                    source_kind=m.source_kind,
+                    eligible_source_codes=tuple(str(c) for c in m.eligible_source_codes),
+                    currency_code=m.currency_code,
+                    ga4_property_id=m.customer_id,
+                    lifecycle_status=m.lifecycle_status,
+                    is_preferred=bool(m.is_preferred),
+                    reporting_timezone=m.time_zone,
+                    coverage_start_date=combined[0].start if combined else None,
+                    coverage_end_date=combined[-1].end if combined else None,
+                    coverage_intervals=combined,
+                    max_observed_fact_date=max_fact_by_acct.get(m.id),
+                    last_succeeded_import_at=last_ok_by_acct.get(m.id),
+                )
+            )
+        return tuple(options)
 
     async def aggregate_for_source(
         self,

@@ -11,6 +11,8 @@ from product_intelligence.domain.reconciliation import (
     MatchCandidatePage,
     MatchCandidateView,
     ObservabilityQueryRepository,
+    ReconciliationDecisionFilterQuery,
+    ReconciliationDecisionPage,
     ReconciliationRepository,
     ReconciliationSummary,
     SourceOverviewView,
@@ -183,3 +185,21 @@ class ObservabilityQueryService:
         return await self._repository.get_reconciliation_summary(
             allowed_source_codes=self._allowed_sources_tuple(caller),
         )
+
+    async def list_decisions_page(
+        self,
+        query: ReconciliationDecisionFilterQuery,
+        *,
+        principal: PrincipalContext | None = None,
+    ) -> ReconciliationDecisionPage:
+        """Return paginated decisions where caller is authorized for all affected sources."""
+        caller = self._require_principal(principal)
+        if query.source_code is not None:
+            caller.require_source(query.source_code)
+        allowed = self._allowed_sources_tuple(caller)
+        effective_query = query
+        if allowed is not None:
+            if query.allowed_source_codes is not None:
+                allowed = tuple(c for c in query.allowed_source_codes if c in allowed)
+            effective_query = replace(query, allowed_source_codes=allowed)
+        return await self._repository.list_decisions_page(effective_query)

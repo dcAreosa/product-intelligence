@@ -299,13 +299,13 @@ export function AdsChannelPanel({
     const cov = summary.identity_coverage;
     const totalIds = Math.max(0, cov.distinct_product_item_ids);
     const pct = (n: number) => (totalIds > 0 ? (n / totalIds) * 100 : null);
-    const formatOffers = (n: number) => `${n} ${n === 1 ? "offer" : "offers"}`;
+    const formatSkus = (n: number) => `${n} ${n === 1 ? "SKU" : "SKUs"}`;
     return [
       {
         key: "matched",
         label: "Matched SKUs",
         value: cov.exact_matched_ids,
-        formattedValue: `${formatOffers(cov.exact_matched_ids)} (${formatAnalyticalValue(cov.matched_cost_eur, "currency", currency, true)})`,
+        formattedValue: `${formatSkus(cov.exact_matched_ids)} (${formatAnalyticalValue(cov.matched_cost_eur, "currency", currency, true)})`,
         sharePercent: pct(cov.exact_matched_ids),
         tone: "ok",
         active: view === "products" && activeMatch === "matched",
@@ -323,7 +323,7 @@ export function AdsChannelPanel({
         key: "ambiguous",
         label: "Ambiguous SKUs",
         value: cov.ambiguous_ids,
-        formattedValue: formatOffers(cov.ambiguous_ids),
+        formattedValue: formatSkus(cov.ambiguous_ids),
         sharePercent: pct(cov.ambiguous_ids),
         tone: "warn",
         active: view === "products" && activeMatch === "ambiguous",
@@ -339,9 +339,9 @@ export function AdsChannelPanel({
       },
       {
         key: "unmatched",
-        label: "Unmatched Offers",
+        label: "Unmatched SKUs",
         value: cov.unmatched_ids,
-        formattedValue: formatOffers(cov.unmatched_ids),
+        formattedValue: formatSkus(cov.unmatched_ids),
         sharePercent: pct(cov.unmatched_ids),
         tone: "neutral",
         active: view === "products" && activeMatch === "unmatched",
@@ -406,6 +406,20 @@ export function AdsChannelPanel({
         )
       : "0.00");
 
+  const shoppingOfferRoas =
+    summary && Number(summary.product_cost_eur) > 0
+      ? Number(summary.product_conversions_value) /
+        Number(summary.product_cost_eur)
+      : null;
+
+  const unattributedShoppingSpend = summary
+    ? Math.max(
+        0,
+        Number(summary.product_cost_eur) -
+          Number(summary.identity_coverage.matched_cost_eur),
+      ).toFixed(2)
+    : "0.00";
+
   return (
     <Stack gap="sm">
       {/* Currency mismatch alert (only when Ads account currency differs from catalog) */}
@@ -450,9 +464,17 @@ export function AdsChannelPanel({
               )}
             </Text>
             <Text size="xs" c="dimmed" className="pip-tabular">
-              {formatAnalyticalValue(summary.campaign_clicks, "count")} clicks ·{" "}
+              {formatAnalyticalValue(summary.campaign_clicks, "count")} clicks ·
+              Conv. value{" "}
+              {formatAnalyticalValue(
+                summary.campaign_conversions_value,
+                "currency",
+                currency,
+                true,
+              )}{" "}
+              ·{" "}
               {summary.campaign_roas !== null
-                ? `${formatAnalyticalValue(summary.campaign_roas, "roas")} ROAS`
+                ? `${formatAnalyticalValue(summary.campaign_roas, "roas")} campaign ROAS`
                 : "ROAS —"}
             </Text>
           </Paper>
@@ -470,37 +492,61 @@ export function AdsChannelPanel({
               )}
             </Text>
             <Text size="xs" c="dimmed" className="pip-tabular">
-              {formatAnalyticalValue(summary.product_clicks, "count")} Shopping
-              clicks
-            </Text>
-          </Paper>
-
-          <Paper withBorder p="xs">
-            <Text size="xs" c="dimmed">
-              Residual Non-Shopping Spend
-            </Text>
-            <Text size="lg" fw={700} className="pip-tabular">
-              {formatAnalyticalValue(residualSpend, "currency", currency, true)}
-            </Text>
-            <Text size="xs" c="dimmed">
-              Search &amp; non-feed campaign spend
-            </Text>
-          </Paper>
-
-          <Paper withBorder p="xs">
-            <Text size="xs" c="dimmed">
-              Ads Attributed Conv. Value
-            </Text>
-            <Text size="lg" fw={700} className="pip-tabular">
+              {formatAnalyticalValue(summary.product_clicks, "count")} clicks ·
+              Conv. value{" "}
               {formatAnalyticalValue(
                 summary.product_conversions_value,
                 "currency",
                 currency,
                 true,
-              )}
+              )}{" "}
+              ·{" "}
+              {shoppingOfferRoas !== null
+                ? `${formatAnalyticalValue(shoppingOfferRoas, "roas")} Shopping ROAS`
+                : "ROAS —"}
+            </Text>
+          </Paper>
+
+          <Paper withBorder p="xs">
+            <Text size="xs" c="dimmed">
+              Residual Campaign Spend
+            </Text>
+            <Text size="lg" fw={700} className="pip-tabular">
+              {formatAnalyticalValue(residualSpend, "currency", currency, true)}
             </Text>
             <Text size="xs" c="dimmed">
-              Data-Driven Attribution (not Woo orders)
+              Campaign spend outside Shopping offer facts
+            </Text>
+          </Paper>
+
+          <Paper withBorder p="xs">
+            <Text size="xs" c="dimmed">
+              Product-Attributed Shopping Spend
+            </Text>
+            <Text size="lg" fw={700} className="pip-tabular">
+              {formatAnalyticalValue(
+                summary.identity_coverage.matched_cost_eur,
+                "currency",
+                currency,
+                true,
+              )}
+            </Text>
+            <Text size="xs" c="dimmed" className="pip-tabular">
+              Unattributed{" "}
+              {formatAnalyticalValue(
+                unattributedShoppingSpend,
+                "currency",
+                currency,
+                true,
+              )}{" "}
+              · Matched conv. value{" "}
+              {formatAnalyticalValue(
+                summary.identity_coverage.matched_conversions_value,
+                "currency",
+                currency,
+                true,
+              )}{" "}
+              (DDA, not Woo orders)
             </Text>
           </Paper>
         </SimpleGrid>
@@ -509,8 +555,8 @@ export function AdsChannelPanel({
       {/* 2. Shopping SKU Identity Coverage Bar */}
       {summary && (
         <AttributionCompositionBar
-          title="Shopping Offer SKU Attribution Coverage"
-          subtitle="Click a status to filter Shopping offers (ambiguity & unmatched offers remain explicit)"
+          title="Shopping SKU Identity Coverage (Distinct SKUs)"
+          subtitle="Counts distinct normalized SKUs across Shopping feeds; the table below lists feed-specific (SKU, language, feed) offers. Click a status to filter."
           segments={skuCoverageSegments}
           ariaLabel="Google Ads Shopping SKU attribution coverage"
         />
@@ -1069,6 +1115,7 @@ export function AdsChannelPanel({
               total={productsQuery.data.total}
               totalPages={productsQuery.data.total_pages}
               disabled={productsQuery.isFetching}
+              itemLabel="offers"
               onPageChange={(nextPage) => onUpdateState({ page: nextPage })}
               onPageSizeChange={(nextSize) =>
                 onUpdateState({ pageSize: nextSize, page: 1 })

@@ -14,11 +14,16 @@ from product_intelligence.application.intelligence_service import (
     IntelligenceSortField,
     SortDirection,
 )
+from product_intelligence.domain.categories import (
+    CategoryHierarchyStatus,
+    PriceTaxBasis,
+)
 from product_intelligence.domain.comparison import (
     MetricAggregationKind,
     MetricSourceSystem,
     WindowCoverageReport,
 )
+from product_intelligence.domain.explorer_filters import AssortmentScope
 from product_intelligence.domain.gsc import GscMatchKind, GscNotFoundError, GscValidationError
 from product_intelligence.domain.intelligence import (
     CategoryMembershipRule,
@@ -28,6 +33,7 @@ from product_intelligence.domain.intelligence import (
     ComparedProductEntry,
     ComparisonPeriodSliceMetrics,
     ComparisonProductTarget,
+    IntelligencePropertyOption,
     ProductScopeKind,
     SourceAvailabilityState,
     SourceAvailabilityStatus,
@@ -75,10 +81,24 @@ class IntelligenceSourceOptionResponse(BaseModel):
     source_type: str
     product_count: int
     last_import_at: datetime | None
+    price_tax_basis: PriceTaxBasis = "unspecified"
+    price_tax_basis_provenance: str | None = None
+    price_tax_basis_verified_at: datetime | None = None
+
+
+class CoverageDateIntervalResponse(BaseModel):
+    """Inclusive YYYY-MM-DD interval of succeeded analytical ingestion coverage."""
+
+    start: date
+    end: date
+
+
+def _empty_coverage_intervals() -> list[CoverageDateIntervalResponse]:
+    return []
 
 
 class IntelligencePropertyOptionResponse(BaseModel):
-    """Selectable GSC or GA4 property."""
+    """Selectable GSC, GA4, or Google Ads property/account with processed coverage metadata."""
 
     property_code: str
     display_name: str
@@ -89,6 +109,14 @@ class IntelligencePropertyOptionResponse(BaseModel):
     ga4_property_id: str | None = None
     lifecycle_status: str | None = None
     is_preferred: bool = False
+    reporting_timezone: str | None = None
+    coverage_start_date: date | None = None
+    coverage_end_date: date | None = None
+    coverage_intervals: list[CoverageDateIntervalResponse] = Field(
+        default_factory=_empty_coverage_intervals
+    )
+    max_observed_fact_date: date | None = None
+    last_succeeded_import_at: datetime | None = None
 
 
 class CategoryOptionResponse(BaseModel):
@@ -99,6 +127,10 @@ class CategoryOptionResponse(BaseModel):
     slug: str | None = None
     product_count: int | None = None
     is_authoritative_id: bool = True
+    parent_external_category_id: str | None = None
+    hierarchy_path: str | None = None
+    hierarchy_status: CategoryHierarchyStatus = "unknown"
+    depth: int | None = None
 
 
 def _to_category_option_response(opt: CategoryOption) -> CategoryOptionResponse:
@@ -108,6 +140,10 @@ def _to_category_option_response(opt: CategoryOption) -> CategoryOptionResponse:
         slug=opt.slug,
         product_count=opt.product_count,
         is_authoritative_id=opt.is_authoritative_id,
+        parent_external_category_id=opt.parent_external_category_id,
+        hierarchy_path=opt.hierarchy_path,
+        hierarchy_status=opt.hierarchy_status,
+        depth=opt.depth,
     )
 
 
@@ -149,6 +185,7 @@ class UnifiedProductListItemResponse(BaseModel):
     gsc_avg_position: float | None
     gsc_availability: SourceAvailabilityState
     ga4_items_viewed: int | None
+    ga4_items_added_to_cart: int | None = None
     ga4_items_purchased: int | None
     ga4_item_revenue: Decimal | None
     ga4_source_kind: str | None
@@ -363,6 +400,9 @@ class SourceProductMemberResponse(BaseModel):
     primary_thumbnail_url: str | None = None
     primary_image_alt: str | None = None
     primary_image_external_id: str | None = None
+    price_tax_basis: PriceTaxBasis = "unspecified"
+    price_tax_basis_provenance: str | None = None
+    price_tax_basis_verified_at: datetime | None = None
 
 
 class LocalizedProductUrlResponse(BaseModel):
@@ -531,6 +571,30 @@ class UnifiedProductPerformanceResponse(BaseModel):
     ads: ProductAdsPerformanceResponse | None = None
 
 
+def _to_property_option_response(
+    p: IntelligencePropertyOption,
+) -> IntelligencePropertyOptionResponse:
+    return IntelligencePropertyOptionResponse(
+        property_code=p.property_code,
+        display_name=p.display_name,
+        source_kind=p.source_kind,
+        eligible_source_codes=list(p.eligible_source_codes),
+        currency_code=p.currency_code,
+        site_url=p.site_url,
+        ga4_property_id=p.ga4_property_id,
+        lifecycle_status=p.lifecycle_status,
+        is_preferred=p.is_preferred,
+        reporting_timezone=p.reporting_timezone,
+        coverage_start_date=p.coverage_start_date,
+        coverage_end_date=p.coverage_end_date,
+        coverage_intervals=[
+            CoverageDateIntervalResponse(start=iv.start, end=iv.end) for iv in p.coverage_intervals
+        ],
+        max_observed_fact_date=p.max_observed_fact_date,
+        last_succeeded_import_at=p.last_succeeded_import_at,
+    )
+
+
 @router.get("/context", response_model=IntelligenceContextResponse)
 async def get_intelligence_context(
     service: UnifiedIntelligenceServiceDep,
@@ -546,47 +610,17 @@ async def get_intelligence_context(
                 source_type=s.source_type,
                 product_count=s.product_count,
                 last_import_at=s.last_import_at,
+                price_tax_basis=s.price_tax_basis,
+                price_tax_basis_provenance=s.price_tax_basis_provenance,
+                price_tax_basis_verified_at=s.price_tax_basis_verified_at,
             )
             for s in ctx.sources
         ],
-        gsc_properties=[
-            IntelligencePropertyOptionResponse(
-                property_code=p.property_code,
-                display_name=p.display_name,
-                source_kind=p.source_kind,
-                eligible_source_codes=list(p.eligible_source_codes),
-                site_url=p.site_url,
-            )
-            for p in ctx.gsc_properties
-        ],
-        ga4_properties=[
-            IntelligencePropertyOptionResponse(
-                property_code=p.property_code,
-                display_name=p.display_name,
-                source_kind=p.source_kind,
-                eligible_source_codes=list(p.eligible_source_codes),
-                currency_code=p.currency_code,
-                ga4_property_id=p.ga4_property_id,
-                lifecycle_status=p.lifecycle_status,
-                is_preferred=p.is_preferred,
-            )
-            for p in ctx.ga4_properties
-        ],
+        gsc_properties=[_to_property_option_response(p) for p in ctx.gsc_properties],
+        ga4_properties=[_to_property_option_response(p) for p in ctx.ga4_properties],
         categories=list(ctx.categories),
         category_options=[_to_category_option_response(c) for c in ctx.category_options],
-        ads_accounts=[
-            IntelligencePropertyOptionResponse(
-                property_code=p.property_code,
-                display_name=p.display_name,
-                source_kind=p.source_kind,
-                eligible_source_codes=list(p.eligible_source_codes),
-                currency_code=p.currency_code,
-                ga4_property_id=p.ga4_property_id,
-                lifecycle_status=p.lifecycle_status,
-                is_preferred=p.is_preferred,
-            )
-            for p in ctx.ads_accounts
-        ],
+        ads_accounts=[_to_property_option_response(p) for p in ctx.ads_accounts],
     )
 
 
@@ -604,6 +638,16 @@ async def list_unified_products(
     external_category_id: Annotated[str | None, Query(max_length=128)] = None,
     product_status: Annotated[str | None, Query(alias="status", max_length=32)] = None,
     stock_status: Annotated[str | None, Query(max_length=32)] = None,
+    assortment_scope: Annotated[AssortmentScope, Query()] = "all_catalogue",
+    metric_filter: Annotated[
+        list[str] | None,
+        Query(
+            description=(
+                "Repeatable typed metric filter conditions combined with AND: "
+                "'<metric_id>:<gte|lte>:<number>' or '<metric_id>:<has_value|no_value>'."
+            )
+        ),
+    ] = None,
     sort_by: Annotated[IntelligenceSortField, Query()] = "gsc_clicks",
     sort_dir: Annotated[SortDirection, Query()] = "desc",
     page: Annotated[int, Query(ge=1)] = 1,
@@ -623,6 +667,8 @@ async def list_unified_products(
             external_category_id=external_category_id,
             status=product_status,
             stock_status=stock_status,
+            assortment_scope=assortment_scope,
+            metric_filters=metric_filter,
             sort_by=sort_by,
             sort_dir=sort_dir,
             page=page,
@@ -662,6 +708,7 @@ async def list_unified_products(
                 gsc_avg_position=i.gsc_avg_position,
                 gsc_availability=i.gsc_availability,
                 ga4_items_viewed=i.ga4_items_viewed,
+                ga4_items_added_to_cart=i.ga4_items_added_to_cart,
                 ga4_items_purchased=i.ga4_items_purchased,
                 ga4_item_revenue=i.ga4_item_revenue,
                 ga4_source_kind=i.ga4_source_kind,
@@ -741,6 +788,9 @@ async def get_unified_product_detail(
             primary_thumbnail_url=m.primary_thumbnail_url,
             primary_image_alt=m.primary_image_alt,
             primary_image_external_id=m.primary_image_external_id,
+            price_tax_basis=m.price_tax_basis,
+            price_tax_basis_provenance=m.price_tax_basis_provenance,
+            price_tax_basis_verified_at=m.price_tax_basis_verified_at,
         )
 
     return UnifiedProductDetailResponse(

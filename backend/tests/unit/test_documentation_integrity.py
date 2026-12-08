@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -25,6 +26,13 @@ _PLANNED_OR_RETIRED_PATHS: frozenset[str] = frozenset(
         "application/orders_queries.py",
         # Retired Phase 6.2B module cited in ADR 0007.
         "infrastructure/db/intelligence_repository.py",
+    }
+)
+# Explicitly gitignored build output paths that are legitimately cited in
+# architecture/runtime documentation but absent in a clean Git checkout.
+_GENERATED_NON_CHECKOUT_PATHS: frozenset[str] = frozenset(
+    {
+        "frontend/dist",
     }
 )
 
@@ -95,17 +103,21 @@ def test_documented_relative_markdown_links_resolve() -> None:
     assert not broken, "Broken markdown links:\n" + "\n".join(broken)
 
 
-def test_backticked_repository_paths_exist() -> None:
-    """Verify explicit repo-rooted paths referenced in docs/AGENTS.md resolve to real paths."""
+def _find_missing_backticked_paths(doc_files: Sequence[Path], repo_root: Path) -> list[str]:
     missing: list[str] = []
-    for doc_path in DOC_FILES:
-        rel_doc = doc_path.relative_to(REPO_ROOT)
+    for doc_path in doc_files:
+        rel_doc = doc_path.relative_to(repo_root)
         prose = _strip_code_fences(doc_path.read_text(encoding="utf-8"))
         for match in _BACKTICK_REPO_PATH_RE.finditer(prose):
             raw_path = match.group(1).rstrip("/.")
-            if "*" in raw_path or "{" in raw_path or "<" in raw_path:
+            if (
+                raw_path in _GENERATED_NON_CHECKOUT_PATHS
+                or "*" in raw_path
+                or "{" in raw_path
+                or "<" in raw_path
+            ):
                 continue
-            candidate = REPO_ROOT / raw_path
+            candidate = repo_root / raw_path
             if not candidate.exists():
                 missing.append(f"{rel_doc}: missing referenced path '{match.group(1)}'")
         for match in _BACKTICK_LAYER_PY_PATH_RE.finditer(prose):
@@ -121,11 +133,40 @@ def test_backticked_repository_paths_exist() -> None:
             start = match.start(1)
             if start > 0 and prose[start - 1] == "/":
                 continue
-            candidate = REPO_ROOT / "backend" / "src" / "product_intelligence" / raw_rel
+            candidate = repo_root / "backend" / "src" / "product_intelligence" / raw_rel
             if not candidate.exists():
                 missing.append(f"{rel_doc}: missing referenced backend module '{raw_rel}'")
+    return missing
 
+
+def test_backticked_repository_paths_exist() -> None:
+    """Verify explicit repo-rooted paths referenced in docs/AGENTS.md resolve to real paths."""
+    missing = _find_missing_backticked_paths(DOC_FILES, REPO_ROOT)
     assert not missing, "Non-existent paths referenced in documentation:\n" + "\n".join(missing)
+
+
+def test_generated_paths_allowed_without_weakening_invalid_path_detection(tmp_path: Path) -> None:
+    """Clean checkouts without frontend/dist pass, while invalid repo paths are still caught."""
+    doc = tmp_path / "docs" / "architecture" / "sample.md"
+    doc.parent.mkdir(parents=True)
+    # Generated build output path is absent in tmp_path, yet explicitly allowed.
+    doc.write_text(
+        "Nginx serves static `frontend/dist` assets built during Docker packaging.\n",
+        encoding="utf-8",
+    )
+    assert not (tmp_path / "frontend" / "dist").exists()
+    assert _find_missing_backticked_paths([doc], tmp_path) == []
+
+    # Invalid repository paths must still be reported as missing.
+    doc.write_text(
+        "Valid generated `frontend/dist`, invalid `frontend/nonexistent.ts` "
+        "and `domain/missing.py`.\n",
+        encoding="utf-8",
+    )
+    missing = _find_missing_backticked_paths([doc], tmp_path)
+    assert len(missing) == 2
+    assert any("frontend/nonexistent.ts" in item for item in missing)
+    assert any("domain/missing.py" in item for item in missing)
 
 
 def test_documented_api_v1_routes_match_openapi_spec() -> None:

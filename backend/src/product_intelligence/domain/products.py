@@ -8,6 +8,8 @@ from decimal import Decimal
 from typing import Literal, Protocol, cast
 from urllib.parse import urlsplit, urlunsplit
 
+from product_intelligence.domain.sync import SyncExecutionFence
+
 ProductStatus = Literal["publish", "draft", "private", "archived"]
 ProductType = Literal["simple", "variable", "variation", "grouped", "external"]
 StockStatus = Literal["instock", "outofstock", "onbackorder"]
@@ -714,6 +716,7 @@ class ProductIngestionRepository(Protocol):
         *,
         records_skipped: int = 0,
         complete_scope: tuple[str, str] | None = None,
+        fence: SyncExecutionFence | None = None,
     ) -> IngestionSummary:
         """Persist a validated product batch atomically and return run counts."""
         ...

@@ -1,13 +1,22 @@
+import json
 import math
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import cast
 
-from sqlalchemy import ColumnElement, delete, func, or_, select, text
+from sqlalchemy import ColumnElement, delete, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from product_intelligence.domain.categories import (
+    CategoryHierarchyInput,
+    CategoryHierarchyUpsertOutcome,
+    NormalizedCategoryMetadata,
+    PriceTaxBasis,
+    PriceTaxBasisUpdateOutcome,
+    SourceMetadataRepository,
+)
 from product_intelligence.domain.policies import DEFAULT_ANALYTICAL_STATEMENT_TIMEOUT_MS
 from product_intelligence.domain.products import (
     CatalogDiffReport,
@@ -30,6 +39,11 @@ from product_intelligence.domain.products import (
     extract_primary_image_from_payload,
     normalize_media_host,
 )
+from product_intelligence.domain.sync import SyncExecutionFence
+from product_intelligence.domain.woocommerce import (
+    PayloadSanitationReport,
+    sanitize_woocommerce_raw_payload,
+)
 from product_intelligence.infrastructure.db.models import (
     CanonicalProductModel,
     IngestionRunModel,
@@ -40,6 +54,7 @@ from product_intelligence.infrastructure.db.models import (
     SourceSystemModel,
 )
 from product_intelligence.infrastructure.db.session import open_readonly_session
+from product_intelligence.infrastructure.db.sync_fencing import verify_execution_fence
 
 
 def _utc_now() -> datetime:
@@ -256,7 +271,7 @@ async def _get_or_create_source(
     return row
 
 
-class SqlAlchemyProductIngestionRepository(ProductIngestionRepository):
+class SqlAlchemyProductIngestionRepository(ProductIngestionRepository, SourceMetadataRepository):
     """Transactional SQLAlchemy adapter for product ingestion."""
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
@@ -270,6 +285,7 @@ class SqlAlchemyProductIngestionRepository(ProductIngestionRepository):
         *,
         records_skipped: int = 0,
         complete_scope: tuple[str, str] | None = None,
+        fence: SyncExecutionFence | None = None,
     ) -> IngestionSummary:
         """Upsert normalized products in a single atomic transaction."""
         now = _utc_now()
@@ -280,6 +296,7 @@ class SqlAlchemyProductIngestionRepository(ProductIngestionRepository):
         identifier_conflicts = 0
 
         async with self._session_factory() as session, session.begin():
+            await verify_execution_fence(session, fence)
             source_row = await _get_or_create_source(session, source)
             # Serialize concurrent imports for the same source system (namespace 1)
             await session.execute(
@@ -1013,6 +1030,382 @@ class SqlAlchemyProductIngestionRepository(ProductIngestionRepository):
             cleared_count=cleared_count,
             hashes_updated_count=hashes_updated_count,
         )
+
+    async def sanitize_woocommerce_raw_payloads(
+        self,
+        *,
+        source_code: str,
+        dry_run: bool = True,
+        batch_size: int = 200,
+    ) -> PayloadSanitationReport:
+        """Idempotently sanitize stored WooCommerce raw_payload JSON via explicit allowlist.
+
+        Updates ONLY ``source_products.raw_payload`` for the specified WooCommerce source.
+        Preserves all structured columns, ``content_hash``, ``source_modified_at``,
+        ``last_seen_at``, canonical links, URL aliases, and analytical facts.
+        """
+        cleaned_source = source_code.strip()
+        if not cleaned_source:
+            raise ValueError("source_code is required for WooCommerce payload sanitation.")
+        if batch_size < 1 or batch_size > 1000:
+            raise ValueError("batch_size must be between 1 and 1000.")
+
+        async with self._session_factory() as session:
+            src = (
+                await session.execute(
+                    select(SourceSystemModel).where(SourceSystemModel.code == cleaned_source)
+                )
+            ).scalar_one_or_none()
+            if src is None:
+                raise LookupError(f"Source system '{cleaned_source}' does not exist.")
+            if src.source_type not in ("woocommerce", "woocommerce_rest"):
+                raise ValueError(
+                    f"Source '{cleaned_source}' has source_type='{src.source_type}', "
+                    "expected 'woocommerce' or 'woocommerce_rest'."
+                )
+            src_id = src.id
+
+        scanned = 0
+        eligible = 0
+        updated = 0
+        unchanged = 0
+        bytes_before = 0
+        bytes_after = 0
+        removed_top_keys: dict[str, int] = {}
+        removed_meta_keys: dict[str, int] = {}
+
+        last_id = 0
+        while True:
+            async with self._session_factory() as session, session.begin():
+                if not dry_run:
+                    # Serialize per-batch sanitation against concurrent imports for this source.
+                    await session.execute(
+                        text("SELECT pg_advisory_xact_lock(1, :lock_id)"),
+                        {"lock_id": src_id},
+                    )
+                rows = (
+                    await session.execute(
+                        select(SourceProductModel.id, SourceProductModel.raw_payload)
+                        .where(
+                            SourceProductModel.source_system_id == src_id,
+                            SourceProductModel.id > last_id,
+                        )
+                        .order_by(SourceProductModel.id.asc())
+                        .limit(batch_size)
+                    )
+                ).all()
+                if not rows:
+                    break
+
+                pending_updates: list[tuple[int, dict[str, object]]] = []
+                for sp_id_raw, raw_payload_obj in rows:
+                    sp_id = int(sp_id_raw)
+                    last_id = sp_id
+                    scanned += 1
+                    current_payload: dict[str, object] = (
+                        cast(dict[str, object], raw_payload_obj)
+                        if isinstance(raw_payload_obj, dict)
+                        else {}
+                    )
+                    sanitized = sanitize_woocommerce_raw_payload(current_payload)
+
+                    before_len = len(
+                        json.dumps(
+                            current_payload, ensure_ascii=False, separators=(",", ":")
+                        ).encode("utf-8")
+                    )
+                    after_len = len(
+                        json.dumps(sanitized, ensure_ascii=False, separators=(",", ":")).encode(
+                            "utf-8"
+                        )
+                    )
+                    bytes_before += before_len
+                    bytes_after += after_len
+
+                    for k in current_payload:
+                        if k not in sanitized:
+                            removed_top_keys[k] = removed_top_keys.get(k, 0) + 1
+                    raw_meta = current_payload.get("meta_data")
+                    if isinstance(raw_meta, list):
+                        for entry in cast(list[object], raw_meta):
+                            if isinstance(entry, dict):
+                                entry_map = cast(dict[str, object], entry)
+                                mkey = entry_map.get("key")
+                                if isinstance(mkey, str) and mkey.strip():
+                                    mk = mkey.strip()
+                                    removed_meta_keys[mk] = removed_meta_keys.get(mk, 0) + 1
+
+                    if sanitized == current_payload:
+                        unchanged += 1
+                    else:
+                        eligible += 1
+                        pending_updates.append((sp_id, sanitized))
+
+                if not dry_run and pending_updates:
+                    for sp_id, sanitized in pending_updates:
+                        await session.execute(
+                            update(SourceProductModel)
+                            .where(
+                                SourceProductModel.id == sp_id,
+                                SourceProductModel.source_system_id == src_id,
+                            )
+                            .values(raw_payload=sanitized)
+                        )
+                        updated += 1
+
+        return PayloadSanitationReport(
+            source_code=cleaned_source,
+            dry_run=dry_run,
+            scanned_products=scanned,
+            eligible_products=eligible,
+            updated_products=updated,
+            unchanged_products=unchanged,
+            bytes_before=bytes_before,
+            bytes_after=bytes_after,
+            bytes_saved=max(0, bytes_before - bytes_after),
+            removed_top_level_key_counts=dict(
+                sorted(removed_top_keys.items(), key=lambda kv: (-kv[1], kv[0]))
+            ),
+            removed_meta_key_counts=dict(
+                sorted(removed_meta_keys.items(), key=lambda kv: (-kv[1], kv[0]))
+            ),
+        )
+
+    async def upsert_source_categories_hierarchy(
+        self,
+        source_code: str,
+        categories: Sequence[NormalizedCategoryMetadata],
+        *,
+        dry_run: bool = False,
+        synced_at: datetime | None = None,
+        fence: SyncExecutionFence | None = None,
+    ) -> CategoryHierarchyUpsertOutcome:
+        """Upsert authoritative source-scoped category hierarchy metadata without deleting rows."""
+        cleaned_source = source_code.strip()
+        if not cleaned_source:
+            raise ValueError("source_code must not be empty.")
+        stamp = synced_at or _utc_now()
+
+        async with self._session_factory() as session, session.begin():
+            if not dry_run:
+                await verify_execution_fence(session, fence)
+            src = await session.scalar(
+                select(SourceSystemModel).where(SourceSystemModel.code == cleaned_source)
+            )
+            if src is None:
+                raise LookupError(f"Source system '{cleaned_source}' not found.")
+
+            if not dry_run:
+                await session.execute(
+                    text("SELECT pg_advisory_xact_lock(1, :lock_id)"),
+                    {"lock_id": int(src.id)},
+                )
+
+            existing_rows = (
+                await session.scalars(
+                    select(SourceCategoryModel).where(
+                        SourceCategoryModel.source_system_id == src.id
+                    )
+                )
+            ).all()
+            existing_by_ext: dict[str, SourceCategoryModel] = {
+                str(r.external_category_id): r for r in existing_rows
+            }
+
+            ref_rows = (
+                await session.execute(
+                    select(SourceCategoryModel.external_category_id)
+                    .join(
+                        SourceProductCategoryModel,
+                        SourceProductCategoryModel.source_category_id == SourceCategoryModel.id,
+                    )
+                    .where(SourceCategoryModel.source_system_id == src.id)
+                    .distinct()
+                )
+            ).all()
+            referenced_ext_ids = frozenset(str(r.external_category_id) for r in ref_rows)
+
+            created_count = 0
+            updated_count = 0
+            unchanged_count = 0
+            upsert_rows: list[dict[str, object]] = []
+            projected_by_ext: dict[str, CategoryHierarchyInput] = {
+                ext_id: CategoryHierarchyInput(
+                    external_category_id=ext_id,
+                    name=str(row.name),
+                    parent_external_category_id=(
+                        str(row.parent_external_category_id)
+                        if row.parent_external_category_id is not None
+                        else None
+                    ),
+                    hierarchy_synced_at=row.hierarchy_synced_at,
+                )
+                for ext_id, row in existing_by_ext.items()
+            }
+
+            for cat in sorted(categories, key=lambda c: c.external_category_id):
+                ext_id = cat.external_category_id
+                name = cat.name[:255]
+                slug = cat.slug[:255] if cat.slug is not None else None
+                parent_ext_id = (
+                    cat.parent_external_category_id[:128]
+                    if cat.parent_external_category_id is not None
+                    else None
+                )
+                existing = existing_by_ext.get(ext_id)
+                if existing is None:
+                    created_count += 1
+                else:
+                    effective_slug = slug if slug is not None else existing.slug
+                    changed = (
+                        existing.name != name
+                        or existing.slug != effective_slug
+                        or existing.parent_external_category_id != parent_ext_id
+                        or existing.hierarchy_synced_at is None
+                        or existing.is_authoritative_id != cat.is_authoritative_id
+                    )
+                    if changed:
+                        updated_count += 1
+                    else:
+                        unchanged_count += 1
+
+                projected_by_ext[ext_id] = CategoryHierarchyInput(
+                    external_category_id=ext_id,
+                    name=name,
+                    parent_external_category_id=parent_ext_id,
+                    hierarchy_synced_at=stamp,
+                )
+                upsert_rows.append(
+                    {
+                        "source_system_id": src.id,
+                        "external_category_id": ext_id,
+                        "name": name,
+                        "slug": slug,
+                        "parent_external_category_id": parent_ext_id,
+                        "hierarchy_synced_at": stamp,
+                        "is_authoritative_id": cat.is_authoritative_id,
+                        "created_at": stamp,
+                        "updated_at": stamp,
+                    }
+                )
+
+            if not dry_run and upsert_rows:
+                insert_cat = pg_insert(SourceCategoryModel).values(upsert_rows)
+                await session.execute(
+                    insert_cat.on_conflict_do_update(
+                        constraint="uq_source_categories_source_ext_id",
+                        set_={
+                            "name": insert_cat.excluded.name,
+                            "slug": func.coalesce(
+                                insert_cat.excluded.slug,
+                                SourceCategoryModel.slug,
+                            ),
+                            "parent_external_category_id": (
+                                insert_cat.excluded.parent_external_category_id
+                            ),
+                            "hierarchy_synced_at": insert_cat.excluded.hierarchy_synced_at,
+                            "is_authoritative_id": insert_cat.excluded.is_authoritative_id,
+                            "updated_at": stamp,
+                        },
+                    )
+                )
+
+            return CategoryHierarchyUpsertOutcome(
+                created_count=created_count,
+                updated_count=updated_count,
+                unchanged_count=unchanged_count,
+                all_source_categories=tuple(
+                    projected_by_ext[k] for k in sorted(projected_by_ext.keys())
+                ),
+                referenced_external_category_ids=referenced_ext_ids,
+            )
+
+    async def update_source_price_tax_basis(
+        self,
+        source_code: str,
+        *,
+        price_tax_basis: PriceTaxBasis,
+        provenance: str | None,
+        verified_at: datetime | None,
+        dry_run: bool = False,
+        allow_verified_flip: bool = False,
+        fence: SyncExecutionFence | None = None,
+    ) -> PriceTaxBasisUpdateOutcome:
+        """Persist verified source-level catalogue price tax basis without touching product runs.
+
+        Preserves previously verified metadata when a subsequent probe fails or is denied
+        (``price_tax_basis == 'unspecified'`` and ``verified_at is None``).
+        When ``not allow_verified_flip`` and a previously verified source flips between
+        ``tax_inclusive`` and ``tax_exclusive``, marks ``uncertain_pending_reconciliation``
+        instead of silently relabeling unrefreshed catalogue price snapshots.
+        """
+        cleaned_source = source_code.strip()
+        if not cleaned_source:
+            raise ValueError("source_code must not be empty.")
+        cleaned_prov = provenance.strip()[:255] if provenance and provenance.strip() else None
+
+        async with self._session_factory() as session, session.begin():
+            if not dry_run:
+                await verify_execution_fence(session, fence)
+            src = await session.scalar(
+                select(SourceSystemModel).where(SourceSystemModel.code == cleaned_source)
+            )
+            if src is None:
+                raise LookupError(f"Source system '{cleaned_source}' not found.")
+
+            if not dry_run:
+                await session.execute(
+                    text("SELECT pg_advisory_xact_lock(1, :lock_id)"),
+                    {"lock_id": int(src.id)},
+                )
+
+            previous_basis = cast(PriceTaxBasis, src.price_tax_basis)
+            previous_prov = src.price_tax_basis_provenance
+
+            # Do not erase previously verified metadata on a failed/denied verification attempt.
+            if (
+                price_tax_basis == "unspecified"
+                and verified_at is None
+                and previous_basis != "unspecified"
+            ):
+                return PriceTaxBasisUpdateOutcome(
+                    changed=False,
+                    preserved_existing=True,
+                    previous_basis=previous_basis,
+                    effective_basis=previous_basis,
+                    effective_provenance=previous_prov,
+                )
+
+            effective_basis: PriceTaxBasis = price_tax_basis
+            effective_prov = cleaned_prov
+            if (
+                not allow_verified_flip
+                and previous_basis in ("tax_inclusive", "tax_exclusive")
+                and price_tax_basis in ("tax_inclusive", "tax_exclusive")
+                and price_tax_basis != previous_basis
+            ):
+                effective_basis = "uncertain_pending_reconciliation"
+                effective_prov = (
+                    f"pending_reconciliation: previous={previous_basis}, "
+                    f"detected={price_tax_basis} ({cleaned_prov or 'source'})"
+                )[:255]
+
+            changed = (
+                previous_basis != effective_basis
+                or previous_prov != effective_prov
+                or (src.price_tax_basis_verified_at is None) != (verified_at is None)
+            )
+            if not dry_run and (changed or verified_at is not None):
+                src.price_tax_basis = effective_basis
+                src.price_tax_basis_provenance = effective_prov
+                src.price_tax_basis_verified_at = verified_at
+            return PriceTaxBasisUpdateOutcome(
+                changed=changed,
+                preserved_existing=False,
+                previous_basis=previous_basis,
+                effective_basis=effective_basis,
+                effective_provenance=effective_prov,
+            )
 
 
 class SqlAlchemyProductQueryRepository(ProductQueryRepository):

@@ -1,4 +1,16 @@
+import { decodeHtmlEntities } from "../domain/analyticalFormat";
+import type { PriceTaxBasis } from "../domain/priceTaxBasis";
 import { apiGet, apiPost } from "./client";
+
+export type { PriceTaxBasis };
+
+export type CategoryHierarchyStatus =
+  | "unknown"
+  | "root"
+  | "resolved"
+  | "unresolved_parent"
+  | "cycle_detected"
+  | "self_parent";
 
 export type SourceAvailabilityState =
   | "not_configured"
@@ -8,15 +20,29 @@ export type SourceAvailabilityState =
   | "observations_unmatched"
   | "matched_available";
 
+export type AssortmentScope =
+  "all_catalogue" | "in_stock_now" | "observed_in_period";
+
+export type ExplorerFilterOperator = "gte" | "lte" | "has_value" | "no_value";
+
 export type IntelligenceSortField =
   | "gsc_clicks"
   | "gsc_impressions"
   | "gsc_ctr"
   | "gsc_position"
+  | "ga4_items_viewed"
+  | "ga4_items_added_to_cart"
+  | "ga4_items_purchased"
+  | "ga4_item_revenue"
+  | "ads_impressions"
   | "ads_cost"
   | "ads_clicks"
   | "ads_conversions"
   | "ads_conversion_value"
+  | "ads_roas"
+  | "ads_cpc"
+  | "ads_ctr"
+  | "stock_quantity"
   | "title"
   | "price";
 
@@ -41,6 +67,14 @@ export interface IntelligenceSourceOption {
   source_type: string;
   product_count: number;
   last_import_at: string | null;
+  price_tax_basis?: PriceTaxBasis;
+  price_tax_basis_provenance?: string | null;
+  price_tax_basis_verified_at?: string | null;
+}
+
+export interface CoverageDateInterval {
+  start: string;
+  end: string;
 }
 
 export interface IntelligencePropertyOption {
@@ -53,6 +87,12 @@ export interface IntelligencePropertyOption {
   ga4_property_id?: string | null;
   lifecycle_status?: string | null;
   is_preferred?: boolean;
+  reporting_timezone?: string | null;
+  coverage_start_date?: string | null;
+  coverage_end_date?: string | null;
+  coverage_intervals?: CoverageDateInterval[];
+  max_observed_fact_date?: string | null;
+  last_succeeded_import_at?: string | null;
 }
 
 export interface CategoryOption {
@@ -61,6 +101,10 @@ export interface CategoryOption {
   slug: string | null;
   product_count: number | null;
   is_authoritative_id: boolean;
+  parent_external_category_id?: string | null;
+  hierarchy_path?: string | null;
+  hierarchy_status?: CategoryHierarchyStatus;
+  depth?: number | null;
 }
 
 export function normalizeCategoryOptions(
@@ -76,6 +120,10 @@ export function normalizeCategoryOptions(
     slug: null,
     product_count: null,
     is_authoritative_id: false,
+    parent_external_category_id: null,
+    hierarchy_path: null,
+    hierarchy_status: "unknown",
+    depth: null,
   }));
 }
 
@@ -83,16 +131,67 @@ export function categoryOptionKey(opt: CategoryOption): string {
   return opt.external_category_id ? `id:${opt.external_category_id}` : opt.name;
 }
 
-export function formatCategoryOptionLabel(opt: CategoryOption): string {
-  if (opt.is_authoritative_id && opt.external_category_id) {
+export function getCategoryPrimaryDisplayText(opt: CategoryOption): string {
+  const raw = opt.hierarchy_path ?? opt.name;
+  return decodeHtmlEntities(raw);
+}
+
+export function findDuplicateCategoryNames(
+  options: readonly CategoryOption[],
+): Set<string> {
+  const counts = new Map<string, number>();
+  for (const opt of options) {
+    const key = getCategoryPrimaryDisplayText(opt).trim().toLowerCase();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const duplicates = new Set<string>();
+  for (const [key, count] of counts.entries()) {
+    if (count > 1) duplicates.add(key);
+  }
+  return duplicates;
+}
+
+export function formatCategoryDisplayLabel(
+  opt: CategoryOption,
+  duplicateDisplayTexts?: ReadonlySet<string>,
+): string {
+  const displayText = getCategoryPrimaryDisplayText(opt);
+  const needsDisambiguation =
+    duplicateDisplayTexts !== undefined &&
+    duplicateDisplayTexts.has(displayText.trim().toLowerCase());
+  if (
+    needsDisambiguation &&
+    opt.is_authoritative_id &&
+    opt.external_category_id
+  ) {
+    const slugPart = opt.slug ?? `id:${opt.external_category_id}`;
+    return `${displayText} (${slugPart} · #${opt.external_category_id})`;
+  }
+  return displayText;
+}
+
+export function formatCategoryOptionLabel(
+  opt: CategoryOption,
+  duplicateDisplayTexts?: ReadonlySet<string>,
+): string {
+  const displayText = getCategoryPrimaryDisplayText(opt);
+  const needsDisambiguation =
+    duplicateDisplayTexts === undefined
+      ? !opt.hierarchy_path
+      : duplicateDisplayTexts.has(displayText.trim().toLowerCase());
+  if (
+    needsDisambiguation &&
+    opt.is_authoritative_id &&
+    opt.external_category_id
+  ) {
     const slugPart = opt.slug ?? `id:${opt.external_category_id}`;
     const countPart =
       opt.product_count !== null ? ` · ${opt.product_count}` : "";
-    return `${opt.name} (${slugPart} · #${opt.external_category_id}${countPart})`;
+    return `${displayText} (${slugPart} · #${opt.external_category_id}${countPart})`;
   }
   return opt.product_count !== null
-    ? `${opt.name} (${opt.product_count})`
-    : opt.name;
+    ? `${displayText} (${opt.product_count})`
+    : displayText;
 }
 
 export function resolveCategoryFilterPayload(selectedKey: string): {
@@ -145,6 +244,7 @@ export interface UnifiedProductListItem {
   gsc_avg_position: number | null;
   gsc_availability: SourceAvailabilityState;
   ga4_items_viewed: number | null;
+  ga4_items_added_to_cart?: number | null;
   ga4_items_purchased: number | null;
   ga4_item_revenue: string | null;
   ga4_source_kind: string | null;
@@ -162,6 +262,9 @@ export interface UnifiedProductListItem {
   primary_thumbnail_url?: string | null;
   primary_image_alt?: string | null;
   primary_image_external_id?: string | null;
+  price_tax_basis?: PriceTaxBasis;
+  price_tax_basis_provenance?: string | null;
+  price_tax_basis_verified_at?: string | null;
 }
 
 export interface SourceFreshness {
@@ -275,6 +378,9 @@ export interface SourceProductMember {
   primary_thumbnail_url?: string | null;
   primary_image_alt?: string | null;
   primary_image_external_id?: string | null;
+  price_tax_basis?: PriceTaxBasis;
+  price_tax_basis_provenance?: string | null;
+  price_tax_basis_verified_at?: string | null;
 }
 
 export interface LocalizedProductUrl {
@@ -443,6 +549,8 @@ export async function fetchUnifiedProducts(
     externalCategoryId?: string;
     status?: string;
     stockStatus?: string;
+    assortmentScope?: AssortmentScope;
+    metricFilters?: string[];
     sortBy: IntelligenceSortField;
     sortDir: SortDirection;
     page: number;
@@ -470,6 +578,14 @@ export async function fetchUnifiedProducts(
   }
   if (params.status) qs.set("status", params.status);
   if (params.stockStatus) qs.set("stock_status", params.stockStatus);
+  if (params.assortmentScope && params.assortmentScope !== "all_catalogue") {
+    qs.set("assortment_scope", params.assortmentScope);
+  }
+  if (params.metricFilters && params.metricFilters.length > 0) {
+    for (const token of params.metricFilters) {
+      if (token.trim()) qs.append("metric_filter", token.trim());
+    }
+  }
   const res = await apiGet<UnifiedProductListPage>(
     `/api/v1/intelligence/products?${qs.toString()}`,
     { signal },
@@ -631,6 +747,9 @@ export interface ComparedProductEntry {
   primary_thumbnail_url?: string | null;
   primary_image_alt?: string | null;
   primary_image_external_id?: string | null;
+  price_tax_basis?: PriceTaxBasis;
+  price_tax_basis_provenance?: string | null;
+  price_tax_basis_verified_at?: string | null;
 }
 
 export interface ProductComparisonResponse {

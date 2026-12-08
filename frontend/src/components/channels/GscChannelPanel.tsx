@@ -1202,6 +1202,7 @@ export function GscChannelPanel({
             total={pagesQuery.data.total}
             totalPages={pagesQuery.data.total_pages}
             disabled={pagesQuery.isFetching}
+            itemLabel="URLs"
             onPageChange={(nextPage) => onUpdateState({ page: nextPage })}
             onPageSizeChange={(nextSize) =>
               onUpdateState({ pageSize: nextSize, page: 1 })

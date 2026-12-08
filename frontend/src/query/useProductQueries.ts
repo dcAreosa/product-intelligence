@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  type AssortmentScope,
   type IntelligenceSortField,
   type SortDirection,
   fetchUnifiedProductDetail,
@@ -25,6 +26,8 @@ export interface UseUnifiedProductsParams {
   category?: string | null;
   status?: string | null;
   stockStatus?: string | null;
+  assortmentScope?: AssortmentScope;
+  metricFilters?: string[];
   sortBy: IntelligenceSortField;
   sortDir: SortDirection;
   page: number;
@@ -32,10 +35,48 @@ export interface UseUnifiedProductsParams {
   enabled?: boolean;
 }
 
+export interface UnifiedProductsPlaceholderScope {
+  sourceCode: string;
+  dateFrom: string;
+  dateTo: string;
+  ga4PropertyCode?: string | null;
+  adsAccountCode?: string | null;
+}
+
+/**
+ * Preserve previous rows only during same-store, same-property, same-window
+ * sort/filter/page transitions so old date-window or cross-scope observations
+ * are never presented as current results.
+ */
+export function selectUnifiedProductsPlaceholderData<T>(
+  previousData: T | undefined,
+  previousQueryKey: readonly unknown[] | undefined,
+  nextScope: UnifiedProductsPlaceholderScope,
+): T | undefined {
+  if (!previousData || !previousQueryKey) return undefined;
+  if (
+    previousQueryKey[0] !== "pip" ||
+    previousQueryKey[1] !== "intelligence" ||
+    previousQueryKey[2] !== "products"
+  ) {
+    return undefined;
+  }
+  const prevParams = previousQueryKey[3] as
+    Partial<UnifiedProductsPlaceholderScope> | undefined;
+  if (!prevParams || typeof prevParams !== "object") return undefined;
+  return prevParams.sourceCode === nextScope.sourceCode &&
+    prevParams.dateFrom === nextScope.dateFrom &&
+    prevParams.dateTo === nextScope.dateTo &&
+    (prevParams.ga4PropertyCode ?? null) ===
+      (nextScope.ga4PropertyCode ?? null) &&
+    (prevParams.adsAccountCode ?? null) === (nextScope.adsAccountCode ?? null)
+    ? previousData
+    : undefined;
+}
+
 /**
  * Selected-store unified product discovery query (GET /api/v1/intelligence/products).
  * Scope-sensitive key + AbortSignal cancellation + window-tier staleness policy.
- * Intentionally omits cross-store placeholderData so previous-store rows never flash.
  */
 export function useUnifiedProductsQuery(params: UseUnifiedProductsParams) {
   const windowPolicy = resolveAnalyticalWindowPolicy(params.dateTo);
@@ -54,6 +95,8 @@ export function useUnifiedProductsQuery(params: UseUnifiedProductsParams) {
       category: params.category ?? null,
       status: params.status ?? null,
       stockStatus: params.stockStatus ?? null,
+      assortmentScope: params.assortmentScope ?? "all_catalogue",
+      metricFilters: params.metricFilters ?? [],
       sortBy: params.sortBy,
       sortDir: params.sortDir,
       page: params.page,
@@ -72,6 +115,8 @@ export function useUnifiedProductsQuery(params: UseUnifiedProductsParams) {
           category: params.category ?? undefined,
           status: params.status ?? undefined,
           stockStatus: params.stockStatus ?? undefined,
+          assortmentScope: params.assortmentScope,
+          metricFilters: params.metricFilters,
           sortBy: params.sortBy,
           sortDir: params.sortDir,
           page: params.page,
@@ -80,6 +125,18 @@ export function useUnifiedProductsQuery(params: UseUnifiedProductsParams) {
         signal,
       ),
     enabled,
+    placeholderData: (previousData, previousQuery) =>
+      selectUnifiedProductsPlaceholderData(
+        previousData,
+        previousQuery?.queryKey,
+        {
+          sourceCode,
+          dateFrom: params.dateFrom,
+          dateTo: params.dateTo,
+          ga4PropertyCode: params.ga4PropertyCode ?? null,
+          adsAccountCode: params.adsAccountCode ?? null,
+        },
+      ),
     staleTime: windowPolicy.staleTime,
     gcTime: windowPolicy.gcTime,
   });

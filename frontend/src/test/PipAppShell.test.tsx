@@ -1,10 +1,14 @@
+import { LOCAL_DEV_AUTH_ME } from "./authFixtures";
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppShellProviders } from "../App";
+import { AuthGate } from "../components/auth/AuthBoundaryScreens";
 import { PipAppShell } from "../components/layout/PipAppShell";
+import { shiftIsoDate } from "../domain/reportingWindow";
 import { PipRoutes } from "../routing/appRoutes";
+import { formatLocalIsoDate } from "../routing/urlState";
 import { PIP_STORAGE_KEYS } from "../theme/pipTheme";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -77,6 +81,9 @@ function mockFoundationApi(options?: {
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input: RequestInfo | URL) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.startsWith("/api/v1/health/live")) {
         return jsonResponse({
           status: "ok",
@@ -142,7 +149,7 @@ describe("PipAppShell & Phase 8B.1 routing foundation", () => {
     });
 
     expect(
-      screen.getByRole("heading", { level: 2, name: "Products" }),
+      await screen.findByRole("heading", { level: 2, name: "Products" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/Demo EU Store/).length).toBeGreaterThanOrEqual(
       1,
@@ -170,7 +177,7 @@ describe("PipAppShell & Phase 8B.1 routing foundation", () => {
 
     fireEvent.click(screen.getByRole("link", { name: /Back to Products/i }));
     expect(
-      screen.getByRole("heading", { level: 2, name: "Products" }),
+      await screen.findByRole("heading", { level: 2, name: "Products" }),
     ).toBeInTheDocument();
   });
 
@@ -344,19 +351,21 @@ describe("PipAppShell & Phase 8B.1 routing foundation", () => {
     render(
       <AppShellProviders queryClient={createTestQueryClient()}>
         <MemoryRouter initialEntries={["/crash"]}>
-          <Routes>
-            <Route element={<PipAppShell />}>
-              <Route path="/crash" element={<ThrowingChild />} />
-              <Route
-                path="/stewardship"
-                element={<h2>Healthy Stewardship Route</h2>}
-              />
-              <Route
-                path="/products"
-                element={<h2>Healthy Products Route</h2>}
-              />
-            </Route>
-          </Routes>
+          <AuthGate>
+            <Routes>
+              <Route element={<PipAppShell />}>
+                <Route path="/crash" element={<ThrowingChild />} />
+                <Route
+                  path="/stewardship"
+                  element={<h2>Healthy Stewardship Route</h2>}
+                />
+                <Route
+                  path="/products"
+                  element={<h2>Healthy Products Route</h2>}
+                />
+              </Route>
+            </Routes>
+          </AuthGate>
         </MemoryRouter>
       </AppShellProviders>,
     );
@@ -448,5 +457,427 @@ describe("PipAppShell & Phase 8B.1 routing foundation", () => {
     await waitFor(() => {
       expect(fetchSpy.mock.calls.length).toBeGreaterThan(callsBefore);
     });
+  });
+
+  it("resolves coverage-aligned default window before analytical queries execute with zero provisional today fetch", async () => {
+    const contextWithCoverage = {
+      ...CONTEXT_PAYLOAD,
+      gsc_properties: [
+        {
+          ...CONTEXT_PAYLOAD.gsc_properties[0],
+          reporting_timezone: "America/Los_Angeles",
+          coverage_start_date: "2026-09-01",
+          coverage_end_date: "2026-12-03",
+          coverage_intervals: [{ start: "2026-09-01", end: "2026-12-03" }],
+          max_observed_fact_date: "2026-12-03",
+          last_succeeded_import_at: "2026-12-07T03:00:00Z",
+        },
+      ],
+      ga4_properties: [
+        {
+          ...CONTEXT_PAYLOAD.ga4_properties[0],
+          reporting_timezone: "Europe/Madrid",
+          coverage_start_date: "2026-09-01",
+          coverage_end_date: "2026-12-05",
+          coverage_intervals: [{ start: "2026-09-01", end: "2026-12-05" }],
+          max_observed_fact_date: "2026-12-05",
+          last_succeeded_import_at: "2026-12-07T03:10:00Z",
+        },
+      ],
+    };
+
+    const productsFetchUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.includes("/api/v1/auth/me")) {
+          return jsonResponse(LOCAL_DEV_AUTH_ME);
+        }
+        if (url.startsWith("/api/v1/health/live")) {
+          return jsonResponse({
+            status: "ok",
+            service: "Product Intelligence Platform",
+            environment: "development",
+          });
+        }
+        if (url.startsWith("/api/v1/health/ready")) {
+          return jsonResponse({
+            status: "ok",
+            database: "ok",
+            detail: "All dependencies are healthy.",
+          });
+        }
+        if (url.startsWith("/api/v1/intelligence/context")) {
+          return jsonResponse(contextWithCoverage);
+        }
+        if (url.startsWith("/api/v1/intelligence/products")) {
+          productsFetchUrls.push(url);
+          return jsonResponse({
+            source_code: "demo_store_eu",
+            date_from: "2026-11-06",
+            date_to: "2026-12-03",
+            total: 0,
+            limit: 25,
+            offset: 0,
+            sort_by: "gsc_clicks",
+            sort_dir: "desc",
+            assortment_scope: "all_catalogue",
+            items: [],
+            gsc_availability: {
+              state: "no_observations_in_window",
+              source_kind: "gsc",
+              property_code: "demo-gsc-eu",
+            },
+            ga4_availability: {
+              state: "no_observations_in_window",
+              source_kind: "ga4",
+              property_code: "demo-ga4-eu",
+            },
+            ads_availability: {
+              state: "not_configured",
+              source_kind: "google_ads",
+              property_code: null,
+            },
+            quality: {
+              warnings: [],
+              ambiguous_identity_notes: [],
+              grain_limitations: [],
+              freshness: {},
+            },
+          });
+        }
+        return jsonResponse({ detail: "Not mocked" }, 404);
+      },
+    );
+
+    render(
+      <AppShellProviders queryClient={createTestQueryClient()}>
+        <MemoryRouter initialEntries={["/products"]}>
+          <PipRoutes />
+          <LocationProbe />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location-probe")).toHaveTextContent(
+        "/products?store=demo_store_eu&from=2026-11-06&to=2026-12-03",
+      );
+    });
+
+    await waitFor(() => {
+      expect(productsFetchUrls.length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Every products API fetch must use the coverage-aligned dates (zero provisional "today" fetches)
+    for (const url of productsFetchUrls) {
+      expect(url).toContain("date_from=2026-11-06");
+      expect(url).toContain("date_to=2026-12-03");
+    }
+  });
+
+  it("preserves explicit partially covered URL dates, shows compact pill, and fixes GA4 provenance latest_data_date", async () => {
+    const todayIso = formatLocalIsoDate(new Date());
+    const windowFrom = shiftIsoDate(todayIso, -27);
+    const covStart = shiftIsoDate(todayIso, -90);
+    const gscCovEnd = shiftIsoDate(todayIso, -4);
+    const ga4CovEnd = shiftIsoDate(todayIso, -2);
+    const ga4MaxFact = shiftIsoDate(todayIso, -3);
+
+    const contextWithCoverage = {
+      ...CONTEXT_PAYLOAD,
+      gsc_properties: [
+        {
+          ...CONTEXT_PAYLOAD.gsc_properties[0],
+          reporting_timezone: "America/Los_Angeles",
+          coverage_start_date: covStart,
+          coverage_end_date: gscCovEnd,
+          coverage_intervals: [{ start: covStart, end: gscCovEnd }],
+          max_observed_fact_date: gscCovEnd,
+          last_succeeded_import_at: `${todayIso}T03:00:00Z`,
+        },
+      ],
+      ga4_properties: [
+        {
+          ...CONTEXT_PAYLOAD.ga4_properties[0],
+          currency_code: "EUR",
+          reporting_timezone: "Europe/Madrid",
+          coverage_start_date: covStart,
+          coverage_end_date: ga4CovEnd,
+          coverage_intervals: [{ start: covStart, end: ga4CovEnd }],
+          max_observed_fact_date: ga4MaxFact,
+          last_succeeded_import_at: `${todayIso}T03:10:00Z`,
+        },
+      ],
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.includes("/api/v1/auth/me")) {
+          return jsonResponse(LOCAL_DEV_AUTH_ME);
+        }
+        if (url.startsWith("/api/v1/health/live")) {
+          return jsonResponse({
+            status: "ok",
+            service: "Product Intelligence Platform",
+            environment: "development",
+          });
+        }
+        if (url.startsWith("/api/v1/health/ready")) {
+          return jsonResponse({
+            status: "ok",
+            database: "ok",
+            detail: "All dependencies are healthy.",
+          });
+        }
+        if (url.startsWith("/api/v1/intelligence/context")) {
+          return jsonResponse(contextWithCoverage);
+        }
+        if (url.startsWith("/api/v1/analytics/summary")) {
+          return jsonResponse({
+            property_code: "demo-ga4-eu",
+            display_name: "Demo EU GA4",
+            currency_code: "EUR",
+            time_zone: "Europe/Madrid",
+            lifecycle_status: "active",
+            date_from: windowFrom,
+            date_to: todayIso,
+            total_fact_rows: 10,
+            matched_fact_rows: 10,
+            unmatched_fact_rows: 0,
+            ambiguous_fact_rows: 0,
+            invalid_fact_rows: 0,
+            attributed_observation_coverage: 1,
+            attributed_view_coverage: 1,
+            reported_totals: {
+              items_viewed: 100,
+              items_added_to_cart: 10,
+              items_purchased: 2,
+              item_revenue: "100.00",
+            },
+            attributed_totals: {
+              items_viewed: 100,
+              items_added_to_cart: 10,
+              items_purchased: 2,
+              item_revenue: "100.00",
+            },
+            unattributed_totals: {
+              items_viewed: 0,
+              items_added_to_cart: 0,
+              items_purchased: 0,
+              item_revenue: "0.00",
+            },
+            quality_warnings: {
+              data_loss_from_other_row: false,
+              subject_to_thresholding: false,
+              has_sampling: false,
+              data_truncation_reasons: [],
+            },
+          });
+        }
+        if (url.startsWith("/api/v1/analytics/products")) {
+          return jsonResponse({
+            property_code: "demo-ga4-eu",
+            currency_code: "EUR",
+            date_from: windowFrom,
+            date_to: todayIso,
+            total: 0,
+            page: 1,
+            page_size: 25,
+            items: [],
+          });
+        }
+        if (url.startsWith("/api/v1/analytics/daily")) {
+          return jsonResponse({
+            property_code: "demo-ga4-eu",
+            currency_code: "EUR",
+            date_from: windowFrom,
+            date_to: todayIso,
+            points: [],
+          });
+        }
+        return jsonResponse({ detail: "Not mocked" }, 404);
+      },
+    );
+
+    render(
+      <AppShellProviders queryClient={createTestQueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            `/channels/ga4?store=demo_store_eu&from=${windowFrom}&to=${todayIso}`,
+          ]}
+        >
+          <PipRoutes />
+          <LocationProbe />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    // Explicit URL dates remain preserved (never overwritten)
+    await waitFor(() => {
+      expect(screen.getByTestId("location-probe")).toHaveTextContent(
+        `/channels/ga4?store=demo_store_eu&from=${windowFrom}&to=${todayIso}`,
+      );
+    });
+
+    // Compact partial-coverage pill appears and opens ProvenanceDrawer
+    const partialPillBtn = await screen.findByRole("button", {
+      name: /Partial coverage.*Open provenance details/i,
+    });
+    fireEvent.click(partialPillBtn);
+
+    expect(
+      await screen.findByText("Processed Ingestion Coverage"),
+    ).toBeInTheDocument();
+
+    // GA4 Channel Data Availability displays real max_observed_fact_date, NOT requested date_to
+    expect(
+      await screen.findByText(new RegExp(`Latest date: ${ga4MaxFact}`, "i")),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(new RegExp(`Latest date: ${todayIso}`, "i")),
+    ).not.toBeInTheDocument();
+  });
+
+  it("preserves null GA4 latest_data_date when processed coverage exists without observed facts", async () => {
+    const todayIso = formatLocalIsoDate(new Date());
+    const covStart = shiftIsoDate(todayIso, -30);
+    const ga4CovEnd = shiftIsoDate(todayIso, -2);
+    const windowFrom = shiftIsoDate(ga4CovEnd, -27);
+
+    const contextWithZeroFacts = {
+      ...CONTEXT_PAYLOAD,
+      gsc_properties: [],
+      ga4_properties: [
+        {
+          ...CONTEXT_PAYLOAD.ga4_properties[0],
+          currency_code: "EUR",
+          reporting_timezone: "Europe/Madrid",
+          coverage_start_date: covStart,
+          coverage_end_date: ga4CovEnd,
+          coverage_intervals: [{ start: covStart, end: ga4CovEnd }],
+          max_observed_fact_date: null,
+          last_succeeded_import_at: `${todayIso}T03:10:00Z`,
+        },
+      ],
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.includes("/api/v1/auth/me")) {
+          return jsonResponse(LOCAL_DEV_AUTH_ME);
+        }
+        if (url.startsWith("/api/v1/health/live")) {
+          return jsonResponse({
+            status: "ok",
+            service: "Product Intelligence Platform",
+            environment: "development",
+          });
+        }
+        if (url.startsWith("/api/v1/health/ready")) {
+          return jsonResponse({
+            status: "ok",
+            database: "ok",
+            detail: "All dependencies are healthy.",
+          });
+        }
+        if (url.startsWith("/api/v1/intelligence/context")) {
+          return jsonResponse(contextWithZeroFacts);
+        }
+        if (url.startsWith("/api/v1/analytics/summary")) {
+          return jsonResponse({
+            property_code: "demo-ga4-eu",
+            display_name: "Demo EU GA4",
+            currency_code: "EUR",
+            time_zone: "Europe/Madrid",
+            lifecycle_status: "active",
+            date_from: windowFrom,
+            date_to: ga4CovEnd,
+            total_fact_rows: 0,
+            matched_fact_rows: 0,
+            unmatched_fact_rows: 0,
+            ambiguous_fact_rows: 0,
+            invalid_fact_rows: 0,
+            attributed_observation_coverage: null,
+            attributed_view_coverage: null,
+            reported_totals: {
+              items_viewed: 0,
+              items_added_to_cart: 0,
+              items_purchased: 0,
+              item_revenue: "0.00",
+            },
+            attributed_totals: {
+              items_viewed: 0,
+              items_added_to_cart: 0,
+              items_purchased: 0,
+              item_revenue: "0.00",
+            },
+            unattributed_totals: {
+              items_viewed: 0,
+              items_added_to_cart: 0,
+              items_purchased: 0,
+              item_revenue: "0.00",
+            },
+            quality_warnings: {
+              data_loss_from_other_row: false,
+              subject_to_thresholding: false,
+              has_sampling: false,
+              data_truncation_reasons: [],
+            },
+          });
+        }
+        if (url.startsWith("/api/v1/analytics/products")) {
+          return jsonResponse({
+            property_code: "demo-ga4-eu",
+            currency_code: "EUR",
+            date_from: windowFrom,
+            date_to: ga4CovEnd,
+            total: 0,
+            page: 1,
+            page_size: 25,
+            items: [],
+          });
+        }
+        if (url.startsWith("/api/v1/analytics/daily")) {
+          return jsonResponse({
+            property_code: "demo-ga4-eu",
+            currency_code: "EUR",
+            date_from: windowFrom,
+            date_to: ga4CovEnd,
+            points: [],
+          });
+        }
+        return jsonResponse({ detail: "Not mocked" }, 404);
+      },
+    );
+
+    render(
+      <AppShellProviders queryClient={createTestQueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            `/channels/ga4?store=demo_store_eu&from=${windowFrom}&to=${ga4CovEnd}`,
+          ]}
+        >
+          <PipRoutes />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    const provenanceBtn = await screen.findByRole("button", {
+      name: "Provenance",
+    });
+    fireEvent.click(provenanceBtn);
+
+    expect(await screen.findByText(/Latest date: None/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(new RegExp(`Latest date: ${ga4CovEnd}`, "i")),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        new RegExp(`Processed range: ${covStart} → ${ga4CovEnd}`, "i"),
+      ),
+    ).toBeInTheDocument();
   });
 });

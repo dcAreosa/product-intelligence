@@ -1,0 +1,103 @@
+import type { AuthMeResponse } from "../api/auth";
+
+export const LOCAL_DEV_AUTH_ME: AuthMeResponse = {
+  authenticated: true,
+  admitted: true,
+  auth_mode: "local_dev",
+  principal_id: "local_dev",
+  display_name: "Local Development Analyst",
+  email: null,
+  role: "local_analyst",
+  access_level: "operator",
+  can_trigger_sync: true,
+  allowed_source_codes: [],
+  allow_all_scopes: true,
+  auth_context_fingerprint: "local-dev-fp-1",
+  logout_supported: false,
+  login_url: null,
+};
+
+export const BEARER_TOKEN_AUTH_ME: AuthMeResponse = {
+  authenticated: true,
+  admitted: true,
+  auth_mode: "bearer_token",
+  principal_id: "trusted_loopback_operator",
+  display_name: "Trusted Loopback Operator",
+  email: null,
+  role: "scoped_analyst",
+  access_level: "operator",
+  can_trigger_sync: true,
+  allowed_source_codes: ["zoca_woocommerce"],
+  allow_all_scopes: false,
+  auth_context_fingerprint: "bearer-fp-1",
+  logout_supported: false,
+  login_url: null,
+};
+
+export const OIDC_UNAUTHENTICATED_ME: AuthMeResponse = {
+  authenticated: false,
+  admitted: false,
+  auth_mode: "oidc_session",
+  principal_id: null,
+  display_name: null,
+  email: null,
+  role: null,
+  access_level: null,
+  can_trigger_sync: false,
+  allowed_source_codes: [],
+  allow_all_scopes: false,
+  auth_context_fingerprint: null,
+  logout_supported: true,
+  login_url: "/api/v1/auth/login",
+};
+
+export const OIDC_UNASSIGNED_ME: AuthMeResponse = {
+  authenticated: true,
+  admitted: false,
+  auth_mode: "oidc_session",
+  principal_id: "entra:tenant-1:user-unassigned",
+  display_name: "New Colleague",
+  email: "new.colleague@example.com",
+  role: null,
+  access_level: null,
+  can_trigger_sync: false,
+  allowed_source_codes: [],
+  allow_all_scopes: false,
+  auth_context_fingerprint: null,
+  logout_supported: true,
+  login_url: "/api/v1/auth/login",
+};
+
+export const OIDC_ANALYST_ME: AuthMeResponse = {
+  authenticated: true,
+  admitted: true,
+  auth_mode: "oidc_session",
+  principal_id: "entra:tenant-1:user-analyst",
+  display_name: "Elena Analyst",
+  email: "elena@example.com",
+  role: "scoped_analyst",
+  access_level: "analyst",
+  can_trigger_sync: false,
+  allowed_source_codes: ["zoca_woocommerce"],
+  allow_all_scopes: false,
+  auth_context_fingerprint: "fp-elena-v1",
+  logout_supported: true,
+  login_url: "/api/v1/auth/login",
+};
+
+export const OIDC_OPERATOR_ME: AuthMeResponse = {
+  authenticated: true,
+  admitted: true,
+  auth_mode: "oidc_session",
+  principal_id: "entra:tenant-1:user-operator",
+  display_name: "Carlos Operator",
+  email: "carlos@example.com",
+  role: "scoped_analyst",
+  access_level: "operator",
+  can_trigger_sync: true,
+  allowed_source_codes: ["zoca_woocommerce"],
+  allow_all_scopes: false,
+  auth_context_fingerprint: "fp-carlos-v1",
+  logout_supported: true,
+  login_url: "/api/v1/auth/login",
+};

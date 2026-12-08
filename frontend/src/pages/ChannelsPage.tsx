@@ -183,6 +183,8 @@ export function ChannelsPage() {
 
     if (activeChannel === "ga4" && ga4SummaryQuery.data) {
       const s = ga4SummaryQuery.data;
+      const latestGa4Date = boundGa4.active?.max_observed_fact_date ?? null;
+      const lastGa4ImportAt = boundGa4.active?.last_succeeded_import_at ?? null;
       const avail: ChannelAvailabilityEntry[] = [
         {
           label: `Behavioral (GA4 · ${s.property_code} · ${s.currency_code})`,
@@ -193,9 +195,9 @@ export function ChannelsPage() {
                 : "no_observations_in_window",
             source_kind: "ga4",
             property_code: s.property_code,
-            last_import_at: null,
-            last_import_status: null,
-            latest_data_date: s.date_to,
+            last_import_at: lastGa4ImportAt,
+            last_import_status: lastGa4ImportAt ? "succeeded" : null,
+            latest_data_date: latestGa4Date,
             note:
               s.lifecycle_status === "legacy"
                 ? `Legacy GA4 property (${s.currency_code}) isolated from preferred active property. Event-based analytics; not WooCommerce order revenue.`
@@ -207,7 +209,9 @@ export function ChannelsPage() {
         scopeLabel: `Channels · GA4 (${s.display_name})`,
         lastApiFetchAt: ga4SummaryQuery.dataUpdatedAt || null,
         lastSourceIngestionAt:
-          capabilities.selectedSource?.last_import_at ?? null,
+          lastGa4ImportAt ??
+          capabilities.selectedSource?.last_import_at ??
+          null,
         channelAvailabilities: avail,
       });
       return;
@@ -215,6 +219,7 @@ export function ChannelsPage() {
 
     if (activeChannel === "ads" && adsSummaryQuery.data) {
       const s = adsSummaryQuery.data;
+      const lastAdsImportAt = boundAds.active?.last_succeeded_import_at ?? null;
       const avail: ChannelAvailabilityEntry[] = [
         {
           label: `Paid Ads (${s.account_code} · ${s.currency_code})`,
@@ -225,10 +230,13 @@ export function ChannelsPage() {
                 : "no_observations_in_window",
             source_kind: "google_ads",
             property_code: s.account_code,
-            last_import_at: null,
-            last_import_status: null,
+            last_import_at: lastAdsImportAt,
+            last_import_status: lastAdsImportAt ? "succeeded" : null,
             latest_data_date:
-              s.available_product_date_max ?? s.available_campaign_date_max,
+              s.available_product_date_max ??
+              s.available_campaign_date_max ??
+              boundAds.active?.max_observed_fact_date ??
+              null,
             note: `Campaign spend ${s.campaign_cost_eur} ${s.currency_code} vs Shopping spend ${s.product_cost_eur} ${s.currency_code}. ${s.limitations[0] ?? ""}`.trim(),
           },
         },
@@ -237,7 +245,9 @@ export function ChannelsPage() {
         scopeLabel: `Channels · Google Ads (${s.display_name})`,
         lastApiFetchAt: adsSummaryQuery.dataUpdatedAt || null,
         lastSourceIngestionAt:
-          capabilities.selectedSource?.last_import_at ?? null,
+          lastAdsImportAt ??
+          capabilities.selectedSource?.last_import_at ??
+          null,
         channelAvailabilities: avail,
       });
       return;
@@ -246,6 +256,10 @@ export function ChannelsPage() {
     setPageProvenance(null);
   }, [
     activeChannel,
+    boundGa4.active?.max_observed_fact_date,
+    boundGa4.active?.last_succeeded_import_at,
+    boundAds.active?.max_observed_fact_date,
+    boundAds.active?.last_succeeded_import_at,
     gscSummaryQuery.data,
     gscSummaryQuery.dataUpdatedAt,
     ga4SummaryQuery.data,

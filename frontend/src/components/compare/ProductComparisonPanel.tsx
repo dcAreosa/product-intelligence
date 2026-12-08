@@ -37,6 +37,7 @@ import {
 } from "../analytical/MetricValue";
 import { SemanticPill } from "../analytical/SemanticPill";
 import { ProductThumbnail } from "../products/ProductThumbnail";
+import type { PriceTaxBasis } from "../../domain/priceTaxBasis";
 import { CompareProductPicker } from "./CompareProductPicker";
 
 const LazyCompareVisualCharts = lazy(() => import("./CompareVisualCharts"));
@@ -59,6 +60,7 @@ export interface ProductComparisonPanelProps {
   onClearAll: () => void;
   onRetry: () => void;
   onInspectProvenance: (payload: MetricProvenancePayload) => void;
+  priceTaxBasis?: PriceTaxBasis | null;
 }
 
 export function ProductComparisonPanel({
@@ -79,6 +81,7 @@ export function ProductComparisonPanel({
   onClearAll,
   onRetry,
   onInspectProvenance,
+  priceTaxBasis,
 }: ProductComparisonPanelProps) {
   const scheme = useComputedColorScheme("light", {
     getInitialValueInEffect: false,
@@ -390,7 +393,7 @@ export function ProductComparisonPanel({
                   catalogCurrency,
                   data.quality,
                 );
-                const rowUnit = formatMetricRowUnitLabel(def, metricCurrency);
+                const rowUnit = formatMetricRowUnitLabel(def, metricCurrency, priceTaxBasis);
                 const groupMeta = METRIC_SOURCE_GROUP_META[def.source_system];
 
                 return (
@@ -511,7 +514,7 @@ export function ProductComparisonPanel({
             catalogCurrency,
             data.quality,
           );
-          const rowUnit = formatMetricRowUnitLabel(def, metricCurrency);
+          const rowUnit = formatMetricRowUnitLabel(def, metricCurrency, priceTaxBasis);
           return (
             <Paper key={def.metric_id} withBorder p="xs">
               <Stack gap={6}>

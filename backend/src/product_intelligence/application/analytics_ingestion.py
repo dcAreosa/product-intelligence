@@ -19,6 +19,7 @@ from product_intelligence.domain.analytics import (
     compute_ga4_fact_content_hash,
     normalize_ga4_item_variant,
 )
+from product_intelligence.domain.sync import SyncExecutionFence
 
 
 class _PropertyConfigSchema(BaseModel):
@@ -165,6 +166,7 @@ class AnalyticsIngestionService:
         payload: dict[str, object],
         *,
         fixture_name: str = "inline",
+        fence: SyncExecutionFence | None = None,
     ) -> Ga4ImportSummary:
         """Validate and atomically import a complete GA4 report snapshot."""
         try:
@@ -282,6 +284,18 @@ class AnalyticsIngestionService:
             )
 
         try:
+            if fence is not None:
+                return await self._repository.import_report_snapshot(
+                    property_code=parsed.property_code,
+                    report_definition=parsed.report_definition,
+                    fixture_name=fixture_name,
+                    currency_code=parsed.currency_code,
+                    date_start=parsed.date_start,
+                    date_end=parsed.date_end,
+                    quality_metadata=quality_meta,
+                    facts=normalized_facts,
+                    fence=fence,
+                )
             return await self._repository.import_report_snapshot(
                 property_code=parsed.property_code,
                 report_definition=parsed.report_definition,

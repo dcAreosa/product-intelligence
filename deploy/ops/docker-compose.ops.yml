@@ -1,0 +1,251 @@
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "${PIP_LOG_MAX_SIZE:-10m}"
+    max-file: "${PIP_LOG_MAX_FILE:-5}"
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set in operational .env}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set in operational .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in operational .env}
+    # Host port intentionally NOT published; DB is reachable only on the isolated Compose network.
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  migrate:
+    image: ${PIP_BACKEND_IMAGE:-pip-backend:${PIP_IMAGE_TAG:?PIP_IMAGE_TAG or PIP_BACKEND_IMAGE must be set}}
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AUTH_MODE: token
+      API_AUTH_TOKENS_JSON: ${API_AUTH_TOKENS_JSON:-}
+      APP_REVISION: ${PIP_APP_REVISION:-${PIP_IMAGE_TAG:-unknown}}
+      SYNC_TRIGGER_ALLOWED_ORIGINS: ${SYNC_TRIGGER_ALLOWED_ORIGINS:-http://127.0.0.1:5183,http://localhost:5183}
+      SYNC_TRIGGER_ALLOWED_HOSTS: ${SYNC_TRIGGER_ALLOWED_HOSTS:-127.0.0.1:5183,localhost:5183,127.0.0.1:8010,localhost:8010}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  backend:
+    image: ${PIP_BACKEND_IMAGE:-pip-backend:${PIP_IMAGE_TAG:?PIP_IMAGE_TAG or PIP_BACKEND_IMAGE must be set}}
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      APP_NAME: ${APP_NAME:-Product Intelligence Platform}
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      WEB_CONCURRENCY: ${UVICORN_WORKERS:-2}
+      AUTH_MODE: token
+      API_AUTH_TOKENS_JSON: ${API_AUTH_TOKENS_JSON:-}
+      APP_REVISION: ${PIP_APP_REVISION:-${PIP_IMAGE_TAG:-unknown}}
+      SYNC_TRIGGER_ALLOWED_ORIGINS: ${SYNC_TRIGGER_ALLOWED_ORIGINS:-http://127.0.0.1:5183,http://localhost:5183}
+      SYNC_TRIGGER_ALLOWED_HOSTS: ${SYNC_TRIGGER_ALLOWED_HOSTS:-127.0.0.1:5183,localhost:5183,127.0.0.1:8010,localhost:8010}
+      SYNC_WORKER_STALE_SECONDS: ${SYNC_WORKER_STALE_SECONDS:-90}
+      ANALYTICAL_MAX_OVERVIEW_DAYS: ${ANALYTICAL_MAX_OVERVIEW_DAYS:-366}
+      ANALYTICAL_MAX_COMPARISON_DAYS: ${ANALYTICAL_MAX_COMPARISON_DAYS:-180}
+      ANALYTICAL_MAX_COHORT_DAYS: ${ANALYTICAL_MAX_COHORT_DAYS:-180}
+      ANALYTICAL_STATEMENT_TIMEOUT_MS: ${ANALYTICAL_STATEMENT_TIMEOUT_MS:-10000}
+      GA4_ITEM_CLASSIFICATION_RULES_JSON: ${GA4_ITEM_CLASSIFICATION_RULES_JSON:-}
+      # Explicitly disable remote real-data AI/LLM and real-data MCP access.
+      AI_ANALYST_PROVIDER: local_llama_cpp
+      AI_ANALYST_ALLOW_REMOTE: "false"
+      AI_ANALYST_ALLOW_REAL_DATA_REMOTE: "false"
+      AI_MCP_ALLOW_REAL_DATA: "false"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    # External store/Google credentials are intentionally NOT passed or mounted here.
+    ports:
+      - "${BACKEND_BIND_HOST:-127.0.0.1}:${BACKEND_PORT:-8010}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/live')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    image: ${PIP_FRONTEND_IMAGE:-pip-frontend:${PIP_IMAGE_TAG:?PIP_IMAGE_TAG or PIP_FRONTEND_IMAGE must be set}}
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NGINX_ENVSUBST_FILTER: "^(FRONTEND_CSP_IMG_ORIGINS|OPS_PROXY_BEARER_TOKEN|FRONTEND_SERVER_NAMES)$$"
+      FRONTEND_CSP_IMG_ORIGINS: ${FRONTEND_CSP_IMG_ORIGINS:-}
+      FRONTEND_SERVER_NAMES: ${FRONTEND_SERVER_NAMES:-127.0.0.1 localhost}
+      OPS_PROXY_BEARER_TOKEN: ${OPS_PROXY_BEARER_TOKEN:-}
+    volumes:
+      - ${FRONTEND_NGINX_TEMPLATE:-./nginx.ops.conf.template}:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "${FRONTEND_BIND_HOST:-127.0.0.1}:${FRONTEND_PORT:-5183}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  cli:
+    image: ${PIP_BACKEND_IMAGE:-pip-backend:${PIP_IMAGE_TAG:?PIP_IMAGE_TAG or PIP_BACKEND_IMAGE must be set}}
+    profiles: ["cli"]
+    user: "${OPS_UID:-1000}:${OPS_GID:-1000}"
+    restart: "no"
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_NAME: ${APP_NAME:-Product Intelligence Platform}
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AUTH_MODE: token
+      API_AUTH_TOKENS_JSON: ${API_AUTH_TOKENS_JSON:-}
+      APP_REVISION: ${PIP_APP_REVISION:-${PIP_IMAGE_TAG:-unknown}}
+      SYNC_TRIGGER_ALLOWED_ORIGINS: ${SYNC_TRIGGER_ALLOWED_ORIGINS:-http://127.0.0.1:5183,http://localhost:5183}
+      SYNC_TRIGGER_ALLOWED_HOSTS: ${SYNC_TRIGGER_ALLOWED_HOSTS:-127.0.0.1:5183,localhost:5183,127.0.0.1:8010,localhost:8010}
+      AI_ANALYST_PROVIDER: local_llama_cpp
+      AI_ANALYST_ALLOW_REMOTE: "false"
+      AI_ANALYST_ALLOW_REAL_DATA_REMOTE: "false"
+      AI_MCP_ALLOW_REAL_DATA: "false"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # Optional external integration env vars (populated only when real-source onboarding is enabled).
+      WOO_ZOCA_BASE_URL: ${WOO_ZOCA_BASE_URL:-}
+      WOO_ZOCA_CONSUMER_KEY: ${WOO_ZOCA_CONSUMER_KEY:-}
+      WOO_ZOCA_CONSUMER_SECRET: ${WOO_ZOCA_CONSUMER_SECRET:-}
+      WOO_ZOCA_CANONICAL_HOSTS: ${WOO_ZOCA_CANONICAL_HOSTS:-}
+      WOO_ZOCA_LOCAL_HOSTS: ${WOO_ZOCA_LOCAL_HOSTS:-}
+      WOO_ZOCA_MEDIA_DELIVERY_HOST: ${WOO_ZOCA_MEDIA_DELIVERY_HOST:-}
+      GA4_CREDENTIALS_PATH: ${GA4_CREDENTIALS_PATH:-}
+      GA4_ZOCA_PROPERTY_ID: ${GA4_ZOCA_PROPERTY_ID:-}
+      GSC_OAUTH_CLIENT_PATH: ${GSC_OAUTH_CLIENT_PATH:-}
+      GSC_OAUTH_TOKEN_PATH: ${GSC_OAUTH_TOKEN_PATH:-}
+      GOOGLE_ADS_CREDENTIALS_PATH: ${GOOGLE_ADS_CREDENTIALS_PATH:-}
+      GOOGLE_ADS_ZOCA_CUSTOMER_ID: ${GOOGLE_ADS_ZOCA_CUSTOMER_ID:-}
+      GOOGLE_ADS_ZOCA_LOGIN_CUSTOMER_ID: ${GOOGLE_ADS_ZOCA_LOGIN_CUSTOMER_ID:-}
+      GOOGLE_ADS_ZOCA_MERCHANT_ID: ${GOOGLE_ADS_ZOCA_MERCHANT_ID:-}
+    volumes:
+      # Immutable service-account / OAuth client secrets (read-only).
+      - ${OPS_SECRETS_DIR:?OPS_SECRETS_DIR must be set}:/run/pip-secrets:ro
+      # Mutable OAuth refresh token state and WPML snapshot drops (read-write).
+      - ${OPS_STATE_DIR:?OPS_STATE_DIR must be set}:/var/lib/pip-state:rw
+    entrypoint: ["python", "-m", "product_intelligence.cli"]
+
+  worker:
+    image: ${PIP_BACKEND_IMAGE:-pip-backend:${PIP_IMAGE_TAG:?PIP_IMAGE_TAG or PIP_BACKEND_IMAGE must be set}}
+    profiles: ["worker"]
+    user: "${OPS_UID:-1000}:${OPS_GID:-1000}"
+    restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      APP_NAME: ${APP_NAME:-Product Intelligence Platform}
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      AUTH_MODE: token
+      API_AUTH_TOKENS_JSON: ${API_AUTH_TOKENS_JSON:-}
+      APP_REVISION: ${PIP_APP_REVISION:-${PIP_IMAGE_TAG:-unknown}}
+      SYNC_TRIGGER_ALLOWED_ORIGINS: ${SYNC_TRIGGER_ALLOWED_ORIGINS:-http://127.0.0.1:5183,http://localhost:5183}
+      SYNC_TRIGGER_ALLOWED_HOSTS: ${SYNC_TRIGGER_ALLOWED_HOSTS:-127.0.0.1:5183,localhost:5183,127.0.0.1:8010,localhost:8010}
+      SYNC_WORKER_STALE_SECONDS: ${SYNC_WORKER_STALE_SECONDS:-90}
+      AI_ANALYST_PROVIDER: local_llama_cpp
+      AI_ANALYST_ALLOW_REMOTE: "false"
+      AI_ANALYST_ALLOW_REAL_DATA_REMOTE: "false"
+      AI_MCP_ALLOW_REAL_DATA: "false"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # External credentials are isolated to worker/CLI containers only (never HTTP backend/frontend).
+      WOO_ZOCA_BASE_URL: ${WOO_ZOCA_BASE_URL:-}
+      WOO_ZOCA_CONSUMER_KEY: ${WOO_ZOCA_CONSUMER_KEY:-}
+      WOO_ZOCA_CONSUMER_SECRET: ${WOO_ZOCA_CONSUMER_SECRET:-}
+      WOO_ZOCA_CANONICAL_HOSTS: ${WOO_ZOCA_CANONICAL_HOSTS:-}
+      WOO_ZOCA_LOCAL_HOSTS: ${WOO_ZOCA_LOCAL_HOSTS:-}
+      WOO_ZOCA_MEDIA_DELIVERY_HOST: ${WOO_ZOCA_MEDIA_DELIVERY_HOST:-}
+      GA4_CREDENTIALS_PATH: ${GA4_CREDENTIALS_PATH:-}
+      GA4_ZOCA_PROPERTY_ID: ${GA4_ZOCA_PROPERTY_ID:-}
+      GSC_OAUTH_CLIENT_PATH: ${GSC_OAUTH_CLIENT_PATH:-}
+      GSC_OAUTH_TOKEN_PATH: ${GSC_OAUTH_TOKEN_PATH:-}
+      GOOGLE_ADS_CREDENTIALS_PATH: ${GOOGLE_ADS_CREDENTIALS_PATH:-}
+      GOOGLE_ADS_ZOCA_CUSTOMER_ID: ${GOOGLE_ADS_ZOCA_CUSTOMER_ID:-}
+      GOOGLE_ADS_ZOCA_LOGIN_CUSTOMER_ID: ${GOOGLE_ADS_ZOCA_LOGIN_CUSTOMER_ID:-}
+      GOOGLE_ADS_ZOCA_MERCHANT_ID: ${GOOGLE_ADS_ZOCA_MERCHANT_ID:-}
+    volumes:
+      - ${OPS_SECRETS_DIR:?OPS_SECRETS_DIR must be set}:/run/pip-secrets:ro
+      - ${OPS_STATE_DIR:?OPS_STATE_DIR must be set}:/var/lib/pip-state:rw
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os, socket, sys, psycopg; conn = psycopg.connect(host=os.environ['POSTGRES_HOST'], port=os.environ['POSTGRES_PORT'], dbname=os.environ['POSTGRES_DB'], user=os.environ['POSTGRES_USER'], password=os.environ['POSTGRES_PASSWORD'], connect_timeout=4, options='-c default_transaction_read_only=on'); cur = conn.execute(\"SELECT status, EXTRACT(EPOCH FROM (NOW() - last_heartbeat_at)) FROM sync_worker_runtime WHERE worker_id LIKE %s AND stopped_at IS NULL ORDER BY last_heartbeat_at DESC LIMIT 1\", (socket.gethostname() + ':%',)); row = cur.fetchone(); conn.close(); stale = float(os.environ.get('SYNC_WORKER_STALE_SECONDS', '90')); sys.exit(0 if (row and row[0] in ('idle', 'executing') and row[1] is not None and float(row[1]) <= stale) else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 45s
+    command:
+      [
+        "python",
+        "-m",
+        "product_intelligence.cli",
+        "sync-worker",
+        "--lease-seconds",
+        "${SYNC_WORKER_LEASE_SECONDS:-180}",
+        "--heartbeat-seconds",
+        "${SYNC_WORKER_HEARTBEAT_SECONDS:-30}",
+        "--recovery-sweep-seconds",
+        "${SYNC_WORKER_RECOVERY_SWEEP_SECONDS:-60}",
+      ]
+
+volumes:
+  postgres_data:

@@ -26,6 +26,7 @@ from product_intelligence.domain.gsc import (
 )
 from product_intelligence.domain.gsc_auth import GscTransportError
 from product_intelligence.domain.localization import DEFAULT_WPML_PRODUCT_PREFIXES
+from product_intelligence.domain.sync import SyncExecutionFence
 
 
 class GscReportSyncService:
@@ -48,6 +49,7 @@ class GscReportSyncService:
         date_end: date,
         row_limit: int = GSC_MAX_ROW_LIMIT,
         max_pages: int = 20,
+        fence: SyncExecutionFence | None = None,
     ) -> GscSyncResult:
         """Paginate searchAnalytics.query (type=web, dataState=final) and import atomically."""
         if date_start > date_end:
@@ -160,28 +162,43 @@ class GscReportSyncService:
                 )
             )
 
-        summary = await self._repository.import_facts_snapshot(
-            property_code=config.property_code,
-            report_definition=ACTIVE_GSC_REPORT_DEFINITION,
-            fixture_name=fixture_name,
-            date_start=date_start,
-            date_end=date_end,
-            search_type=GSC_SEARCH_TYPE_WEB,
-            data_state=GSC_DATA_STATE_FINAL,
-            quality_metadata={
-                "site_url": config.site_url,
-                "pages_fetched": pages_fetched,
-                "row_limit": row_limit,
-                "pagination_complete": pagination_complete,
-                "response_aggregation_type": response_agg_type,
-                "data_state": GSC_DATA_STATE_FINAL,
-                "reported_rows_caveat": (
-                    "Page-level GSC rows omit anonymized/thresholded queries and may differ "
-                    "from property-level totals due to multi-URL SERP impressions."
-                ),
-            },
-            facts=facts,
-        )
+        quality_meta: dict[str, object] = {
+            "site_url": config.site_url,
+            "pages_fetched": pages_fetched,
+            "row_limit": row_limit,
+            "pagination_complete": pagination_complete,
+            "response_aggregation_type": response_agg_type,
+            "data_state": GSC_DATA_STATE_FINAL,
+            "reported_rows_caveat": (
+                "Page-level GSC rows omit anonymized/thresholded queries and may differ "
+                "from property-level totals due to multi-URL SERP impressions."
+            ),
+        }
+        if fence is not None:
+            summary = await self._repository.import_facts_snapshot(
+                property_code=config.property_code,
+                report_definition=ACTIVE_GSC_REPORT_DEFINITION,
+                fixture_name=fixture_name,
+                date_start=date_start,
+                date_end=date_end,
+                search_type=GSC_SEARCH_TYPE_WEB,
+                data_state=GSC_DATA_STATE_FINAL,
+                quality_metadata=quality_meta,
+                facts=facts,
+                fence=fence,
+            )
+        else:
+            summary = await self._repository.import_facts_snapshot(
+                property_code=config.property_code,
+                report_definition=ACTIVE_GSC_REPORT_DEFINITION,
+                fixture_name=fixture_name,
+                date_start=date_start,
+                date_end=date_end,
+                search_type=GSC_SEARCH_TYPE_WEB,
+                data_state=GSC_DATA_STATE_FINAL,
+                quality_metadata=quality_meta,
+                facts=facts,
+            )
 
         return GscSyncResult(
             property_code=config.property_code,

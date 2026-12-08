@@ -13,6 +13,7 @@ import {
   Text,
   Title,
   Tooltip,
+  UnstyledButton,
   useComputedColorScheme,
   useMantineColorScheme,
 } from "@mantine/core";
@@ -22,19 +23,26 @@ import {
   Database,
   GitCompareArrows,
   Info,
+  LogOut,
   Moon,
   Package,
   RefreshCw,
+  Server,
   Sparkles,
   Sun,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation, useSearchParams } from "react-router";
 import type { IntelligenceContext } from "../../api/intelligence";
+import { useAuth } from "../../auth/authContextState";
 import {
   type StoreCapabilities,
   deriveStoreCapabilities,
 } from "../../domain/capabilities";
+import {
+  evaluateProcessedWindowCoverage,
+  resolveStoreReportingCoverage,
+} from "../../domain/reportingWindow";
 import {
   type TranslatedApiError,
   translateApiError,
@@ -44,6 +52,7 @@ import {
   useHealthQueries,
   useIntelligenceContextQuery,
 } from "../../query/useFoundationQueries";
+import { useSyncStatusPollingOwner } from "../../query/useSyncQueries";
 import type { UrlRecoveryIssue } from "../../routing/urlState";
 import { useAnalyticalUrlState } from "../../routing/useAnalyticalUrlState";
 import {
@@ -57,6 +66,7 @@ import {
   ProvenanceDrawer,
 } from "../analytical/ProvenanceDrawer";
 import { SemanticPill } from "../analytical/SemanticPill";
+import { GlobalSyncIndicator } from "../sync/GlobalSyncIndicator";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { ReportingWindowControl } from "./ReportingWindowControl";
 
@@ -101,7 +111,17 @@ export function PipAppShell() {
     useState<string>("");
 
   const location = useLocation();
-  const urlState = useAnalyticalUrlState();
+  const [rawSearchParams] = useSearchParams();
+  const { me: authMe, signOut } = useAuth();
+  const showSessionControls = Boolean(
+    authMe && (authMe.auth_mode === "oidc_session" || authMe.logout_supported),
+  );
+  const signedInIdentityLabel =
+    authMe?.display_name || authMe?.email || authMe?.principal_id || null;
+  const accessLevelLabel =
+    authMe?.access_level === "operator" || authMe?.can_trigger_sync
+      ? "Operator"
+      : "Analyst";
   const { setColorScheme } = useMantineColorScheme();
   const computedScheme = useComputedColorScheme("light", {
     getInitialValueInEffect: false,
@@ -116,6 +136,17 @@ export function PipAppShell() {
   const refreshApi = useExplicitApiRefresh();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  const requestedStoreCode = useMemo(() => {
+    const raw = rawSearchParams.get("store");
+    if (!raw) return null;
+    const trimmed = raw.trim();
+    return /^[A-Za-z0-9_.-]{1,80}$/.test(trimmed) ? trimmed : null;
+  }, [rawSearchParams]);
+
+  const rawGscOverride = rawSearchParams.get("gsc")?.trim() || null;
+  const rawGa4Override = rawSearchParams.get("ga4")?.trim() || null;
+  const rawAdsOverride = rawSearchParams.get("ads")?.trim() || null;
+
   const baseContextError = useMemo(
     () =>
       baseContextQuery.isError
@@ -128,7 +159,7 @@ export function PipAppShell() {
     () =>
       deriveStoreCapabilities({
         context: baseContextQuery.data,
-        requestedSourceCode: urlState.state.store,
+        requestedSourceCode: requestedStoreCode,
         isLoading: baseContextQuery.isPending,
         errorKind: baseContextError
           ? baseContextError.kind === "unauthorized" ||
@@ -140,10 +171,35 @@ export function PipAppShell() {
     [
       baseContextQuery.data,
       baseContextQuery.isPending,
-      urlState.state.store,
+      requestedStoreCode,
       baseContextError,
     ],
   );
+
+  // Derive common processed ingestion coverage BEFORE parsing analytical URL defaults
+  // so fresh routes without explicit ?from=&to= resolve directly to coverage-aligned
+  // dates on the first ready render with zero provisional fetches.
+  const coverageSummary = useMemo(() => {
+    if (capabilities.status !== "ready") return null;
+    return resolveStoreReportingCoverage({
+      channels: capabilities.channels,
+      overrides: {
+        gsc: rawGscOverride,
+        ga4: rawGa4Override,
+        ads: rawAdsOverride,
+      },
+    });
+  }, [
+    capabilities.status,
+    capabilities.channels,
+    rawGscOverride,
+    rawGa4Override,
+    rawAdsOverride,
+  ]);
+
+  const urlState = useAnalyticalUrlState({
+    defaultDateWindow: coverageSummary?.defaultWindow ?? null,
+  });
 
   // Secondary store-scoped query runs whenever multiple authorized sources exist so
   // store-scoped categories never mix across stores (unscoped context aggregates
@@ -167,9 +223,13 @@ export function PipAppShell() {
       : null);
 
   // F01: Coherent single-pass URL canonicalization & store reconciliation.
-  // Latches dismissible notices BEFORE replacing malformed URL parameters so notices
-  // persist across canonicalization without causing duplicate history entries or loops.
+  // Waits for context resolution so initial URLs without explicit dates (or invalid dates)
+  // canonicalize directly to coverage-aligned defaults without cementing browser "today".
   useEffect(() => {
+    if (capabilities.status === "loading") {
+      return;
+    }
+
     if (urlState.hadInvalidParams) {
       const nextKey = `${location.pathname}|${urlState.issues
         .map((i) => `${i.param}:${i.rawValue}`)
@@ -204,11 +264,28 @@ export function PipAppShell() {
       capabilities.selectedSource !== null &&
       urlState.state.store !== capabilities.selectedSource.code;
 
-    if (urlState.hadInvalidParams || storeNeedsUpdate) {
+    const defaultWindowToApply =
+      !urlState.hasExplicitDates && coverageSummary?.defaultWindow
+        ? coverageSummary.defaultWindow
+        : null;
+
+    if (
+      urlState.hadInvalidParams ||
+      storeNeedsUpdate ||
+      defaultWindowToApply !== null
+    ) {
       urlState.updateUrlState(
-        storeNeedsUpdate && capabilities.selectedSource
-          ? { store: capabilities.selectedSource.code }
-          : {},
+        {
+          ...(storeNeedsUpdate && capabilities.selectedSource
+            ? { store: capabilities.selectedSource.code }
+            : {}),
+          ...(defaultWindowToApply
+            ? {
+                dateFrom: defaultWindowToApply.dateFrom,
+                dateTo: defaultWindowToApply.dateTo,
+              }
+            : {}),
+        },
         { replace: true },
       );
     }
@@ -219,6 +296,7 @@ export function PipAppShell() {
     capabilities.selectedSource,
     capabilities.reconciledStoreFrom,
     capabilities.reconciledStoreReason,
+    coverageSummary?.defaultWindow,
     dismissedRecoveryKey,
     dismissedStoreNoticeKey,
   ]);
@@ -262,6 +340,15 @@ export function PipAppShell() {
     ? scopedContextQuery.data
     : baseContextQuery.data;
 
+  const processedCoverage = useMemo(() => {
+    if (!coverageSummary || coverageSummary.sources.length === 0) return null;
+    return evaluateProcessedWindowCoverage({
+      summary: coverageSummary,
+      dateFrom: urlState.state.dateFrom,
+      dateTo: urlState.state.dateTo,
+    });
+  }, [coverageSummary, urlState.state.dateFrom, urlState.state.dateTo]);
+
   const baseFreshness: FreshnessSummary = useMemo(
     () => ({
       cacheState: activeContextQuery.isFetching
@@ -280,6 +367,7 @@ export function PipAppShell() {
       requestedDateFrom: urlState.state.dateFrom,
       requestedDateTo: urlState.state.dateTo,
       windowCoverage: null,
+      processedCoverage,
       scopeLabel: "Store Context",
     }),
     [
@@ -291,6 +379,7 @@ export function PipAppShell() {
       capabilities.selectedSource?.last_import_at,
       urlState.state.dateFrom,
       urlState.state.dateTo,
+      processedCoverage,
     ],
   );
 
@@ -314,6 +403,14 @@ export function PipAppShell() {
   const isChannelsActive = location.pathname.startsWith("/channels");
   const isOverviewActive = location.pathname.startsWith("/overview");
   const isStewardshipActive = location.pathname.startsWith("/stewardship");
+  const isDataSourcesActive = location.pathname.startsWith("/data-sources");
+
+  // Single shared operational sync polling owner (adapts by route, active jobs, and tab visibility).
+  const syncStatusQuery = useSyncStatusPollingOwner({
+    sourceCode: capabilities.selectedSource?.code ?? null,
+    isDataSourcesRoute: isDataSourcesActive,
+    enabled: capabilities.status === "ready",
+  });
 
   const telemetryDisabled =
     capabilities.status === "ready" && !capabilities.channels.hasAnyTelemetry;
@@ -405,6 +502,12 @@ export function PipAppShell() {
                     }))}
                   />
                 )}
+              <GlobalSyncIndicator
+                href={urlState.buildHref("/data-sources")}
+                data={syncStatusQuery.data}
+                isLoading={syncStatusQuery.isPending}
+                isError={syncStatusQuery.isError}
+              />
               <Tooltip label="Re-queries stored PIP API data; does not trigger external WooCommerce, GSC, GA4, or Ads imports">
                 <Button
                   size="xs"
@@ -445,6 +548,42 @@ export function PipAppShell() {
               >
                 {dark ? <Sun size={14} /> : <Moon size={14} />}
               </Button>
+              {showSessionControls && (
+                <Group gap={6} wrap="nowrap" aria-label="Signed-in user">
+                  {signedInIdentityLabel && (
+                    <Text
+                      size="xs"
+                      fw={500}
+                      visibleFrom="md"
+                      maw={160}
+                      truncate="end"
+                      title={signedInIdentityLabel}
+                    >
+                      {signedInIdentityLabel}
+                    </Text>
+                  )}
+                  <SemanticPill
+                    tone={
+                      accessLevelLabel === "Operator" ? "accent" : "neutral"
+                    }
+                  >
+                    {accessLevelLabel}
+                  </SemanticPill>
+                  {authMe?.logout_supported && (
+                    <Button
+                      size="xs"
+                      variant="default"
+                      leftSection={<LogOut size={14} />}
+                      onClick={() => void signOut()}
+                      aria-label="Sign out"
+                    >
+                      <Text span size="xs" visibleFrom="sm">
+                        Sign out
+                      </Text>
+                    </Button>
+                  )}
+                </Group>
+              )}
             </Group>
           </Group>
         </AppShell.Header>
@@ -556,6 +695,16 @@ export function PipAppShell() {
                 aria-current={isStewardshipActive ? "page" : undefined}
                 onClick={closeNav}
               />
+              <NavLink
+                component={Link}
+                to={urlState.buildHref("/data-sources")}
+                label="Data Sources"
+                description="Sync Health & Schedules"
+                leftSection={<Server size={16} />}
+                active={isDataSourcesActive}
+                aria-current={isDataSourcesActive ? "page" : undefined}
+                onClick={closeNav}
+              />
             </Stack>
 
             <Stack gap="xs">
@@ -594,11 +743,31 @@ export function PipAppShell() {
                   dateFrom={urlState.state.dateFrom}
                   dateTo={urlState.state.dateTo}
                   maxDays={urlState.maxWindowDays}
+                  defaultEndDate={coverageSummary?.commonEndDate ?? null}
                   onChangeWindow={(dateFrom, dateTo) =>
                     urlState.updateUrlState({ dateFrom, dateTo })
                   }
                 />
                 <Group gap="xs" wrap="wrap">
+                  {capabilities.status === "ready" &&
+                    processedCoverage?.badgeLabel && (
+                      <Tooltip
+                        multiline
+                        maw={360}
+                        label={processedCoverage.summaryText}
+                      >
+                        <UnstyledButton
+                          type="button"
+                          onClick={() => openProvenance()}
+                          aria-label={`${processedCoverage.badgeLabel}. Open provenance details.`}
+                          style={{ display: "inline-flex", cursor: "pointer" }}
+                        >
+                          <SemanticPill tone="warn">
+                            {processedCoverage.badgeLabel}
+                          </SemanticPill>
+                        </UnstyledButton>
+                      </Tooltip>
+                    )}
                   {capabilities.status === "ready" &&
                     capabilities.mode === "catalog_only" && (
                       <SemanticPill tone="neutral">

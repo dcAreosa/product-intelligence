@@ -861,3 +861,121 @@ async def test_ads_query_service_list_products_sorting_and_null_last_roas() -> N
         "SKU-HIGH-COST",
         "SKU-ZERO-COST",
     ]
+
+
+async def test_ads_summary_limitations_format_human_readable_without_python_list_literals() -> None:
+    from product_intelligence.application.ads_queries import AdsQueryService
+    from product_intelligence.domain.ads import (
+        AdsCampaignChannelAggregate,
+        AdsCatalogCandidate,
+        AdsProductFeedAggregate,
+        AdsSummaryInputs,
+    )
+    from product_intelligence.domain.auth import PrincipalContext
+
+    class _FakeSummaryRepo:
+        async def get_summary_inputs(
+            self,
+            *,
+            account_code: str,
+            campaign_report_definition: str,
+            product_report_definition: str,
+            date_from: date,
+            date_to: date,
+        ) -> AdsSummaryInputs:
+            del account_code, campaign_report_definition, product_report_definition
+            del date_from, date_to
+            return AdsSummaryInputs(
+                account=AdsAccountConfig(
+                    account_code="zoca-ads",
+                    customer_id="1234567890",
+                    display_name="Zoca Ads",
+                    currency_code="EUR",
+                    time_zone="Europe/Madrid",
+                    eligible_source_codes=("zoca_woocommerce", "digalco_woocommerce"),
+                    merchant_ids=("100000001",),
+                ),
+                available_campaign_date_min=date(2026, 11, 1),
+                available_campaign_date_max=date(2026, 11, 28),
+                available_product_date_min=date(2026, 11, 1),
+                available_product_date_max=date(2026, 11, 28),
+                channel_aggregates=(
+                    AdsCampaignChannelAggregate(
+                        advertising_channel_type="PERFORMANCE_MAX",
+                        observation_rows=10,
+                        impressions=1000,
+                        clicks=100,
+                        cost_micros=50_000_000,
+                        conversions=Decimal("2"),
+                        conversions_value=Decimal("200.00"),
+                    ),
+                ),
+                product_aggregates=(
+                    AdsProductFeedAggregate(
+                        merchant_id="100000001",
+                        product_item_id="DUP-SKU",
+                        raw_product_item_id="DUP-SKU",
+                        normalized_sku="DUP-SKU",
+                        product_language="es",
+                        raw_product_language="languageConstants/1003",
+                        product_feed_label="ES",
+                        raw_feed_label="ES",
+                        observation_rows=2,
+                        impressions=100,
+                        clicks=10,
+                        cost_micros=5_000_000,
+                        conversions=Decimal("0"),
+                        conversions_value=Decimal("0.00"),
+                    ),
+                    AdsProductFeedAggregate(
+                        merchant_id="100000001",
+                        product_item_id="UNMATCHED-SKU",
+                        raw_product_item_id="UNMATCHED-SKU",
+                        normalized_sku="UNMATCHED-SKU",
+                        product_language="es",
+                        raw_product_language="languageConstants/1003",
+                        product_feed_label="ES",
+                        raw_feed_label="ES",
+                        observation_rows=1,
+                        impressions=50,
+                        clicks=5,
+                        cost_micros=2_000_000,
+                        conversions=Decimal("0"),
+                        conversions_value=Decimal("0.00"),
+                    ),
+                ),
+                catalog_candidates=(
+                    AdsCatalogCandidate(
+                        source_product_id=1,
+                        canonical_product_id=10,
+                        source_code="zoca_woocommerce",
+                        external_id="101",
+                        sku="DUP-SKU",
+                        canonical_title="Product A",
+                    ),
+                    AdsCatalogCandidate(
+                        source_product_id=2,
+                        canonical_product_id=11,
+                        source_code="zoca_woocommerce",
+                        external_id="102",
+                        sku="DUP-SKU",
+                        canonical_title="Product B",
+                    ),
+                ),
+            )
+
+    service = AdsQueryService(
+        repository=_FakeSummaryRepo(),  # type: ignore[arg-type]
+        default_principal=PrincipalContext.full_readonly_for_tests(),
+    )
+    summary = await service.get_summary(
+        account_code="zoca-ads",
+        date_from=date(2026, 11, 1),
+        date_to=date(2026, 11, 28),
+    )
+    identity_msgs = [m for m in summary.limitations if m.startswith("Identity limitations against")]
+    assert len(identity_msgs) == 1
+    assert "zoca_woocommerce, digalco_woocommerce" in identity_msgs[0]
+    assert "(DUP-SKU)" in identity_msgs[0]
+    assert "['" not in identity_msgs[0]
+    assert '["' not in identity_msgs[0]

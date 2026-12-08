@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, cast
 
@@ -19,7 +19,6 @@ from product_intelligence.domain.gsc import (
     GscNotFoundError,
     GscUrlAliasRecord,
     GscValidationError,
-    build_gsc_lookup_index,
     compute_ctr,
     compute_weighted_position,
     is_potential_product_path,
@@ -43,9 +42,13 @@ from product_intelligence.domain.intelligence_ports import (
     GscSourceAggregation,
 )
 from product_intelligence.domain.quality import GscQualityStats
-from product_intelligence.infrastructure.db.catalog_lookups import (
-    load_gsc_catalog_candidates,
-    load_gsc_url_aliases,
+from product_intelligence.domain.sync import DateInterval
+from product_intelligence.domain.sync_planning import (
+    GSC_REPORTING_TIMEZONE,
+    merge_coverage_intervals,
+)
+from product_intelligence.infrastructure.db.gsc_lookup_cache import (
+    get_shared_gsc_lookup_cache,
 )
 from product_intelligence.infrastructure.db.intelligence.read_session import (
     require_sqlalchemy_context,
@@ -75,17 +78,71 @@ class SqlAlchemyGscIntelligenceReader(GscIntelligenceReader):
                 select(GscPropertyModel).order_by(GscPropertyModel.property_code.asc())
             )
         ).all()
-        return tuple(
-            IntelligencePropertyOption(
-                property_code=m.property_code,
-                display_name=m.display_name,
-                source_kind=m.source_kind,
-                eligible_source_codes=tuple(str(c) for c in m.eligible_source_codes),
-                site_url=m.site_url,
+        matching = [
+            m for m in gsc_models if source_code is None or source_code in m.eligible_source_codes
+        ]
+        if not matching:
+            return ()
+
+        prop_ids = [m.id for m in matching]
+        run_rows = (
+            await session.execute(
+                select(
+                    GscImportRunModel.gsc_property_id,
+                    GscImportRunModel.date_start,
+                    GscImportRunModel.date_end,
+                    GscImportRunModel.finished_at,
+                    GscImportRunModel.started_at,
+                ).where(
+                    GscImportRunModel.gsc_property_id.in_(prop_ids),
+                    GscImportRunModel.status == "succeeded",
+                )
             )
-            for m in gsc_models
-            if source_code is None or source_code in m.eligible_source_codes
-        )
+        ).all()
+        intervals_by_prop: dict[int, list[DateInterval]] = defaultdict(list)
+        last_ok_by_prop: dict[int, datetime] = {}
+        for row in run_rows:
+            pid = int(row.gsc_property_id)
+            intervals_by_prop[pid].append(DateInterval(start=row.date_start, end=row.date_end))
+            ts = row.finished_at or row.started_at
+            if ts is not None and (pid not in last_ok_by_prop or ts > last_ok_by_prop[pid]):
+                last_ok_by_prop[pid] = ts
+
+        fact_max_rows = (
+            await session.execute(
+                select(
+                    GscPageDailyFactModel.gsc_property_id,
+                    func.max(GscPageDailyFactModel.report_date),
+                )
+                .where(
+                    GscPageDailyFactModel.gsc_property_id.in_(prop_ids),
+                    GscPageDailyFactModel.report_definition == ACTIVE_GSC_REPORT_DEFINITION,
+                    GscPageDailyFactModel.search_type == GSC_SEARCH_TYPE_WEB,
+                )
+                .group_by(GscPageDailyFactModel.gsc_property_id)
+            )
+        ).all()
+        max_fact_by_prop: dict[int, date | None] = {int(r[0]): r[1] for r in fact_max_rows}
+
+        options: list[IntelligencePropertyOption] = []
+        for m in matching:
+            merged = merge_coverage_intervals(intervals_by_prop.get(m.id, ()))
+            options.append(
+                IntelligencePropertyOption(
+                    property_code=m.property_code,
+                    display_name=m.display_name,
+                    source_kind=m.source_kind,
+                    eligible_source_codes=tuple(str(c) for c in m.eligible_source_codes),
+                    site_url=m.site_url,
+                    reporting_timezone=GSC_REPORTING_TIMEZONE,
+                    coverage_start_date=merged[0].start if merged else None,
+                    coverage_end_date=merged[-1].end if merged else None,
+                    coverage_intervals=merged,
+                    max_observed_fact_date=max_fact_by_prop.get(m.id),
+                    last_succeeded_import_at=last_ok_by_prop.get(m.id),
+                )
+            )
+        return tuple(options)
 
     async def aggregate_for_source(
         self,
@@ -286,8 +343,15 @@ class SqlAlchemyGscIntelligenceReader(GscIntelligenceReader):
             )
 
         fact_rows = (
-            await session.scalars(
-                select(GscPageDailyFactModel)
+            await session.execute(
+                select(
+                    GscPageDailyFactModel.report_date,
+                    GscPageDailyFactModel.raw_page_url,
+                    GscPageDailyFactModel.normalized_path,
+                    GscPageDailyFactModel.clicks,
+                    GscPageDailyFactModel.impressions,
+                    GscPageDailyFactModel.position_impressions_sum,
+                )
                 .where(
                     GscPageDailyFactModel.gsc_property_id == prop.id,
                     GscPageDailyFactModel.report_definition == ACTIVE_GSC_REPORT_DEFINITION,
@@ -531,8 +595,15 @@ class SqlAlchemyGscIntelligenceReader(GscIntelligenceReader):
 
             if target_paths:
                 fact_rows = (
-                    await session.scalars(
-                        select(GscPageDailyFactModel)
+                    await session.execute(
+                        select(
+                            GscPageDailyFactModel.report_date,
+                            GscPageDailyFactModel.raw_page_url,
+                            GscPageDailyFactModel.normalized_path,
+                            GscPageDailyFactModel.clicks,
+                            GscPageDailyFactModel.impressions,
+                            GscPageDailyFactModel.position_impressions_sum,
+                        )
                         .where(
                             GscPageDailyFactModel.gsc_property_id == gsc_prop.id,
                             GscPageDailyFactModel.report_definition == ACTIVE_GSC_REPORT_DEFINITION,
@@ -833,13 +904,11 @@ class SqlAlchemyGscIntelligenceReader(GscIntelligenceReader):
         dict[str, list[GscUrlAliasRecord]],
     ]:
         eligible_codes = [str(c) for c in prop.eligible_source_codes]
-        candidates = await load_gsc_catalog_candidates(session, eligible_codes)
-        aliases = await load_gsc_url_aliases(session, eligible_codes)
         canonical_hosts = frozenset(str(h).lower() for h in prop.canonical_hosts)
         allowed_catalog = canonical_hosts | frozenset(str(h).lower() for h in prop.snapshot_hosts)
-        direct_idx, alias_idx = build_gsc_lookup_index(
-            candidates=list(candidates),
-            aliases=list(aliases),
+        direct_idx, alias_idx = await get_shared_gsc_lookup_cache().get_or_build(
+            session,
+            eligible_source_codes=eligible_codes,
             allowed_catalog_hosts=allowed_catalog,
         )
         return canonical_hosts, direct_idx, alias_idx

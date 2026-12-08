@@ -8,6 +8,7 @@ export interface ProductPaginationBarProps {
   onPageChange: (nextPage: number) => void;
   onPageSizeChange: (nextSize: number) => void;
   disabled?: boolean;
+  itemLabel?: string;
 }
 
 const PAGE_SIZE_OPTIONS = [
@@ -25,6 +26,7 @@ export function ProductPaginationBar({
   onPageChange,
   onPageSizeChange,
   disabled = false,
+  itemLabel = "products",
 }: ProductPaginationBarProps) {
   const safeTotalPages = Math.max(1, totalPages);
   const start = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -37,12 +39,12 @@ export function ProductPaginationBar({
       wrap="wrap"
       gap="sm"
       pt="xs"
-      aria-label="Product table pagination"
+      aria-label="Table pagination"
     >
       <Text size="xs" c="dimmed" className="pip-tabular">
         {total === 0
-          ? "Showing 0 products"
-          : `Showing ${start.toLocaleString("en-US")}–${end.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} products`}
+          ? `Showing 0 ${itemLabel}`
+          : `Showing ${start.toLocaleString("en-US")}–${end.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} ${itemLabel}`}
       </Text>
 
       <Group gap="sm" wrap="wrap" align="center">

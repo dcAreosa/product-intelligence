@@ -1,3 +1,4 @@
+import { LOCAL_DEV_AUTH_ME } from "./authFixtures";
 import {
   fireEvent,
   render,
@@ -422,6 +423,9 @@ describe("Phase 8B.3 Compare & Cohort Workspace integration", () => {
     vi.stubGlobal("fetch", fetchSpy);
     fetchSpy.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.includes("/api/v1/health/live")) {
         return jsonResponse({ status: "ok" });
       }
@@ -745,6 +749,9 @@ describe("Phase 8B.3 Compare & Cohort Workspace integration", () => {
   it("handles asymmetric current vs previous period quality consistently across table and chart (A1)", async () => {
     fetchSpy.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.includes("/api/v1/health/live"))
         return jsonResponse({ status: "ok" });
       if (url.includes("/api/v1/health/ready"))
@@ -875,9 +882,9 @@ describe("Phase 8B.3 Compare & Cohort Workspace integration", () => {
 
     // Current GA4 revenue is observed (EUR); Previous GA4 revenue is withheld (USD mismatch);
     // Delta fails closed to Not comparable.
-    expect(within(periodTable).getByText("2394.00 EUR")).toBeInTheDocument();
+    expect(within(periodTable).getByText("2,394.00 EUR")).toBeInTheDocument();
     expect(
-      within(periodTable).queryByText("1500.00 EUR"),
+      within(periodTable).queryByText("1,500.00 EUR"),
     ).not.toBeInTheDocument();
     expect(
       within(periodTable).getByRole("button", {
@@ -907,9 +914,9 @@ describe("Phase 8B.3 Compare & Cohort Workspace integration", () => {
     const dataTable = within(chartRegion).getByRole("region", {
       name: "Period overlay daily data table",
     });
-    expect(within(dataTable).getByText("2394.00 EUR")).toBeInTheDocument();
+    expect(within(dataTable).getByText("2,394.00 EUR")).toBeInTheDocument();
     expect(
-      within(dataTable).queryByText("1500.00 USD"),
+      within(dataTable).queryByText("1,500.00 USD"),
     ).not.toBeInTheDocument();
     expect(
       within(dataTable).queryByText("1500.00 EUR"),
@@ -922,6 +929,9 @@ describe("Phase 8B.3 Compare & Cohort Workspace integration", () => {
 
     fetchSpy.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.includes("/api/v1/health/live"))
         return jsonResponse({ status: "ok" });
       if (url.includes("/api/v1/health/ready"))
@@ -1072,6 +1082,9 @@ describe("Phase 8B.3 Compare & Cohort Workspace integration", () => {
   it("renders strictly primary_thumbnail_url in comparison column headers and picker rows with fallback for missing images", async () => {
     fetchSpy.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.includes("/api/v1/health/live"))
         return jsonResponse({ status: "ok" });
       if (url.includes("/api/v1/health/ready"))
@@ -1259,5 +1272,105 @@ describe("Phase 8B.3 Compare & Cohort Workspace integration", () => {
         (img.getAttribute("src") ?? "").includes("full-never-used"),
       ),
     ).toBe(false);
+  });
+
+  it("includes configured Ads in the Period Comparison prior-period coverage indicator (F-07)", async () => {
+    const { CompareCoverageAndQualityStrip } =
+      await import("../components/compare/CompareCoverageAndQualityStrip");
+    const { deriveStoreCapabilities } = await import("../domain/capabilities");
+
+    const capsWithAds = deriveStoreCapabilities({
+      context: {
+        sources: [
+          {
+            code: "demo_store_eu",
+            name: "Demo EU Store",
+            source_type: "woocommerce",
+            product_count: 8,
+            last_import_at: "2026-11-28T09:00:00Z",
+          },
+        ],
+        gsc_properties: [
+          {
+            property_code: "demo-gsc-eu",
+            display_name: "Demo GSC",
+            source_kind: "gsc",
+            site_url: "https://demo.example/",
+            eligible_source_codes: ["demo_store_eu"],
+          },
+        ],
+        ga4_properties: [
+          {
+            property_code: "demo-ga4-eu",
+            ga4_property_id: "123456",
+            display_name: "Demo GA4",
+            source_kind: "ga4",
+            currency_code: "EUR",
+            eligible_source_codes: ["demo_store_eu"],
+            lifecycle_status: "active",
+            is_preferred: true,
+          },
+        ],
+        ads_accounts: [
+          {
+            property_code: "demo-ads-eu",
+            display_name: "Demo Ads",
+            source_kind: "google_ads",
+            currency_code: "EUR",
+            eligible_source_codes: ["demo_store_eu"],
+          },
+        ],
+        categories: [],
+      },
+      requestedSourceCode: "demo_store_eu",
+      isLoading: false,
+    });
+
+    const secondaryCoverage = {
+      ...WINDOW_COVERAGE,
+      requested_from: "2026-10-04",
+      requested_to: "2026-10-31",
+      requested_days: 28,
+      gsc: {
+        ...WINDOW_COVERAGE.gsc,
+        requested_days: 28,
+        covered_days: 28,
+        covered_from: "2026-10-04",
+        covered_to: "2026-10-31",
+      },
+      ga4: {
+        ...WINDOW_COVERAGE.ga4,
+        requested_days: 28,
+        covered_days: 28,
+        covered_from: "2026-10-04",
+        covered_to: "2026-10-31",
+      },
+      ads: {
+        ...WINDOW_COVERAGE.gsc,
+        source_system: "google_ads",
+        property_code: "demo-ads-eu",
+        requested_days: 28,
+        covered_days: 24,
+        covered_from: "2026-10-08",
+        covered_to: "2026-10-31",
+        is_partial: true,
+      },
+    };
+
+    render(
+      <AppShellProviders queryClient={createPipQueryClient()}>
+        <CompareCoverageAndQualityStrip
+          capabilities={capsWithAds}
+          windowCoverage={WINDOW_COVERAGE}
+          secondaryWindowCoverage={secondaryCoverage}
+          quality={QUALITY}
+          onOpenProvenance={() => undefined}
+        />
+      </AppShellProviders>,
+    );
+
+    expect(
+      screen.getByText("Prior GSC 28/28d · GA4 28/28d · Ads 24/28d"),
+    ).toBeInTheDocument();
   });
 });

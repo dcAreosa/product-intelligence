@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import cast
 
@@ -37,6 +37,8 @@ from product_intelligence.domain.intelligence_ports import (
     Ga4SourceAggregation,
 )
 from product_intelligence.domain.quality import Ga4QualityStats
+from product_intelligence.domain.sync import DateInterval
+from product_intelligence.domain.sync_planning import merge_coverage_intervals
 from product_intelligence.infrastructure.db.catalog_lookups import load_ga4_catalog_candidates
 from product_intelligence.infrastructure.db.intelligence.read_session import (
     require_sqlalchemy_context,
@@ -102,20 +104,85 @@ class SqlAlchemyGa4IntelligenceReader(Ga4IntelligenceReader):
                 )
             )
         ).all()
-        return tuple(
-            IntelligencePropertyOption(
-                property_code=m.property_code,
-                display_name=m.display_name,
-                source_kind=m.source_kind,
-                eligible_source_codes=tuple(str(c) for c in m.eligible_source_codes),
-                currency_code=m.currency_code,
-                ga4_property_id=m.ga4_property_id,
-                lifecycle_status=m.lifecycle_status,
-                is_preferred=bool(m.is_preferred),
+        matching = [
+            m for m in ga4_models if source_code is None or source_code in m.eligible_source_codes
+        ]
+        if not matching:
+            return ()
+
+        prop_ids = [m.id for m in matching]
+        currency_by_prop = {m.id: m.currency_code for m in matching}
+        run_rows = (
+            await session.execute(
+                select(
+                    AnalyticsImportRunModel.property_id,
+                    AnalyticsImportRunModel.currency_code,
+                    AnalyticsImportRunModel.date_start,
+                    AnalyticsImportRunModel.date_end,
+                    AnalyticsImportRunModel.finished_at,
+                    AnalyticsImportRunModel.started_at,
+                ).where(
+                    AnalyticsImportRunModel.property_id.in_(prop_ids),
+                    AnalyticsImportRunModel.status == "succeeded",
+                )
             )
-            for m in ga4_models
-            if source_code is None or source_code in m.eligible_source_codes
-        )
+        ).all()
+        intervals_by_prop: dict[int, list[DateInterval]] = defaultdict(list)
+        last_ok_by_prop: dict[int, datetime] = {}
+        for row in run_rows:
+            pid = int(row.property_id)
+            if row.currency_code != currency_by_prop.get(pid):
+                continue
+            intervals_by_prop[pid].append(DateInterval(start=row.date_start, end=row.date_end))
+            ts = row.finished_at or row.started_at
+            if ts is not None and (pid not in last_ok_by_prop or ts > last_ok_by_prop[pid]):
+                last_ok_by_prop[pid] = ts
+
+        fact_max_rows = (
+            await session.execute(
+                select(
+                    Ga4ItemDailyFactModel.property_id,
+                    Ga4ItemDailyFactModel.currency_code,
+                    func.max(Ga4ItemDailyFactModel.report_date),
+                )
+                .where(
+                    Ga4ItemDailyFactModel.property_id.in_(prop_ids),
+                    Ga4ItemDailyFactModel.report_definition == ACTIVE_GA4_REPORT_DEFINITION,
+                )
+                .group_by(
+                    Ga4ItemDailyFactModel.property_id,
+                    Ga4ItemDailyFactModel.currency_code,
+                )
+            )
+        ).all()
+        max_fact_by_prop: dict[int, date | None] = {}
+        for r in fact_max_rows:
+            pid = int(r[0])
+            if r[1] == currency_by_prop.get(pid):
+                max_fact_by_prop[pid] = r[2]
+
+        options: list[IntelligencePropertyOption] = []
+        for m in matching:
+            merged = merge_coverage_intervals(intervals_by_prop.get(m.id, ()))
+            options.append(
+                IntelligencePropertyOption(
+                    property_code=m.property_code,
+                    display_name=m.display_name,
+                    source_kind=m.source_kind,
+                    eligible_source_codes=tuple(str(c) for c in m.eligible_source_codes),
+                    currency_code=m.currency_code,
+                    ga4_property_id=m.ga4_property_id,
+                    lifecycle_status=m.lifecycle_status,
+                    is_preferred=bool(m.is_preferred),
+                    reporting_timezone=m.time_zone,
+                    coverage_start_date=merged[0].start if merged else None,
+                    coverage_end_date=merged[-1].end if merged else None,
+                    coverage_intervals=merged,
+                    max_observed_fact_date=max_fact_by_prop.get(m.id),
+                    last_succeeded_import_at=last_ok_by_prop.get(m.id),
+                )
+            )
+        return tuple(options)
 
     async def aggregate_for_source(
         self,
@@ -234,6 +301,7 @@ class SqlAlchemyGa4IntelligenceReader(Ga4IntelligenceReader):
                 entry = Ga4SpAgg()
                 by_sp[sp_id] = entry
             entry.viewed += v
+            entry.atc += a
             entry.purchased += p
             entry.revenue += rev
 
@@ -326,9 +394,16 @@ class SqlAlchemyGa4IntelligenceReader(Ga4IntelligenceReader):
                     target_identifiers.add(c.sku)
                 target_identifiers.add(c.external_id)
 
-        fact_rows = (
-            await session.scalars(
-                select(Ga4ItemDailyFactModel)
+        item_rows = (
+            await session.execute(
+                select(
+                    Ga4ItemDailyFactModel.item_id,
+                    Ga4ItemDailyFactModel.normalized_item_variant,
+                    func.sum(Ga4ItemDailyFactModel.items_viewed).label("viewed"),
+                    func.sum(Ga4ItemDailyFactModel.items_added_to_cart).label("atc"),
+                    func.sum(Ga4ItemDailyFactModel.items_purchased).label("purchased"),
+                    func.sum(Ga4ItemDailyFactModel.item_revenue).label("revenue"),
+                )
                 .where(
                     Ga4ItemDailyFactModel.property_id == prop.id,
                     Ga4ItemDailyFactModel.report_definition == ACTIVE_GA4_REPORT_DEFINITION,
@@ -336,11 +411,13 @@ class SqlAlchemyGa4IntelligenceReader(Ga4IntelligenceReader):
                     Ga4ItemDailyFactModel.report_date >= date_from,
                     Ga4ItemDailyFactModel.report_date <= date_to,
                 )
-                .order_by(Ga4ItemDailyFactModel.report_date.asc())
+                .group_by(
+                    Ga4ItemDailyFactModel.item_id,
+                    Ga4ItemDailyFactModel.normalized_item_variant,
+                )
             )
         ).all()
 
-        resolution_cache: dict[tuple[str, str], tuple[str, int | None]] = {}
         viewed = 0
         atc = 0
         purchased = 0
@@ -358,56 +435,87 @@ class SqlAlchemyGa4IntelligenceReader(Ga4IntelligenceReader):
         ambiguous_ids: set[str] = set()
         unmatched_ids: set[str] = set()
         product_ambiguous_skus: set[str] = set()
+        matched_target_keys: set[tuple[str, str]] = set()
+        matched_target_item_ids: set[str] = set()
 
-        for fact in fact_rows:
-            cache_key = (fact.item_id, fact.normalized_item_variant)
-            if cache_key not in resolution_cache:
-                cleaned_id = fact.item_id.strip()
-                subset = list(
-                    {
-                        c.source_product_id: c
-                        for c in (cand_by_sku.get(cleaned_id, []) + cand_by_ext.get(cleaned_id, []))
-                    }.values()
-                )
-                res = resolve_ga4_item_identity(
-                    item_id=fact.item_id,
-                    item_variant=fact.normalized_item_variant or None,
-                    strategy=strategy,
-                    eligible_candidates=subset,
-                )
-                resolution_cache[cache_key] = (
-                    res.status,
-                    res.source_product_id if res.status == "matched" else None,
-                )
-            res_status, matched_sp_id = resolution_cache[cache_key]
-            total_v += fact.items_viewed
-            total_a += fact.items_added_to_cart
-            total_p += fact.items_purchased
-            total_r += fact.item_revenue
-            if res_status == "ambiguous":
-                ambiguous_ids.add(fact.item_id)
-                if fact.item_id in target_identifiers:
-                    product_ambiguous_skus.add(fact.item_id)
-            elif res_status != "matched":
-                unmatched_ids.add(fact.item_id)
-            else:
-                matched_v += fact.items_viewed
-                matched_a += fact.items_added_to_cart
-                matched_p += fact.items_purchased
-                matched_r += fact.item_revenue
+        for row in item_rows:
+            v = int(row.viewed)
+            a = int(row.atc)
+            p = int(row.purchased)
+            rev = Decimal(str(row.revenue))
+            total_v += v
+            total_a += a
+            total_p += p
+            total_r += rev
 
-            if matched_sp_id not in target_sp_ids:
+            cleaned_id = row.item_id.strip()
+            subset = list(
+                {
+                    c.source_product_id: c
+                    for c in (cand_by_sku.get(cleaned_id, []) + cand_by_ext.get(cleaned_id, []))
+                }.values()
+            )
+            res = resolve_ga4_item_identity(
+                item_id=row.item_id,
+                item_variant=row.normalized_item_variant or None,
+                strategy=strategy,
+                eligible_candidates=subset,
+            )
+            if res.status == "ambiguous":
+                ambiguous_ids.add(row.item_id)
+                if row.item_id in target_identifiers:
+                    product_ambiguous_skus.add(row.item_id)
+                continue
+            if res.status != "matched":
+                unmatched_ids.add(row.item_id)
                 continue
 
-            viewed += fact.items_viewed
-            atc += fact.items_added_to_cart
-            purchased += fact.items_purchased
-            revenue += fact.item_revenue
-            d = daily[fact.report_date]
-            d[0] = int(d[0]) + fact.items_viewed  # type: ignore[arg-type]
-            d[1] = int(d[1]) + fact.items_added_to_cart  # type: ignore[arg-type]
-            d[2] = int(d[2]) + fact.items_purchased  # type: ignore[arg-type]
-            d[3] = Decimal(str(d[3])) + fact.item_revenue
+            matched_v += v
+            matched_a += a
+            matched_p += p
+            matched_r += rev
+
+            if res.source_product_id not in target_sp_ids:
+                continue
+
+            viewed += v
+            atc += a
+            purchased += p
+            revenue += rev
+            matched_target_keys.add((row.item_id, row.normalized_item_variant))
+            matched_target_item_ids.add(row.item_id)
+
+        if matched_target_item_ids:
+            trend_rows = (
+                await session.execute(
+                    select(
+                        Ga4ItemDailyFactModel.report_date,
+                        Ga4ItemDailyFactModel.item_id,
+                        Ga4ItemDailyFactModel.normalized_item_variant,
+                        Ga4ItemDailyFactModel.items_viewed,
+                        Ga4ItemDailyFactModel.items_added_to_cart,
+                        Ga4ItemDailyFactModel.items_purchased,
+                        Ga4ItemDailyFactModel.item_revenue,
+                    )
+                    .where(
+                        Ga4ItemDailyFactModel.property_id == prop.id,
+                        Ga4ItemDailyFactModel.report_definition == ACTIVE_GA4_REPORT_DEFINITION,
+                        Ga4ItemDailyFactModel.currency_code == prop.currency_code,
+                        Ga4ItemDailyFactModel.report_date >= date_from,
+                        Ga4ItemDailyFactModel.report_date <= date_to,
+                        Ga4ItemDailyFactModel.item_id.in_(list(matched_target_item_ids)),
+                    )
+                    .order_by(Ga4ItemDailyFactModel.report_date.asc())
+                )
+            ).all()
+            for tr in trend_rows:
+                if (tr.item_id, tr.normalized_item_variant) not in matched_target_keys:
+                    continue
+                d = daily[tr.report_date]
+                d[0] = int(d[0]) + int(tr.items_viewed)  # type: ignore[arg-type]
+                d[1] = int(d[1]) + int(tr.items_added_to_cart)  # type: ignore[arg-type]
+                d[2] = int(d[2]) + int(tr.items_purchased)  # type: ignore[arg-type]
+                d[3] = Decimal(str(d[3])) + tr.item_revenue
 
         qstats = Ga4QualityStats(
             view_coverage=round(matched_v / total_v, 4) if total_v > 0 else None,
@@ -678,8 +786,16 @@ class SqlAlchemyGa4IntelligenceReader(Ga4IntelligenceReader):
 
             if matched_item_ids_for_trend:
                 trend_rows = (
-                    await session.scalars(
-                        select(Ga4ItemDailyFactModel)
+                    await session.execute(
+                        select(
+                            Ga4ItemDailyFactModel.report_date,
+                            Ga4ItemDailyFactModel.item_id,
+                            Ga4ItemDailyFactModel.normalized_item_variant,
+                            Ga4ItemDailyFactModel.items_viewed,
+                            Ga4ItemDailyFactModel.items_added_to_cart,
+                            Ga4ItemDailyFactModel.items_purchased,
+                            Ga4ItemDailyFactModel.item_revenue,
+                        )
                         .where(
                             Ga4ItemDailyFactModel.property_id == ga4_prop.id,
                             Ga4ItemDailyFactModel.report_definition == ACTIVE_GA4_REPORT_DEFINITION,
@@ -700,15 +816,15 @@ class SqlAlchemyGa4IntelligenceReader(Ga4IntelligenceReader):
                         bucket = d_map.get(fact.report_date)
                         if bucket is None:
                             d_map[fact.report_date] = [
-                                fact.items_viewed,
-                                fact.items_added_to_cart,
-                                fact.items_purchased,
+                                int(fact.items_viewed),
+                                int(fact.items_added_to_cart),
+                                int(fact.items_purchased),
                                 fact.item_revenue,
                             ]
                         else:
-                            bucket[0] = int(bucket[0]) + fact.items_viewed
-                            bucket[1] = int(bucket[1]) + fact.items_added_to_cart
-                            bucket[2] = int(bucket[2]) + fact.items_purchased
+                            bucket[0] = int(bucket[0]) + int(fact.items_viewed)
+                            bucket[1] = int(bucket[1]) + int(fact.items_added_to_cart)
+                            bucket[2] = int(bucket[2]) + int(fact.items_purchased)
                             bucket[3] = Decimal(str(bucket[3])) + fact.item_revenue
 
             ga4_qstats = Ga4QualityStats(

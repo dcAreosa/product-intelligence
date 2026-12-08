@@ -132,6 +132,7 @@ class _MemoryAdsRepo(AdsIngestionRepository):
         date_end: date,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedAdsCampaignFactInput],
+        fence: object | None = None,
     ) -> AdsImportSummary:
         self.campaign_imports.append(list(facts))
         return AdsImportSummary(
@@ -157,6 +158,7 @@ class _MemoryAdsRepo(AdsIngestionRepository):
         date_end: date,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedAdsProductFactInput],
+        fence: object | None = None,
     ) -> AdsImportSummary:
         self.product_imports.append(list(facts))
         return AdsImportSummary(
@@ -171,6 +173,43 @@ class _MemoryAdsRepo(AdsIngestionRepository):
             records_unchanged=0,
             records_removed=0,
         )
+
+    async def import_combined_snapshot(
+        self,
+        *,
+        account_code: str,
+        campaign_report_definition: str,
+        product_report_definition: str,
+        currency_code: str,
+        date_start: date,
+        date_end: date,
+        campaign_quality_metadata: dict[str, object],
+        product_quality_metadata: dict[str, object],
+        campaign_facts: Sequence[NormalizedAdsCampaignFactInput],
+        product_facts: Sequence[NormalizedAdsProductFactInput],
+        fence: object | None = None,
+    ) -> tuple[AdsImportSummary, AdsImportSummary]:
+        c_summary = await self.import_campaign_snapshot(
+            account_code=account_code,
+            report_definition=campaign_report_definition,
+            currency_code=currency_code,
+            date_start=date_start,
+            date_end=date_end,
+            quality_metadata=campaign_quality_metadata,
+            facts=campaign_facts,
+            fence=fence,
+        )
+        p_summary = await self.import_product_snapshot(
+            account_code=account_code,
+            report_definition=product_report_definition,
+            currency_code=currency_code,
+            date_start=date_start,
+            date_end=date_end,
+            quality_metadata=product_quality_metadata,
+            facts=product_facts,
+            fence=fence,
+        )
+        return c_summary, p_summary
 
     async def record_failed_import(
         self,

@@ -292,7 +292,11 @@ export function PeriodComparisonPanel({
                   entry.currency,
                   data.current_quality,
                 );
-                const rowUnit = formatMetricRowUnitLabel(def, metricCurrency, priceTaxBasis);
+                const rowUnit = formatMetricRowUnitLabel(
+                  def,
+                  metricCurrency,
+                  priceTaxBasis,
+                );
                 const groupMeta = METRIC_SOURCE_GROUP_META[def.source_system];
 
                 const prevCell = evaluateComparisonSliceMetric({

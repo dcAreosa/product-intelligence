@@ -40,9 +40,7 @@ describe("category hierarchy display formatting", () => {
     if (!opt0 || !opt1) throw new Error("expected options");
     const dups = findDuplicateCategoryNames(opts);
     expect(dups.size).toBe(0);
-    expect(formatCategoryOptionLabel(opt0, dups)).toBe(
-      "TPV > Accesorios (14)",
-    );
+    expect(formatCategoryOptionLabel(opt0, dups)).toBe("TPV > Accesorios (14)");
     expect(formatCategoryOptionLabel(opt1, dups)).toBe(
       "Informática & PC > Accesorios (22)",
     );

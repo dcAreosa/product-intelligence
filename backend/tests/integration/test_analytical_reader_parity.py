@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
+import httpx
 import pytest
 from sqlalchemy import delete, select
 
@@ -1049,7 +1050,7 @@ async def test_gsc_lookup_cache_invalidation_isolation_concurrency_and_rollback(
 
 @pytest.mark.asyncio
 async def test_ga4_four_metrics_parity_across_unified_detail_and_comparison_readers(
-    client,
+    client: httpx.AsyncClient,
 ) -> None:
     """Verify all 4 GA4 product metrics match across unified, detail, and comparison readers.
 

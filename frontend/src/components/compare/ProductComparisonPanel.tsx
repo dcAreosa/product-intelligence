@@ -393,7 +393,11 @@ export function ProductComparisonPanel({
                   catalogCurrency,
                   data.quality,
                 );
-                const rowUnit = formatMetricRowUnitLabel(def, metricCurrency, priceTaxBasis);
+                const rowUnit = formatMetricRowUnitLabel(
+                  def,
+                  metricCurrency,
+                  priceTaxBasis,
+                );
                 const groupMeta = METRIC_SOURCE_GROUP_META[def.source_system];
 
                 return (
@@ -514,7 +518,11 @@ export function ProductComparisonPanel({
             catalogCurrency,
             data.quality,
           );
-          const rowUnit = formatMetricRowUnitLabel(def, metricCurrency, priceTaxBasis);
+          const rowUnit = formatMetricRowUnitLabel(
+            def,
+            metricCurrency,
+            priceTaxBasis,
+          );
           return (
             <Paper key={def.metric_id} withBorder p="xs">
               <Stack gap={6}>

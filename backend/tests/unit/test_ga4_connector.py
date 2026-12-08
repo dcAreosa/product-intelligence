@@ -62,6 +62,7 @@ class _FakeAnalyticsIngestionRepo(AnalyticsIngestionRepository):
         date_end: date,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedGa4FactInput],
+        fence: object | None = None,
     ) -> Ga4ImportSummary:
         self.imported_snapshots.append(list(facts))
         return Ga4ImportSummary(

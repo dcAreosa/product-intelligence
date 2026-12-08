@@ -272,7 +272,7 @@ export function ProductsPage() {
   const activeSourceOption = useMemo(
     () =>
       !isAllStores && activeContext
-        ? activeContext.sources.find((s) => s.code === state.store) ?? null
+        ? (activeContext.sources.find((s) => s.code === state.store) ?? null)
         : null,
     [isAllStores, activeContext, state.store],
   );

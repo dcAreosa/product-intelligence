@@ -194,7 +194,7 @@ class _StubSyncRepo:
 
 class _StubMetaLookup:
     def __init__(self, tax_basis: PriceTaxBasis = "tax_exclusive") -> None:
-        self.tax_basis = tax_basis
+        self.tax_basis: PriceTaxBasis = tax_basis
 
     async def get_source_price_tax_basis(self, source_code: str) -> PriceTaxBasis:
         return self.tax_basis

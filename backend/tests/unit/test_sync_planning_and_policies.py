@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -212,7 +213,7 @@ class _StubWooRepo:
         self,
         source: SourceDescriptor,
         fixture_name: str,
-        products: list[NormalizedProductInput],
+        products: Sequence[NormalizedProductInput],
         *,
         records_skipped: int = 0,
         complete_scope: tuple[str, str] | None = None,
@@ -241,33 +242,37 @@ class _StubWooRepo:
     async def preview_import_diff(
         self,
         source_code: str,
-        products: list[NormalizedProductInput],
+        products: Sequence[NormalizedProductInput],
         *,
         complete_scope: tuple[str, str] | None = None,
     ) -> CatalogDiffReport:
         return CatalogDiffReport(
-            created_count=0,
-            updated_count=0,
-            unchanged_count=0,
+            source_code=source_code,
+            incoming_total=len(products),
+            created_external_ids=(),
+            changed_external_ids=(),
+            unchanged_external_ids=(),
             deactivated_candidate_external_ids=(),
+            missing_existing_external_ids=(),
+            dry_run=True,
         )
 
     async def record_failed_run(
         self,
         source: SourceDescriptor,
         fixture_name: str,
+        total_records: int,
         error_summary: str,
-        total_records: int = 0,
-        records_skipped: int = 0,
     ) -> int:
         return 1
 
     async def upsert_source_categories_hierarchy(
         self,
         source_code: str,
-        categories: list[NormalizedCategoryMetadata],
+        categories: Sequence[NormalizedCategoryMetadata],
         *,
         dry_run: bool = False,
+        synced_at: datetime | None = None,
         fence: SyncExecutionFence | None = None,
     ) -> CategoryHierarchyUpsertOutcome:
         return CategoryHierarchyUpsertOutcome(

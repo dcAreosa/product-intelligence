@@ -17,7 +17,10 @@ from fastapi.testclient import TestClient
 from joserfc import jwt as jose_jwt
 from joserfc.jwk import RSAKey
 
-from product_intelligence.application.auth_service import AuthService, _sha256_hex
+from product_intelligence.application.auth_service import (
+    AuthService,
+    _sha256_hex,  # pyright: ignore[reportPrivateUsage]
+)
 from product_intelligence.domain.auth import (
     AnalyticalAuthenticationError,
     AnalyticalAuthorizationError,
@@ -215,7 +218,9 @@ def test_canonical_principal_id_derivation_entra_and_generic() -> None:
 def test_uvicorn_access_log_redacts_oidc_callback_query_params() -> None:
     import logging
 
-    from product_intelligence.infrastructure.logging import _SensitiveAuthRedactionFilter
+    from product_intelligence.infrastructure.logging import (
+        _SensitiveAuthRedactionFilter,  # pyright: ignore[reportPrivateUsage]
+    )
 
     flt = _SensitiveAuthRedactionFilter()
     record = logging.LogRecord(
@@ -330,9 +335,13 @@ async def test_authlib_oidc_client_validates_claims_rotation_and_rejects_bad_tok
         return c
 
     current_token = ""
+
+    def _id_token_factory(_c: str, _v: str) -> str:
+        return current_token
+
     transport = _make_mock_oidc_transport(
         jwks_keys_fn=lambda: active_keys,
-        id_token_factory=lambda _c, _v: current_token,
+        id_token_factory=_id_token_factory,
     )
     client = AuthlibOidcProviderClient(
         provider_kind="entra",

@@ -46,6 +46,7 @@ class _FakeLocalizationRepo(LocalizationSyncRepository):
         snapshot: LocalizationSnapshot,
         *,
         dry_run: bool = False,
+        fence: object | None = None,
     ) -> LocalizationSyncSummary:
         self.synced_snapshots.append((snapshot, dry_run))
         return LocalizationSyncSummary(

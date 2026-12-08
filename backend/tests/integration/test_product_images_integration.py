@@ -40,6 +40,8 @@ class _FakeWooClient(WooCommerceRestClient):
         product_type: str,
         language: str,
         modified_after: datetime | None = None,
+        modified_before: datetime | None = None,
+        fields: Sequence[str] | None = None,
     ) -> WooCommercePage:
         if page > 1:
             return WooCommercePage(page=page, items=[], total=len(self._items), total_pages=1)

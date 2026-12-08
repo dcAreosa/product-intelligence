@@ -221,6 +221,7 @@ async def test_woo_sync_preserves_canonical_and_local_hosts() -> None:
             *,
             records_skipped: int = 0,
             complete_scope: tuple[str, str] | None = None,
+            fence: object | None = None,
         ) -> IngestionSummary:
             captured_sources.append(source)
             return IngestionSummary(

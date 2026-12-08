@@ -430,7 +430,7 @@ async def test_full_six_dataset_worker_lifecycle_chaining_watermarks_and_coverag
             settings=_test_settings(),
             woo_client_factory=lambda _cfg: woo_mock,
             woo_meta_client_factory=lambda _cfg: woo_mock,
-            woo_batch_client_factory=lambda _cfg: woo_mock,
+            woo_batch_client_factory=lambda _cfg: woo_mock,  # type: ignore[arg-type,return-value]
             gsc_client_factory=lambda: _MockGscClient(),  # type: ignore[return-value]
             ga4_client_factory=lambda _cfg: _MockGa4Client(),  # type: ignore[return-value]
             ads_client_factory=lambda: _MockAdsClient(),  # type: ignore[return-value]
@@ -514,7 +514,8 @@ async def test_full_six_dataset_worker_lifecycle_chaining_watermarks_and_coverag
         async with db_manager.session_factory() as session:
             assert await session.scalar(select(func.count(SourceProductModel.id))) == 1
             assert await session.scalar(select(func.count(SourceCategoryModel.id))) == 1
-            assert await session.scalar(select(func.count(SourceProductUrlAliasModel.id))) >= 1
+            alias_count = await session.scalar(select(func.count(SourceProductUrlAliasModel.id)))
+            assert alias_count is not None and alias_count >= 1
             assert await session.scalar(select(func.count(GscPageDailyFactModel.id))) == 1
             assert await session.scalar(select(func.count(Ga4ItemDailyFactModel.id))) == 1
             assert await session.scalar(select(func.count(AdsCampaignDailyFactModel.id))) == 1
@@ -588,10 +589,11 @@ async def test_worker_end_to_end_fence_propagation_blocks_stale_publication() ->
         # its DB lease expired while network-stalled and another worker took over ownership.
         class _NoOpLockManager:
             def acquire(self, locks: Any) -> Any:
+                from collections.abc import AsyncGenerator
                 from contextlib import asynccontextmanager
 
                 @asynccontextmanager
-                async def _cm() -> Any:
+                async def _cm() -> AsyncGenerator[None]:
                     yield
 
                 return _cm()

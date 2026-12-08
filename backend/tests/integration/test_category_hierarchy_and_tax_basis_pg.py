@@ -21,6 +21,7 @@ from product_intelligence.infrastructure.db.intelligence.catalog_reader import (
     SqlAlchemyCatalogIntelligenceReader,
 )
 from product_intelligence.infrastructure.db.intelligence.read_session import (
+    SliceLookupCache,
     SqlAlchemyAnalyticalReadContext,
 )
 from product_intelligence.infrastructure.db.models import (
@@ -287,7 +288,9 @@ async def _run_hierarchy_and_tax_basis_assertions(db_manager: DatabaseManager) -
         assert link_count == 2
 
         # Read context for store_a and verify hierarchy + tax basis
-        ctx: AnalyticalReadContext = SqlAlchemyAnalyticalReadContext(session=session, cache={})
+        ctx: AnalyticalReadContext = SqlAlchemyAnalyticalReadContext(
+            session=session, cache=SliceLookupCache()
+        )
         sources_a, _, cat_opts_a = await reader.load_context_sources_and_categories(
             ctx, source_code="store_a_meta"
         )

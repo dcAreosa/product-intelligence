@@ -198,6 +198,7 @@ class _FakeMetaRepo(SourceMetadataRepository):
         *,
         dry_run: bool = False,
         synced_at: datetime | None = None,
+        fence: object | None = None,
     ) -> CategoryHierarchyUpsertOutcome:
         cats = cast(tuple[NormalizedCategoryMetadata, ...], categories)
         stamp = synced_at or _SYNCED_AT
@@ -225,6 +226,8 @@ class _FakeMetaRepo(SourceMetadataRepository):
         provenance: str | None,
         verified_at: datetime | None,
         dry_run: bool = False,
+        allow_verified_flip: bool = False,
+        fence: object | None = None,
     ) -> PriceTaxBasisUpdateOutcome:
         self.tax_calls.append((source_code, price_tax_basis, provenance, dry_run))
         return PriceTaxBasisUpdateOutcome(

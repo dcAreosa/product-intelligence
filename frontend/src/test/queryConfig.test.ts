@@ -7,6 +7,7 @@ import {
   resolveAnalyticalWindowPolicy,
   shouldRetryQuery,
 } from "../query/queryPolicies";
+import { selectUnifiedProductsPlaceholderData } from "../query/useProductQueries";
 
 describe("query configuration, scope keys & error translation", () => {
   it("isolates query keys by store, property, and reporting window", () => {
@@ -92,5 +93,73 @@ describe("query configuration, scope keys & error translation", () => {
     const net = translateApiError(new TypeError("Failed to fetch"));
     expect(net.kind).toBe("network");
     expect(net.retryable).toBe(true);
+  });
+
+  it("preserves unified product placeholderData only within matching store, properties, and date window", () => {
+    const prevKey = pipQueryKeys.intelligence.products({
+      sourceCode: "zoca_woocommerce",
+      dateFrom: "2026-08-31",
+      dateTo: "2026-11-28",
+      ga4PropertyCode: "zoca-ga4",
+      adsAccountCode: "zoca-ads",
+      sortBy: "gsc_clicks",
+      sortDir: "desc",
+      page: 1,
+      pageSize: 25,
+    });
+    const sentinel = { items: [{ id: 1 }] };
+
+    // Same store, properties, and date window (sort/filter/page transition): allowed
+    expect(
+      selectUnifiedProductsPlaceholderData(sentinel, prevKey, {
+        sourceCode: "zoca_woocommerce",
+        dateFrom: "2026-08-31",
+        dateTo: "2026-11-28",
+        ga4PropertyCode: "zoca-ga4",
+        adsAccountCode: "zoca-ads",
+      }),
+    ).toBe(sentinel);
+
+    // Date-window change: must NOT reuse stale observations
+    expect(
+      selectUnifiedProductsPlaceholderData(sentinel, prevKey, {
+        sourceCode: "zoca_woocommerce",
+        dateFrom: "2026-11-01",
+        dateTo: "2026-11-28",
+        ga4PropertyCode: "zoca-ga4",
+        adsAccountCode: "zoca-ads",
+      }),
+    ).toBeUndefined();
+
+    // Store change: must NOT flash cross-store rows
+    expect(
+      selectUnifiedProductsPlaceholderData(sentinel, prevKey, {
+        sourceCode: "digalco_woocommerce",
+        dateFrom: "2026-08-31",
+        dateTo: "2026-11-28",
+        ga4PropertyCode: "zoca-ga4",
+        adsAccountCode: "zoca-ads",
+      }),
+    ).toBeUndefined();
+
+    // GA4 property or Ads account change: must NOT flash cross-property metrics
+    expect(
+      selectUnifiedProductsPlaceholderData(sentinel, prevKey, {
+        sourceCode: "zoca_woocommerce",
+        dateFrom: "2026-08-31",
+        dateTo: "2026-11-28",
+        ga4PropertyCode: "zoca-es",
+        adsAccountCode: "zoca-ads",
+      }),
+    ).toBeUndefined();
+    expect(
+      selectUnifiedProductsPlaceholderData(sentinel, prevKey, {
+        sourceCode: "zoca_woocommerce",
+        dateFrom: "2026-08-31",
+        dateTo: "2026-11-28",
+        ga4PropertyCode: "zoca-ga4",
+        adsAccountCode: null,
+      }),
+    ).toBeUndefined();
   });
 });

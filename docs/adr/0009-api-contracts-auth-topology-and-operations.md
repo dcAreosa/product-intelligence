@@ -1,6 +1,6 @@
 # ADR 0009: API Contracts, Authorization Boundaries, Process Topology, and Operational Readiness
 
-- **Status:** Accepted (Phase 6.2D)
+- **Status:** Accepted (Phase 6.2D; amended by [ADR 0012](0012-controlled-sync-enqueue-authorization.md) for controlled sync enqueueing and [ADR 0013](0013-oidc-authentication-and-server-side-sessions.md) for narrow `auth_oidc_flows`/`auth_sessions` persistence)
 - **Date:** 2026-11-25
 
 ## Context
@@ -31,7 +31,7 @@ Following completion of Phase 6.2C (`0013_id_hist_and_hosts`), PIP is ready to e
 
 - Every non-health route under `/api/v1/*` enforces `require_principal` (`api/dependencies.py`). Only `/api/v1/health/live` and `/api/v1/health/ready` remain unauthenticated for infrastructure probes.
 - `ObservabilityQueryService`, `SqlAlchemyObservabilityQueryRepository`, and `ReconciliationService` now enforce `PrincipalContext` and filter SQL queries by `allowed_source_codes` across `/api/v1/reconciliation/*` and `/api/v1/ingestion/*` — closing the pre-Phase 6.2D observability authorization gap.
-- OpenAPI docs routes (`/api/docs`, `/api/redoc`, `/api/openapi.json`) remain disabled when `APP_ENV=production`. HTTP exposes **read-only** (`GET` + read-only `POST` comparison/cohort evaluation) endpoints; catalog mutations and external syncs remain confined to explicit CLI commands.
+- OpenAPI docs routes (`/api/docs`, `/api/redoc`, `/api/openapi.json`) remain disabled when `APP_ENV=production`. HTTP analytical and stewardship endpoints remain strictly **read-only** (`GET` + read-only `POST` comparison/cohort evaluation); catalog mutations and external syncs remain confined to explicit CLI/worker processes. *(Amended by [ADR 0012](0012-controlled-sync-enqueue-authorization.md) for the single narrow exception of authenticated, policy-bounded asynchronous synchronization job enqueueing via `POST /api/v1/sync/trigger*`.)*
 
 ### 4. Process Topology, Native Backup/Restore, Offline Demo, & Reconciliation Runbook
 

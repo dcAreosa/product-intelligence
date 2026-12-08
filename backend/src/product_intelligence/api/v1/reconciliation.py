@@ -9,7 +9,10 @@ from product_intelligence.api.dependencies import ObservabilityQueryServiceDep
 from product_intelligence.domain.reconciliation import (
     CandidateFilterQuery,
     CandidateStatus,
+    DecisionType,
     MatchCandidateView,
+    ReconciliationDecisionFilterQuery,
+    ReconciliationDecisionView,
     parse_source_pair,
 )
 
@@ -60,6 +63,58 @@ class ReconciliationSummaryResponse(BaseModel):
     accepted_candidates: int
     rejected_candidates: int
     superseded_candidates: int
+
+
+class ReconciliationDecisionResponse(BaseModel):
+    """Read-only reconciliation decision audit record."""
+
+    id: int
+    decision: DecisionType
+    decided_by: str
+    decided_at: datetime
+    reason: str | None
+    candidate_id: int | None
+    candidate_rule_name: str | None
+    candidate_status: CandidateStatus | None
+    source_product_id: int | None
+    source_code: str | None
+    source_external_id: str | None
+    source_sku: str | None
+    source_title: str | None
+    affected_source_codes: list[str]
+    target_canonical_product_id: int | None
+    previous_canonical_product_id: int | None
+
+
+class ReconciliationDecisionPageResponse(BaseModel):
+    """Paginated read-only reconciliation decision history."""
+
+    items: list[ReconciliationDecisionResponse]
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
+
+
+def _to_decision_response(d: ReconciliationDecisionView) -> ReconciliationDecisionResponse:
+    return ReconciliationDecisionResponse(
+        id=d.id,
+        decision=d.decision,
+        decided_by=d.decided_by,
+        decided_at=d.decided_at,
+        reason=d.reason,
+        candidate_id=d.candidate_id,
+        candidate_rule_name=d.candidate_rule_name,
+        candidate_status=d.candidate_status,
+        source_product_id=d.source_product_id,
+        source_code=d.source_code,
+        source_external_id=d.source_external_id,
+        source_sku=d.source_sku,
+        source_title=d.source_title,
+        affected_source_codes=list(d.affected_source_codes),
+        target_canonical_product_id=d.target_canonical_product_id,
+        previous_canonical_product_id=d.previous_canonical_product_id,
+    )
 
 
 def _to_candidate_response(c: MatchCandidateView) -> MatchCandidateResponse:
@@ -225,4 +280,34 @@ async def get_reconciliation_summary(
         accepted_candidates=summary.accepted_candidates,
         rejected_candidates=summary.rejected_candidates,
         superseded_candidates=summary.superseded_candidates,
+    )
+
+
+@router.get(
+    "/decisions",
+    response_model=ReconciliationDecisionPageResponse,
+    summary="List paginated reconciliation decision history (read-only)",
+)
+async def list_reconciliation_decisions(
+    service: ObservabilityQueryServiceDep,
+    decision: DecisionType | None = None,
+    source_code: Annotated[str | None, Query(min_length=1, max_length=64)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> ReconciliationDecisionPageResponse:
+    """Return paginated read-only reconciliation decision history across authorized sources."""
+    page = await service.list_decisions_page(
+        ReconciliationDecisionFilterQuery(
+            decision=decision,
+            source_code=source_code.strip() if source_code else None,
+            limit=limit,
+            offset=offset,
+        )
+    )
+    return ReconciliationDecisionPageResponse(
+        items=[_to_decision_response(item) for item in page.items],
+        total=page.total,
+        limit=page.limit,
+        offset=page.offset,
+        has_more=(page.offset + len(page.items)) < page.total,
     )

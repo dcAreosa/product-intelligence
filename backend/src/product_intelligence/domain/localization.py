@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal, Protocol
 
+from product_intelligence.domain.sync import SyncExecutionFence
+
 LOCALIZATION_SNAPSHOT_SCHEMA_VERSION: int = 1
 
 DEFAULT_WPML_PRODUCT_PREFIXES: Mapping[str, str] = MappingProxyType(
@@ -40,20 +42,20 @@ LocalizationAliasType = Literal[
 
 @dataclass(frozen=True, slots=True)
 class PrimaryProductPermalinkEntry:
-    """Authoritative primary-language (es) product permalink for snapshot validation."""
+    """Authoritative primary-language product permalink for snapshot validation."""
 
     external_id: str
-    wpml_trid: str
+    wpml_trid: str | None
     permalink: str
     post_status: str
 
 
 @dataclass(frozen=True, slots=True)
 class VerifiedTranslationEntry:
-    """Authoritative localized URL identity tied to a primary Spanish simple product."""
+    """Authoritative localized URL identity tied to a primary simple product."""
 
     primary_external_id: str
-    wpml_trid: str
+    wpml_trid: str | None
     language_code: str
     localized_post_id: str
     localized_permalink: str
@@ -61,6 +63,17 @@ class VerifiedTranslationEntry:
     alias_type: LocalizationAliasType
     verification_method: str
     provenance: str
+
+
+@dataclass(frozen=True, slots=True)
+class SourceProductLocalizationSeed:
+    """Persisted primary source product metadata used to drive REST localization acquisition."""
+
+    external_id: str
+    permalink: str | None
+    status: str
+    language_code: str
+    translations_map: Mapping[str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +87,7 @@ class LocalizationSnapshot:
     allowed_hosts: tuple[str, ...]
     primary_products: tuple[PrimaryProductPermalinkEntry, ...]
     translations: tuple[VerifiedTranslationEntry, ...]
+    primary_language: str = "es"
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +112,33 @@ class LocalizationSyncSummary:
     dry_run: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class RestLocalizationSyncReport:
+    """Detailed operational report for automated WooCommerce/WPML REST localization sync."""
+
+    source_code: str
+    primary_language: str
+    snapshot_id: str
+    snapshot_mode: LocalizationSnapshotMode
+    dry_run: bool
+    status: Literal["succeeded", "aborted_incomplete", "failed"]
+    primary_products_inspected: int
+    translation_relationships_discovered: int
+    requested_translation_ids: int
+    returned_translation_ids: int
+    api_batches_executed: int
+    failed_batches: int
+    missing_or_unresolved_ids: tuple[str, ...]
+    unpublished_translations: int
+    validated_translations: int
+    conflicting_relationships: tuple[str, ...]
+    acquisition_complete: bool
+    acquisition_duration_seconds: float
+    persistence_duration_seconds: float
+    sync_summary: LocalizationSyncSummary | None = None
+    error_summary: str | None = None
+
+
 class LocalizationSyncRepository(Protocol):
     """Persistence port for transactional localization snapshot synchronization."""
 
@@ -106,6 +147,17 @@ class LocalizationSyncRepository(Protocol):
         snapshot: LocalizationSnapshot,
         *,
         dry_run: bool = False,
+        fence: SyncExecutionFence | None = None,
     ) -> LocalizationSyncSummary:
         """Validate, upsert, and (if complete) safely deactivate stale aliases atomically."""
+        ...
+
+    async def list_primary_products_for_localization(
+        self,
+        source_code: str,
+        *,
+        primary_language: str,
+        limit: int | None = None,
+    ) -> tuple[SourceProductLocalizationSeed, ...]:
+        """Return active primary simple products with their persisted translation maps."""
         ...

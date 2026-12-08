@@ -1,3 +1,4 @@
+import { LOCAL_DEV_AUTH_ME } from "./authFixtures";
 import { QueryClient } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
@@ -332,6 +333,9 @@ describe("Phase 8B.5 — Store Pulse signals & Data Stewardship helpers", () => 
     const requestedOffsets: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.startsWith("/api/v1/health/live")) {
         return jsonResponse({ status: "ok" });
       }
@@ -450,6 +454,9 @@ describe("Phase 8B.5 — Store Pulse signals & Data Stewardship helpers", () => 
   it("renders independent left/right candidate thumbnails for different, identical, and one-side-missing images with non-equivalence note", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.startsWith("/api/v1/health/live")) {
         return jsonResponse({ status: "ok" });
       }
@@ -578,5 +585,484 @@ describe("Phase 8B.5 — Store Pulse signals & Data Stewardship helpers", () => 
         .querySelector("img")
         ?.getAttribute("src"),
     ).toBe("/demo-images/right-only.svg");
+  });
+
+  it("uses canonical multi-feed product Ads leaders and distinct SKU / residual campaign spend wording (F-03, F-04)", () => {
+    const adsSummary: AdsSummary = {
+      account_code: "demo-ads-eu",
+      customer_id: "123-456-7890",
+      display_name: "Demo EU Ads",
+      currency_code: "EUR",
+      date_from: "2026-10-01",
+      date_to: "2026-11-29",
+      available_campaign_date_min: "2026-10-01",
+      available_campaign_date_max: "2026-11-22",
+      available_product_date_min: "2026-10-01",
+      available_product_date_max: "2026-11-22",
+      campaign_rows: 3,
+      campaign_impressions: 2000,
+      campaign_clicks: 185,
+      campaign_cost_micros: 1_000_000_000,
+      campaign_cost_eur: "1000.00",
+      campaign_ctr: 0.0925,
+      campaign_cpc_eur: 5.41,
+      campaign_conversions: "10",
+      campaign_conversions_value: "3000.00",
+      campaign_roas: 3.0,
+      channel_breakdown: [],
+      product_rows: 6,
+      product_impressions: 1500,
+      product_clicks: 140,
+      product_cost_micros: 900_000_000,
+      product_cost_eur: "900.00",
+      product_conversions: "8",
+      product_conversions_value: "2700.00",
+      non_search_campaign_cost_eur: "900.00",
+      product_cost_share_of_non_search: 1,
+      identity_coverage: {
+        distinct_product_item_ids: 10,
+        exact_matched_ids: 8,
+        ambiguous_ids: 1,
+        ambiguous_skus: ["DUP-1"],
+        unmatched_ids: 1,
+        blank_identifier_rows: 0,
+        total_clicks: 140,
+        matched_clicks: 120,
+        matched_click_share: 0.85,
+        total_cost_micros: 900_000_000,
+        total_cost_eur: "900.00",
+        matched_cost_micros: 800_000_000,
+        matched_cost_eur: "800.00",
+        matched_cost_share: 0.89,
+        total_conversions_value: "2700.00",
+        matched_conversions_value: "2400.00",
+        matched_conversions_value_share: 0.89,
+        by_language_market: [],
+      },
+      limitations: [],
+    };
+
+    const signals = deriveStorePulseSignals({
+      catalogCurrency: "EUR",
+      hasGsc: false,
+      hasGa4: false,
+      hasAds: true,
+      adsSummary,
+      topAdsProducts: [
+        {
+          canonical_product_id: 501,
+          canonical_title: "Multi-Feed Laptop",
+          canonical_slug: "multi-feed-laptop",
+          confirmed_member_count: 1,
+          source_product_id: 501,
+          source_code: "demo_store_eu",
+          source_name: "Demo EU Store",
+          external_id: "501",
+          sku: "MULTI-01",
+          category_name: "Laptops",
+          status: "publish",
+          stock_status: "instock",
+          stock_quantity: 5,
+          price_amount: "299.00",
+          currency: "EUR",
+          permalink: "https://demo.example/p/multi-01",
+          last_seen_at: "2026-11-28T09:00:00Z",
+          source_modified_at: null,
+          gsc_clicks: null,
+          gsc_impressions: null,
+          gsc_ctr: null,
+          gsc_avg_position: null,
+          gsc_availability: {
+            state: "not_configured",
+            source_kind: null,
+            property_code: null,
+            latest_data_date: null,
+            last_import_at: null,
+            note: "Not configured",
+          },
+          ga4_items_viewed: null,
+          ga4_items_purchased: null,
+          ga4_item_revenue: null,
+          ga4_availability: {
+            state: "not_configured",
+            source_kind: null,
+            property_code: null,
+            latest_data_date: null,
+            last_import_at: null,
+            note: "Not configured",
+          },
+          ads_impressions: 1200,
+          ads_clicks: 120,
+          ads_cost: "450.00",
+          ads_conversions: "4",
+          ads_conversion_value: "1800.00",
+          ads_roas: 4.0,
+          ads_availability: {
+            state: "matched_available",
+            source_kind: "google_ads",
+            property_code: "demo-ads-eu",
+            latest_data_date: "2026-11-22",
+            last_import_at: "2026-11-28T09:00:00Z",
+            note: "Available",
+          },
+        } as never,
+      ],
+    });
+
+    const adsSignal = signals.find((s) => s.id === "ads-spend-and-attribution");
+    expect(adsSignal).toBeDefined();
+    expect(adsSignal?.summary).toContain(
+      "Highest Shopping product spend (all feeds): Multi-Feed Laptop (MULTI-01) (450.00 EUR, 4.00x ROAS).",
+    );
+    expect(adsSignal?.summary).toContain(
+      "residual campaign spend outside Shopping offer facts",
+    );
+    expect(adsSignal?.summary).toContain("out of 10 distinct SKUs");
+    expect(adsSignal?.summary).not.toContain("non-Shopping spend");
+  });
+
+  it("renders Intra-Store Identity, Attribution Quality, and empty Decision History tabs on StewardshipPage (2I.1)", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
+      if (url.startsWith("/api/v1/health/live")) {
+        return jsonResponse({ status: "ok" });
+      }
+      if (url.startsWith("/api/v1/health/ready")) {
+        return jsonResponse({ status: "ok", database: "ok", detail: "ok" });
+      }
+      if (url.startsWith("/api/v1/intelligence/context")) {
+        return jsonResponse({
+          sources: [
+            {
+              code: "demo_store_eu",
+              name: "Demo EU Store",
+              source_type: "woocommerce",
+              product_count: 10,
+              last_import_at: "2026-11-23T09:00:00Z",
+            },
+          ],
+          gsc_properties: [
+            {
+              property_code: "demo-gsc-eu",
+              display_name: "Demo GSC",
+              eligible_source_codes: ["demo_store_eu"],
+              source_kind: "synthetic",
+              last_import_at: "2026-11-23T09:00:00Z",
+              latest_data_date: "2026-11-22",
+            },
+          ],
+          ga4_properties: [
+            {
+              property_code: "demo-ga4-eu",
+              display_name: "Demo GA4",
+              eligible_source_codes: ["demo_store_eu"],
+              currency_code: "EUR",
+              source_kind: "synthetic",
+              lifecycle_status: "active",
+              is_preferred: true,
+              last_import_at: "2026-11-23T09:00:00Z",
+              latest_data_date: "2026-11-22",
+            },
+          ],
+          ads_accounts: [
+            {
+              account_code: "demo-ads-eu",
+              display_name: "Demo Ads",
+              eligible_source_codes: ["demo_store_eu"],
+              currency_code: "EUR",
+              source_kind: "synthetic",
+              last_import_at: "2026-11-23T09:00:00Z",
+              latest_data_date: "2026-11-22",
+            },
+          ],
+          categories: [],
+          latest_data_date: "2026-11-22",
+        });
+      }
+      if (url.startsWith("/api/v1/ingestion/sources")) {
+        return jsonResponse([]);
+      }
+      if (url.startsWith("/api/v1/ingestion/runs")) {
+        return jsonResponse([]);
+      }
+      if (url.startsWith("/api/v1/reconciliation/summary")) {
+        return jsonResponse({
+          total_source_products: 10,
+          total_canonical_products: 10,
+          pending_candidates: 0,
+          accepted_candidates: 0,
+          rejected_candidates: 0,
+          superseded_candidates: 0,
+        });
+      }
+      if (url.startsWith("/api/v1/reconciliation/candidates/page")) {
+        return jsonResponse({
+          items: [],
+          total: 0,
+          limit: 25,
+          offset: 0,
+          has_more: false,
+        });
+      }
+      if (url.startsWith("/api/v1/stewardship/intra-store-issues")) {
+        return jsonResponse({
+          source_code: "demo_store_eu",
+          source_name: "Demo EU Store",
+          total_source_products: 10,
+          external_id_unique_enforced: true,
+          duplicate_external_id_groups: 0,
+          duplicate_sku_group_count: 1,
+          duplicate_sku_product_count: 2,
+          duplicate_dcatalogo_id_group_count: 1,
+          duplicate_dcatalogo_id_product_count: 2,
+          suspected_localization_anomaly_groups: 1,
+          duplicate_same_language_groups: 0,
+          date_from: "2026-10-24",
+          date_to: "2026-11-22",
+          ga4_property_code: "demo-ga4-eu",
+          ads_account_code: "demo-ads-eu",
+          ga4_currency_code: "EUR",
+          ads_currency_code: "EUR",
+          total_ga4_withheld_revenue: "300.00",
+          total_ads_withheld_cost: "9.44",
+          total_groups: 1,
+          limit: 50,
+          offset: 0,
+          has_more: false,
+          groups: [
+            {
+              source_code: "demo_store_eu",
+              identifier_kind: "sku",
+              normalized_value: "DUP-SKU-1",
+              observed_values: ["DUP-SKU-1"],
+              member_count: 2,
+              in_stock_member_count: 1,
+              structural_pattern: "suspected_localization_anomaly",
+              pattern_explanation:
+                "Imported translation-map evidence shows a multi-language record alongside singleton-map records.",
+              co_occurring_identifier_kinds: ["dcatalogo_id"],
+              members: [
+                {
+                  source_product_id: 1,
+                  canonical_product_id: 1,
+                  external_id: "1001",
+                  sku: "DUP-SKU-1",
+                  dcatalogo_id: "7701",
+                  title: "Primary Laptop ES",
+                  primary_thumbnail_url: null,
+                  status: "publish",
+                  stock_status: "instock",
+                  stock_quantity: 4,
+                  is_active: true,
+                  language_code: "es",
+                  permalink: "https://demo.test/producto/laptop-es/",
+                  active_alias_count: 4,
+                  localized_aliases: [],
+                  translation_map_languages: ["en", "es", "fr", "it", "pt-pt"],
+                  translation_map_size: 5,
+                  reconciliation_decision_count: 0,
+                },
+                {
+                  source_product_id: 2,
+                  canonical_product_id: 2,
+                  external_id: "1002",
+                  sku: "DUP-SKU-1",
+                  dcatalogo_id: "7701",
+                  title: "Orphan Laptop FR",
+                  primary_thumbnail_url: null,
+                  status: "publish",
+                  stock_status: "outofstock",
+                  stock_quantity: 0,
+                  is_active: true,
+                  language_code: "es",
+                  permalink: "https://demo.test/producto/laptop-fr/",
+                  active_alias_count: 0,
+                  localized_aliases: [],
+                  translation_map_languages: ["es"],
+                  translation_map_size: 1,
+                  reconciliation_decision_count: 0,
+                },
+              ],
+              attribution_impact: {
+                ga4_ambiguous_fact_rows: 10,
+                ga4_items_viewed: 25,
+                ga4_items_added_to_cart: 2,
+                ga4_items_purchased: 2,
+                ga4_withheld_revenue: "300.00",
+                ads_ambiguous_fact_rows: 20,
+                ads_distinct_offers: 3,
+                ads_impressions: 500,
+                ads_clicks: 12,
+                ads_withheld_cost: "9.44",
+                ads_conversions: "0",
+                ads_conversions_value: "0",
+              },
+            },
+          ],
+        });
+      }
+      if (url.startsWith("/api/v1/stewardship/attribution-quality")) {
+        return jsonResponse({
+          source_code: "demo_store_eu",
+          source_name: "Demo EU Store",
+          date_from: "2026-10-24",
+          date_to: "2026-11-22",
+          gsc: {
+            availability: "configured",
+            property_code: "demo-gsc-eu",
+            display_name: "Demo GSC",
+            fallback_matching_enabled: false,
+            matched_url_count: 10,
+            non_product_url_count: 5,
+            unresolved_product_url_count: 1,
+            unresolved_fact_rows: 3,
+            unresolved_clicks: 2,
+            unresolved_impressions: 35,
+            unresolved_urls: [
+              {
+                raw_page_url: "https://demo.test/it/producto/demo/",
+                normalized_path: "/it/producto/demo/",
+                observation_rows: 3,
+                clicks: 2,
+                impressions: 35,
+                explanation: "No matching direct permalink or verified alias.",
+              },
+            ],
+          },
+          ga4: {
+            availability: "configured",
+            property_code: "demo-ga4-eu",
+            display_name: "Demo GA4",
+            currency_code: "EUR",
+            configured_classification_rules: 1,
+            ambiguous_distinct_item_ids: 1,
+            ambiguous_fact_rows: 10,
+            ambiguous_totals: {
+              items_viewed: 25,
+              items_added_to_cart: 2,
+              items_purchased: 2,
+              item_revenue: "300.00",
+            },
+            supplementary_distinct_item_ids: 1,
+            supplementary_fact_rows: 5,
+            supplementary_totals: {
+              items_viewed: 0,
+              items_added_to_cart: 5,
+              items_purchased: 2,
+              item_revenue: "120.50",
+            },
+            unmatched_unclassified_distinct_item_ids: 1,
+            unmatched_unclassified_fact_rows: 2,
+            unmatched_unclassified_totals: {
+              items_viewed: 10,
+              items_added_to_cart: 0,
+              items_purchased: 0,
+              item_revenue: "0.00",
+            },
+            invalid_distinct_item_ids: 0,
+            invalid_fact_rows: 0,
+            invalid_totals: {
+              items_viewed: 0,
+              items_added_to_cart: 0,
+              items_purchased: 0,
+              item_revenue: "0.00",
+            },
+            ambiguous_items: [],
+            supplementary_items: [],
+            unmatched_items: [],
+          },
+          ads: {
+            availability: "configured",
+            account_code: "demo-ads-eu",
+            display_name: "Demo Ads",
+            currency_code: "EUR",
+            ambiguous_distinct_identifiers: 1,
+            ambiguous_distinct_offers: 3,
+            ambiguous_fact_rows: 20,
+            ambiguous_totals: {
+              impressions: 500,
+              clicks: 12,
+              cost: "9.44",
+              conversions: "0",
+              conversions_value: "0",
+            },
+            unmatched_distinct_identifiers: 0,
+            unmatched_distinct_offers: 0,
+            unmatched_fact_rows: 0,
+            unmatched_totals: {
+              impressions: 0,
+              clicks: 0,
+              cost: "0.00",
+              conversions: "0",
+              conversions_value: "0",
+            },
+            blank_item_id_summary: null,
+            ambiguous_items: [],
+            unmatched_items: [],
+          },
+          cross_channel_corroborations: [],
+        });
+      }
+      if (url.startsWith("/api/v1/reconciliation/decisions")) {
+        return jsonResponse({
+          items: [],
+          total: 0,
+          limit: 20,
+          offset: 0,
+          has_more: false,
+        });
+      }
+      return jsonResponse({});
+    });
+
+    const queryClient = createTestQueryClient();
+    render(
+      <AppShellProviders queryClient={queryClient}>
+        <MemoryRouter
+          initialEntries={[
+            "/stewardship?store=demo_store_eu&from=2026-10-24&to=2026-11-22",
+          ]}
+        >
+          <PipRoutes />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    // 1. Switch to Intra-Store Identity tab and expand member evidence
+    await waitFor(() => {
+      expect(screen.getByText("Intra-Store Identity")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText("Intra-Store Identity"));
+    await waitFor(() => {
+      expect(screen.getByText("DUP-SKU-1")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Inspect members/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Primary Laptop ES")).toBeInTheDocument();
+      expect(screen.getByText("Orphan Laptop FR")).toBeInTheDocument();
+    });
+
+    // 2. Switch to Attribution Quality tab and verify GSC fallback disabled + supplementary add-ons
+    fireEvent.click(screen.getByText("Attribution Quality"));
+    await waitFor(() => {
+      expect(
+        screen.getByText("Unified Cross-Channel Attribution Quality"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("Fallback matching disabled"),
+      ).toBeInTheDocument();
+      expect(screen.getByText("/it/producto/demo/")).toBeInTheDocument();
+    });
+
+    // 3. Switch to Decision History tab and verify empty state
+    fireEvent.click(screen.getByText("Decision History"));
+    await waitFor(() => {
+      expect(
+        screen.getByText("No reconciliation decisions recorded"),
+      ).toBeInTheDocument();
+    });
   });
 });

@@ -150,14 +150,34 @@ export function CompareCoverageAndQualityStrip({
                     warning={windowCoverage.ads.warning}
                   />
                 )}
-                {secondaryWindowCoverage && (
-                  <SemanticPill tone="neutral">
-                    Prior GSC {secondaryWindowCoverage.gsc.covered_days}/
-                    {secondaryWindowCoverage.gsc.requested_days}d · GA4{" "}
-                    {secondaryWindowCoverage.ga4.covered_days}/
-                    {secondaryWindowCoverage.ga4.requested_days}d
-                  </SemanticPill>
-                )}
+                {secondaryWindowCoverage &&
+                  (() => {
+                    const priorParts: string[] = [];
+                    if (capabilities.channels.hasGsc) {
+                      priorParts.push(
+                        `GSC ${secondaryWindowCoverage.gsc.covered_days}/${secondaryWindowCoverage.gsc.requested_days}d`,
+                      );
+                    }
+                    if (capabilities.channels.hasGa4) {
+                      priorParts.push(
+                        `GA4 ${secondaryWindowCoverage.ga4.covered_days}/${secondaryWindowCoverage.ga4.requested_days}d`,
+                      );
+                    }
+                    if (
+                      capabilities.channels.hasAds &&
+                      secondaryWindowCoverage.ads
+                    ) {
+                      priorParts.push(
+                        `Ads ${secondaryWindowCoverage.ads.covered_days}/${secondaryWindowCoverage.ads.requested_days}d`,
+                      );
+                    }
+                    if (priorParts.length === 0) return null;
+                    return (
+                      <SemanticPill tone="neutral">
+                        Prior {priorParts.join(" · ")}
+                      </SemanticPill>
+                    );
+                  })()}
               </Group>
 
               <Group gap={6} wrap="nowrap">

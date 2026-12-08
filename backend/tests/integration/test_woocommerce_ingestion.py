@@ -96,6 +96,8 @@ class _FakeWooClient(WooCommerceRestClient):
         product_type: str,
         language: str,
         modified_after: datetime | None = None,
+        modified_before: datetime | None = None,
+        fields: Sequence[str] | None = None,
     ) -> WooCommercePage:
         if self._fail_on_page == page:
             raise WooCommerceTransportError("Simulated network failure on page 2")

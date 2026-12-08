@@ -520,3 +520,186 @@ async def test_localization_snapshot_lifecycle_fallbacks_and_rollback() -> None:
         assert prods_after.items[0].clicks == 6
     finally:
         await db.dispose()
+
+
+@pytest.mark.asyncio
+async def test_rest_localization_sync_end_to_end_dry_run_idempotency_and_conflict() -> None:
+    """Verify REST localization acquisition in PostgreSQL (dry-run, persist, idempotent, clash)."""
+    from collections.abc import Sequence
+
+    from product_intelligence.domain.woocommerce import WooCommerceBatchProductClient
+
+    class _StubWooClient(WooCommerceBatchProductClient):
+        def __init__(self, responses: dict[str, list[dict[str, object]]]) -> None:
+            self._responses = responses
+
+        async def fetch_products_by_ids(
+            self,
+            *,
+            post_ids: Sequence[str],
+            language: str,
+            fields: Sequence[str] | None = None,
+        ) -> Sequence[dict[str, object]]:
+            wanted = set(post_ids)
+            return [
+                item for item in self._responses.get(language, []) if str(item.get("id")) in wanted
+            ]
+
+    settings = get_settings()
+    db = DatabaseManager(settings.database_url)
+    try:
+        await _seed_two_products(db)
+        # Attach persisted WCML raw_payload.translations to the two seeded primary products
+        async with db.session_factory() as session, session.begin():
+            sp1 = await session.scalar(
+                select(SourceProductModel).where(SourceProductModel.external_id == "1001")
+            )
+            sp2 = await session.scalar(
+                select(SourceProductModel).where(SourceProductModel.external_id == "1002")
+            )
+            assert sp1 is not None and sp2 is not None
+            sp1.raw_payload = {"id": 1001, "translations": {"es": "1001", "fr": "2001"}}
+            sp2.raw_payload = {"id": 1002, "translations": {"es": "1002", "pt-pt": "3002"}}
+
+        loc_repo = SqlAlchemyLocalizationSyncRepository(db.session_factory)
+        loc_svc = LocalizationSyncService(loc_repo)
+        woo_ok = _StubWooClient(
+            {
+                "fr": [
+                    {
+                        "id": 2001,
+                        "permalink": "https://zoca.es/fr/produit/p1-fr/",
+                        "status": "publish",
+                        "lang": "fr",
+                        "translations": {"es": "1001", "fr": "2001"},
+                    }
+                ],
+                "pt-pt": [
+                    {
+                        "id": 3002,
+                        "permalink": "https://zoca.es/pt-pt/produto/p2-pt/",
+                        "status": "publish",
+                        "lang": "pt-pt",
+                        "translations": {"es": "1002", "pt-pt": "3002"},
+                    }
+                ],
+            }
+        )
+
+        # 1. Dry-run previews creation without persisting any rows
+        dry = await loc_svc.sync_from_woocommerce_rest(
+            woo_client=woo_ok,
+            source_code="zoca_woocommerce",
+            snapshot_id="rest-snap-dry",
+            snapshot_mode="complete",
+            allowed_hosts=["zoca.es"],
+            dry_run=True,
+        )
+        assert dry.status == "succeeded"
+        assert dry.dry_run is True
+        assert dry.sync_summary is not None
+        assert dry.sync_summary.records_created == 2
+        async with db.session_factory() as session:
+            assert (await session.scalars(select(SourceProductUrlAliasModel))).all() == []
+
+        # 2. Real complete run persists aliases with wpml_trid=None & REST provenance
+        real = await loc_svc.sync_from_woocommerce_rest(
+            woo_client=woo_ok,
+            source_code="zoca_woocommerce",
+            snapshot_id="rest-snap-1",
+            snapshot_mode="complete",
+            allowed_hosts=["zoca.es"],
+        )
+        assert real.status == "succeeded"
+        assert real.acquisition_complete is True
+        assert real.sync_summary is not None
+        assert real.sync_summary.records_created == 2
+
+        async with db.session_factory() as session:
+            aliases = (await session.scalars(select(SourceProductUrlAliasModel))).all()
+            assert len(aliases) == 2
+            assert all(a.wpml_trid is None for a in aliases)
+            assert all(a.verification_method == "wcml_rest_translations" for a in aliases)
+
+        # 3. Repeat run is strictly idempotent
+        repeat = await loc_svc.sync_from_woocommerce_rest(
+            woo_client=woo_ok,
+            source_code="zoca_woocommerce",
+            snapshot_id="rest-snap-2",
+            snapshot_mode="complete",
+            allowed_hosts=["zoca.es"],
+        )
+        assert repeat.status == "succeeded"
+        assert repeat.sync_summary is not None
+        assert repeat.sync_summary.records_created == 0
+        assert repeat.sync_summary.records_unchanged == 2
+
+        # 3b. Regression: omitted translation ID in HTTP 200 response MUST abort complete mode
+        # and NEVER deactivate the previously verified alias for that ID.
+        woo_missing_2001 = _StubWooClient(
+            {
+                "fr": [],  # 2001 omitted from otherwise successful batch
+                "pt-pt": [
+                    {
+                        "id": 3002,
+                        "permalink": "https://zoca.es/pt-pt/produto/p2-pt/",
+                        "status": "publish",
+                        "lang": "pt-pt",
+                        "translations": {"es": "1002", "pt-pt": "3002"},
+                    }
+                ],
+            }
+        )
+        aborted = await loc_svc.sync_from_woocommerce_rest(
+            woo_client=woo_missing_2001,
+            source_code="zoca_woocommerce",
+            snapshot_id="rest-snap-missing-2001",
+            snapshot_mode="complete",
+            allowed_hosts=["zoca.es"],
+        )
+        assert aborted.status == "aborted_incomplete"
+        assert aborted.acquisition_complete is False
+        assert aborted.missing_or_unresolved_ids == ("2001",)
+        assert aborted.sync_summary is None
+        async with db.session_factory() as session:
+            preserved = await session.scalar(
+                select(SourceProductUrlAliasModel).where(
+                    SourceProductUrlAliasModel.normalized_path == "/fr/produit/p1-fr/"
+                )
+            )
+            assert preserved is not None
+            assert preserved.is_active is True
+
+        # 4. URL ownership conflict (1002 tries to claim 1001's /fr/produit/p1-fr/) is rejected
+        woo_conflict = _StubWooClient(
+            {
+                "fr": [
+                    {
+                        "id": 2001,
+                        "permalink": "https://zoca.es/fr/produit/p1-fr/",
+                        "status": "publish",
+                        "lang": "fr",
+                        "translations": {"es": "1001", "fr": "2001"},
+                    }
+                ],
+                "pt-pt": [
+                    {
+                        "id": 3002,
+                        "permalink": "https://zoca.es/fr/produit/p1-fr/",  # collides with 1001!
+                        "status": "publish",
+                        "lang": "pt-pt",
+                        "translations": {"es": "1002", "pt-pt": "3002"},
+                    }
+                ],
+            }
+        )
+        with pytest.raises(GscConflictError):
+            await loc_svc.sync_from_woocommerce_rest(
+                woo_client=woo_conflict,
+                source_code="zoca_woocommerce",
+                snapshot_id="rest-snap-conflict",
+                snapshot_mode="complete",
+                allowed_hosts=["zoca.es"],
+            )
+    finally:
+        await db.dispose()

@@ -947,16 +947,23 @@ export function ComparePage() {
         !memberScopeError &&
         eligibleDefinitions.length > 0 && (
           <Paper withBorder px="sm" py={6}>
-            <CompareMetricGroupControls
-              capabilities={capabilities}
-              preset={metricPreset}
-              activeGroups={activeGroups}
-              visibleMetricCount={visibleDefinitions.length}
-              totalMetricCount={eligibleDefinitions.length}
-              onSelectCore={() => setMetricPreset("core")}
-              onSelectAll={() => setMetricPreset("all")}
-              onToggleGroup={handleToggleGroup}
-            />
+            <Stack gap={4}>
+              <CompareMetricGroupControls
+                capabilities={capabilities}
+                preset={metricPreset}
+                activeGroups={activeGroups}
+                visibleMetricCount={visibleDefinitions.length}
+                totalMetricCount={eligibleDefinitions.length}
+                onSelectCore={() => setMetricPreset("core")}
+                onSelectAll={() => setMetricPreset("all")}
+                onToggleGroup={handleToggleGroup}
+              />
+              <Text size="xs" c="dimmed">
+                Snapshot price &amp; stock reflect the latest catalog import;
+                channel metrics reflect the selected reporting window (
+                {state.dateFrom} → {state.dateTo}).
+              </Text>
+            </Stack>
           </Paper>
         )}
 
@@ -991,6 +998,7 @@ export function ComparePage() {
             }
             onRetry={() => void productsCompareQuery.refetch()}
             onInspectProvenance={openProvenance}
+            priceTaxBasis={capabilities.selectedSource?.price_tax_basis}
           />
         )}
 
@@ -1001,6 +1009,7 @@ export function ComparePage() {
           dateFrom={state.dateFrom}
           dateTo={state.dateTo}
           targetId={periodTargetId}
+          targetDetail={targetDetailQuery.data}
           data={periodsCompareQuery.data}
           visibleDefinitions={visibleDefinitions}
           isLoading={
@@ -1021,6 +1030,7 @@ export function ComparePage() {
           }
           onRetry={() => void periodsCompareQuery.refetch()}
           onInspectProvenance={openProvenance}
+          priceTaxBasis={capabilities.selectedSource?.price_tax_basis}
         />
       )}
 
@@ -1072,6 +1082,7 @@ export function ComparePage() {
             }
           }}
           onInspectProvenance={openProvenance}
+          priceTaxBasis={capabilities.selectedSource?.price_tax_basis}
         />
       )}
     </Stack>

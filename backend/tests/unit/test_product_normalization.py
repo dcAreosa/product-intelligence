@@ -29,6 +29,7 @@ class _RecordingRepo(ProductIngestionRepository):
         *,
         records_skipped: int = 0,
         complete_scope: tuple[str, str] | None = None,
+        fence: object | None = None,
     ) -> IngestionSummary:
         self.imported = list(products)
         return IngestionSummary(

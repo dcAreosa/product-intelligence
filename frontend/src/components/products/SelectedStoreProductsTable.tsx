@@ -38,6 +38,10 @@ import {
   getStockStatusTone,
 } from "../../domain/analyticalFormat";
 import type { StoreCapabilities } from "../../domain/capabilities";
+import {
+  type PriceTaxBasis,
+  formatPriceTaxBasis,
+} from "../../domain/priceTaxBasis";
 import { MAX_COMPARE_PRODUCTS } from "../../routing/urlState";
 import {
   type MetricProvenancePayload,
@@ -64,6 +68,8 @@ export interface SelectedStoreProductsTableProps {
   onInspectProvenance: (payload: MetricProvenancePayload) => void;
   selectedCompareIds: number[];
   onToggleCompareId: (item: UnifiedProductListItem) => void;
+  priceTaxBasis?: PriceTaxBasis | null;
+  priceTaxBasisProvenance?: string | null;
 }
 
 function SortHeaderButton({
@@ -110,37 +116,6 @@ function SortHeaderButton({
   );
 }
 
-function NonSortableHeader({
-  label,
-  tooltip,
-  align = "right",
-}: {
-  label: string;
-  tooltip: string;
-  align?: "left" | "right";
-}) {
-  return (
-    <Tooltip label={tooltip} multiline w={230}>
-      <Text
-        span
-        size="xs"
-        fw={700}
-        style={{
-          display: "inline-block",
-          width: "100%",
-          textAlign: align,
-          whiteSpace: "nowrap",
-          cursor: "help",
-          textDecoration: "underline dotted",
-          textUnderlineOffset: 3,
-        }}
-      >
-        {label}
-      </Text>
-    </Tooltip>
-  );
-}
-
 export function SelectedStoreProductsTable({
   items,
   capabilities,
@@ -157,12 +132,18 @@ export function SelectedStoreProductsTable({
   onInspectProvenance,
   selectedCompareIds,
   onToggleCompareId,
+  priceTaxBasis,
+  priceTaxBasisProvenance,
 }: SelectedStoreProductsTableProps) {
   const scheme = useComputedColorScheme("light", {
     getInitialValueInEffect: false,
   });
   const dark = scheme === "dark";
   const linkColor = dark ? "#93c5fd" : "#1d4ed8";
+  const priceTaxPresentation = useMemo(
+    () => formatPriceTaxBasis(priceTaxBasis, priceTaxBasisProvenance),
+    [priceTaxBasis, priceTaxBasisProvenance],
+  );
 
   const hasGsc = capabilities.channels.hasGsc;
   const hasGa4 = capabilities.channels.hasGa4;
@@ -206,10 +187,12 @@ export function SelectedStoreProductsTable({
       gsc_ctr: hasGsc && columnPreset === "gsc",
       gsc_position: hasGsc && columnPreset === "gsc",
       ga4_items_viewed: showGa4,
+      ga4_items_added_to_cart: hasGa4 && columnPreset === "ga4",
       ga4_items_purchased: hasGa4 && columnPreset === "ga4",
       ga4_item_revenue: showGa4,
       ads_cost: showAds,
       ads_clicks: hasAds && columnPreset === "ads",
+      ads_cpc: hasAds && columnPreset === "ads",
       ads_conversion_value: hasAds && columnPreset === "ads",
       ads_roas: showAds,
     };
@@ -343,14 +326,36 @@ export function SelectedStoreProductsTable({
       {
         id: "price",
         header: () => (
-          <SortHeaderButton
-            label="Snapshot Price"
-            field="price"
-            activeField={sortBy}
-            activeDir={sortDir}
-            align="right"
-            onSort={onSortChange}
-          />
+          <Stack gap={1} align="flex-end">
+            <SortHeaderButton
+              label="Snapshot Price"
+              field="price"
+              activeField={sortBy}
+              activeDir={sortDir}
+              align="right"
+              onSort={onSortChange}
+            />
+            <Tooltip
+              label={priceTaxPresentation.tooltip}
+              multiline
+              maw={300}
+              withArrow
+            >
+              <Text
+                size="10px"
+                c="dimmed"
+                fw={500}
+                style={{
+                  textTransform: "none",
+                  letterSpacing: 0,
+                  cursor: "help",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {priceTaxPresentation.shortLabel}
+              </Text>
+            </Tooltip>
+          </Stack>
         ),
         meta: { sortField: "price" as IntelligenceSortField, align: "right" },
         cell: ({ row }) => {
@@ -375,11 +380,19 @@ export function SelectedStoreProductsTable({
       {
         id: "stock",
         header: () => (
-          <Text span size="xs" fw={700}>
-            Snapshot Stock
-          </Text>
+          <SortHeaderButton
+            label="Snapshot Stock"
+            field="stock_quantity"
+            activeField={sortBy}
+            activeDir={sortDir}
+            align="left"
+            onSort={onSortChange}
+          />
         ),
-        meta: { align: "left" },
+        meta: {
+          sortField: "stock_quantity" as IntelligenceSortField,
+          align: "left",
+        },
         cell: ({ row }) => {
           const item = row.original;
           return (
@@ -547,12 +560,19 @@ export function SelectedStoreProductsTable({
       {
         id: "ga4_items_viewed",
         header: () => (
-          <NonSortableHeader
+          <SortHeaderButton
             label="GA4 Views"
-            tooltip="Sorting across multi-page catalog results is not currently available for GA4 metrics; single-page client sorting is disabled to avoid misleading rankings."
+            field="ga4_items_viewed"
+            activeField={sortBy}
+            activeDir={sortDir}
+            align="right"
+            onSort={onSortChange}
           />
         ),
-        meta: { align: "right" },
+        meta: {
+          sortField: "ga4_items_viewed" as IntelligenceSortField,
+          align: "right",
+        },
         cell: ({ row }) => {
           const item = row.original;
           const derived = deriveChannelMetricStatus({
@@ -578,14 +598,62 @@ export function SelectedStoreProductsTable({
         },
       },
       {
-        id: "ga4_items_purchased",
+        id: "ga4_items_added_to_cart",
         header: () => (
-          <NonSortableHeader
-            label="GA4 Purch."
-            tooltip="Event-based GA4 item purchase counts (distinct from WooCommerce orders). Cross-page sorting is not available for GA4 metrics."
+          <SortHeaderButton
+            label="GA4 Add to Cart"
+            field="ga4_items_added_to_cart"
+            activeField={sortBy}
+            activeDir={sortDir}
+            align="right"
+            onSort={onSortChange}
           />
         ),
-        meta: { align: "right" },
+        meta: {
+          sortField: "ga4_items_added_to_cart" as IntelligenceSortField,
+          align: "right",
+        },
+        cell: ({ row }) => {
+          const item = row.original;
+          const atcValue = item.ga4_items_added_to_cart ?? null;
+          const derived = deriveChannelMetricStatus({
+            value: atcValue,
+            availabilityState: item.ga4_availability,
+            availabilityNote:
+              item.ga4_availability === "observations_unmatched"
+                ? `GA4 Add to Cart attribution withheld because multiple catalog products share SKU (${item.sku ?? "unknown"}).`
+                : ga4Availability?.note,
+          });
+          return (
+            <Box ta="right">
+              <MetricValue
+                value={atcValue}
+                status={derived.status}
+                unit="count"
+                metricLabel="GA4 Items Added to Cart"
+                reason={derived.reason}
+                onInspectProvenance={onInspectProvenance}
+              />
+            </Box>
+          );
+        },
+      },
+      {
+        id: "ga4_items_purchased",
+        header: () => (
+          <SortHeaderButton
+            label="GA4 Purch."
+            field="ga4_items_purchased"
+            activeField={sortBy}
+            activeDir={sortDir}
+            align="right"
+            onSort={onSortChange}
+          />
+        ),
+        meta: {
+          sortField: "ga4_items_purchased" as IntelligenceSortField,
+          align: "right",
+        },
         cell: ({ row }) => {
           const item = row.original;
           const derived = deriveChannelMetricStatus({
@@ -613,12 +681,19 @@ export function SelectedStoreProductsTable({
       {
         id: "ga4_item_revenue",
         header: () => (
-          <NonSortableHeader
+          <SortHeaderButton
             label="GA4 Item Rev."
-            tooltip="Event-based GA4 item revenue (distinct from WooCommerce order revenue). Cross-page sorting is not available for GA4 metrics."
+            field="ga4_item_revenue"
+            activeField={sortBy}
+            activeDir={sortDir}
+            align="right"
+            onSort={onSortChange}
           />
         ),
-        meta: { align: "right" },
+        meta: {
+          sortField: "ga4_item_revenue" as IntelligenceSortField,
+          align: "right",
+        },
         cell: ({ row }) => {
           const item = row.original;
           const derived = deriveChannelMetricStatus({
@@ -731,6 +806,50 @@ export function SelectedStoreProductsTable({
         },
       },
       {
+        id: "ads_cpc",
+        header: () => (
+          <SortHeaderButton
+            label="Ads CPC"
+            field="ads_cpc"
+            activeField={sortBy}
+            activeDir={sortDir}
+            align="right"
+            onSort={onSortChange}
+          />
+        ),
+        meta: {
+          sortField: "ads_cpc" as IntelligenceSortField,
+          align: "right",
+        },
+        cell: ({ row }) => {
+          const item = row.original;
+          const derived = deriveChannelMetricStatus({
+            value: item.ads_cpc,
+            availabilityState: item.ads_availability,
+            availabilityNote:
+              item.ads_availability === "observations_unmatched"
+                ? `Google Ads CPC withheld due to duplicate SKU (${item.sku ?? "unknown"}).`
+                : adsAvailability?.note,
+            isCurrencyWithheld: adsCurrencyMismatch,
+            currencyNote: adsCurrencyNote,
+          });
+          return (
+            <Box ta="right">
+              <MetricValue
+                value={item.ads_cpc}
+                status={derived.status}
+                unit="currency"
+                currency={adsCurrency}
+                subCentPrecision
+                metricLabel="Google Ads Avg CPC"
+                reason={derived.reason}
+                onInspectProvenance={onInspectProvenance}
+              />
+            </Box>
+          );
+        },
+      },
+      {
         id: "ads_conversion_value",
         header: () => (
           <SortHeaderButton
@@ -777,12 +896,19 @@ export function SelectedStoreProductsTable({
       {
         id: "ads_roas",
         header: () => (
-          <NonSortableHeader
+          <SortHeaderButton
             label="Ads ROAS"
-            tooltip="Google Ads Shopping ROAS (attributed conversion value divided by ad spend). Cross-page sorting is not available for ROAS."
+            field="ads_roas"
+            activeField={sortBy}
+            activeDir={sortDir}
+            align="right"
+            onSort={onSortChange}
           />
         ),
-        meta: { align: "right" },
+        meta: {
+          sortField: "ads_roas" as IntelligenceSortField,
+          align: "right",
+        },
         cell: ({ row }) => {
           const item = row.original;
           const derived = deriveChannelMetricStatus({
@@ -817,6 +943,8 @@ export function SelectedStoreProductsTable({
       linkColor,
       gscAvailability?.note,
       ga4Availability?.note,
+      priceTaxPresentation.shortLabel,
+      priceTaxPresentation.tooltip,
       adsAvailability?.note,
       ga4CurrencyMismatch,
       ga4CurrencyNote,
@@ -977,18 +1105,34 @@ export function SelectedStoreProductsTable({
                       </Text>
                     </Stack>
                   </Group>
-                  <Text
-                    size="xs"
-                    fw={700}
-                    className="pip-tabular"
-                    style={{ whiteSpace: "nowrap" }}
-                  >
-                    {formatAnalyticalValue(
-                      item.price_amount,
-                      "currency",
-                      item.currency,
-                    )}
-                  </Text>
+                  <Stack gap={1} align="flex-end" style={{ flexShrink: 0 }}>
+                    <Text
+                      size="xs"
+                      fw={700}
+                      className="pip-tabular"
+                      style={{ whiteSpace: "nowrap" }}
+                    >
+                      {formatAnalyticalValue(
+                        item.price_amount,
+                        "currency",
+                        item.currency,
+                      )}
+                    </Text>
+                    <Tooltip
+                      label={priceTaxPresentation.tooltip}
+                      multiline
+                      maw={280}
+                      withArrow
+                    >
+                      <Text
+                        size="10px"
+                        c="dimmed"
+                        style={{ whiteSpace: "nowrap" }}
+                      >
+                        {priceTaxPresentation.shortLabel}
+                      </Text>
+                    </Tooltip>
+                  </Stack>
                 </Group>
 
                 <Group gap={6} wrap="wrap">

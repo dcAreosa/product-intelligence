@@ -7,7 +7,6 @@ from collections import defaultdict
 from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
-from typing import cast
 
 from product_intelligence.domain.ads import (
     compute_cpc_decimal,
@@ -26,6 +25,12 @@ from product_intelligence.domain.comparison import (
     compute_period_metric_deltas,
     compute_previous_period,
     compute_reference_metric_deltas,
+)
+from product_intelligence.domain.explorer_filters import (
+    AssortmentScope,
+    ExplorerMetricFilter,
+    matches_assortment_scope,
+    matches_explorer_filters,
 )
 from product_intelligence.domain.gsc import compute_ctr, compute_weighted_position
 from product_intelligence.domain.intelligence import (
@@ -98,15 +103,18 @@ class _ComparisonSliceOutput:
     ads_currency_code: str | None = None
 
 
-def _explorer_sort_key(
+def _extract_explorer_row_metrics(
     *,
-    idx: int,
     row: ExplorerCatalogProduct,
-    sort_by: str,
     gsc_m: GscSpAgg | None,
+    ga4_m: Ga4SpAgg | None,
+    ga4_is_ambig: bool,
+    ga4_qstats: Ga4QualityStats,
     ads_m: AdsSpAgg | None,
-    ads_currency_ok: bool,
-) -> tuple[object, ...]:
+    ads_is_ambig: bool,
+    ads_qstats: AdsQualityStats,
+) -> dict[str, Decimal | int | float | None]:
+    """Compute canonical numeric metric values for one product row, preserving withholding."""
     g_clicks = gsc_m.clicks if gsc_m is not None else None
     g_impr = gsc_m.impressions if gsc_m is not None else None
     g_ctr = compute_ctr(g_clicks, g_impr) if g_clicks is not None and g_impr is not None else None
@@ -115,64 +123,128 @@ def _explorer_sort_key(
         if gsc_m is not None and g_impr is not None
         else None
     )
-    if sort_by == "title":
-        return (row.canonical_title.lower(), row.sp_id, idx)
-    if sort_by == "price":
-        return (
-            row.price_amount if row.price_amount is not None else Decimal("-1"),
-            row.sp_id,
-            idx,
-        )
-    if sort_by == "gsc_impressions":
-        return (
-            g_impr if g_impr is not None else -1,
-            g_clicks if g_clicks is not None else -1,
-            row.sp_id,
-            idx,
-        )
-    if sort_by == "gsc_ctr":
-        return (
-            g_ctr if g_ctr is not None else -1.0,
-            g_clicks if g_clicks is not None else -1,
-            row.sp_id,
-            idx,
-        )
-    if sort_by == "gsc_position":
-        return (g_pos if g_pos is not None else 9999.0, row.sp_id, idx)
-    if sort_by == "ads_cost":
-        return (
-            ads_m.cost_micros if (ads_m is not None and ads_currency_ok) else -1,
-            ads_m.clicks if ads_m is not None else -1,
-            row.sp_id,
-            idx,
-        )
-    if sort_by == "ads_clicks":
-        return (
-            ads_m.clicks if ads_m is not None else -1,
-            ads_m.cost_micros if (ads_m is not None and ads_currency_ok) else -1,
-            row.sp_id,
-            idx,
-        )
-    if sort_by == "ads_conversions":
-        return (
-            ads_m.conversions if ads_m is not None else Decimal("-1"),
-            (ads_m.conversion_value if (ads_m is not None and ads_currency_ok) else Decimal("-1")),
-            row.sp_id,
-            idx,
-        )
-    if sort_by == "ads_conversion_value":
-        return (
-            (ads_m.conversion_value if (ads_m is not None and ads_currency_ok) else Decimal("-1")),
-            ads_m.cost_micros if (ads_m is not None and ads_currency_ok) else -1,
-            row.sp_id,
-            idx,
-        )
-    return (
-        g_clicks if g_clicks is not None else -1,
-        g_impr if g_impr is not None else -1,
-        row.sp_id,
-        idx,
+
+    row_ga4_currency_ok = (
+        ga4_qstats.currency_code is None or ga4_qstats.currency_code.upper() == row.currency.upper()
     )
+    if ga4_is_ambig or ga4_m is None:
+        ga4_viewed: int | None = None
+        ga4_atc: int | None = None
+        ga4_purchased: int | None = None
+        ga4_revenue: Decimal | None = None
+    else:
+        ga4_viewed = ga4_m.viewed
+        ga4_atc = ga4_m.atc
+        ga4_purchased = ga4_m.purchased if ga4_qstats.has_purchase_inst else None
+        ga4_revenue = (
+            ga4_m.revenue if (ga4_qstats.has_purchase_inst and row_ga4_currency_ok) else None
+        )
+
+    row_ads_currency_ok = (
+        ads_qstats.currency_code is None or ads_qstats.currency_code.upper() == row.currency.upper()
+    )
+    if ads_is_ambig or ads_m is None:
+        ad_impr: int | None = None
+        ad_clicks: int | None = None
+        ad_cost: Decimal | None = None
+        ad_conv: Decimal | None = None
+        ad_conv_val: Decimal | None = None
+        ad_ctr: float | None = None
+        ad_cpc: float | None = None
+        ad_roas: float | None = None
+    else:
+        ad_impr = ads_m.impressions
+        ad_clicks = ads_m.clicks
+        ad_conv = ads_m.conversions
+        ad_ctr = compute_ads_ctr(ads_m.clicks, ads_m.impressions)
+        if row_ads_currency_ok:
+            ad_cost = micros_to_currency_decimal(ads_m.cost_micros)
+            ad_conv_val = ads_m.conversion_value
+            ad_cpc = compute_cpc_decimal(ads_m.cost_micros, ads_m.clicks)
+            ad_roas = compute_roas(ads_m.conversion_value, ads_m.cost_micros)
+        else:
+            ad_cost = None
+            ad_conv_val = None
+            ad_cpc = None
+            ad_roas = None
+
+    return {
+        "woo_price": row.price_amount,
+        "woo_stock_quantity": row.stock_quantity,
+        "gsc_clicks": g_clicks,
+        "gsc_impressions": g_impr,
+        "gsc_ctr": g_ctr,
+        "gsc_avg_position": g_pos,
+        "ga4_items_viewed": ga4_viewed,
+        "ga4_items_added_to_cart": ga4_atc,
+        "ga4_items_purchased": ga4_purchased,
+        "ga4_item_revenue": ga4_revenue,
+        "ads_impressions": ad_impr,
+        "ads_clicks": ad_clicks,
+        "ads_cost": ad_cost,
+        "ads_conversions": ad_conv,
+        "ads_conversion_value": ad_conv_val,
+        "ads_ctr": ad_ctr,
+        "ads_cpc": ad_cpc,
+        "ads_roas": ad_roas,
+    }
+
+
+_SORT_FIELD_TO_METRIC_ID: dict[str, str] = {
+    "price": "woo_price",
+    "stock_quantity": "woo_stock_quantity",
+    "gsc_clicks": "gsc_clicks",
+    "gsc_impressions": "gsc_impressions",
+    "gsc_ctr": "gsc_ctr",
+    "gsc_position": "gsc_avg_position",
+    "ga4_items_viewed": "ga4_items_viewed",
+    "ga4_items_added_to_cart": "ga4_items_added_to_cart",
+    "ga4_items_purchased": "ga4_items_purchased",
+    "ga4_item_revenue": "ga4_item_revenue",
+    "ads_impressions": "ads_impressions",
+    "ads_cost": "ads_cost",
+    "ads_clicks": "ads_clicks",
+    "ads_conversions": "ads_conversions",
+    "ads_conversion_value": "ads_conversion_value",
+    "ads_roas": "ads_roas",
+    "ads_cpc": "ads_cpc",
+    "ads_ctr": "ads_ctr",
+}
+
+
+def _sort_explorer_candidates(
+    *,
+    candidates: list[tuple[ExplorerCatalogProduct, dict[str, Decimal | int | float | None]]],
+    sort_by: str,
+    sort_dir: str,
+) -> list[ExplorerCatalogProduct]:
+    """Deterministically sort Explorer rows with missing/null values ALWAYS last in asc & desc."""
+    reverse = sort_dir == "desc"
+    if sort_by == "title":
+        ordered = sorted(candidates, key=lambda pair: pair[0].sp_id)
+        ordered.sort(key=lambda pair: pair[0].canonical_title.lower(), reverse=reverse)
+        return [pair[0] for pair in ordered]
+
+    metric_id = _SORT_FIELD_TO_METRIC_ID.get(sort_by, "gsc_clicks")
+    present: list[tuple[Decimal, int, ExplorerCatalogProduct]] = []
+    missing: list[tuple[int, ExplorerCatalogProduct]] = []
+    for row, metrics in candidates:
+        val = metrics.get(metric_id)
+        if val is None:
+            missing.append((row.sp_id, row))
+        else:
+            dec_val = (
+                val
+                if isinstance(val, Decimal)
+                else (Decimal(val) if isinstance(val, int) else Decimal(str(val)))
+            )
+            present.append((dec_val, row.sp_id, row))
+
+    # Stable Timsort: ascending sp_id tie-breaker, then directed primary metric value.
+    present.sort(key=lambda item: item[1])
+    present.sort(key=lambda item: item[0], reverse=reverse)
+    missing.sort(key=lambda item: item[0])
+    return [item[2] for item in present] + [item[1] for item in missing]
 
 
 def _assemble_explorer_item(
@@ -212,11 +284,13 @@ def _assemble_explorer_item(
     if ga4_is_ambig:
         item_ga4_state: SourceAvailabilityState = "observations_unmatched"
         ga4_viewed: int | None = None
+        ga4_atc: int | None = None
         ga4_purchased: int | None = None
         ga4_revenue: Decimal | None = None
     elif ga4_m is not None:
         item_ga4_state = "matched_available"
         ga4_viewed = ga4_m.viewed
+        ga4_atc = ga4_m.atc
         ga4_purchased = ga4_m.purchased if ga4_qstats.has_purchase_inst else None
         ga4_revenue = (
             ga4_m.revenue if (ga4_qstats.has_purchase_inst and row_ga4_currency_ok) else None
@@ -228,6 +302,7 @@ def _assemble_explorer_item(
             else ga4_avail.state
         )
         ga4_viewed = None
+        ga4_atc = None
         ga4_purchased = None
         ga4_revenue = None
 
@@ -300,6 +375,7 @@ def _assemble_explorer_item(
         gsc_avg_position=g_pos,
         gsc_availability=item_gsc_state,
         ga4_items_viewed=ga4_viewed,
+        ga4_items_added_to_cart=ga4_atc,
         ga4_items_purchased=ga4_purchased,
         ga4_item_revenue=ga4_revenue,
         ga4_source_kind=ga4_avail.source_kind,
@@ -421,6 +497,8 @@ class UnifiedIntelligenceCoordinator(IntelligenceQueryRepository):
         page: int,
         page_size: int,
         ads_account_code: str | None = None,
+        assortment_scope: AssortmentScope = "all_catalogue",
+        metric_filters: tuple[ExplorerMetricFilter, ...] = (),
     ) -> UnifiedProductListPage:
         async with self._read_scope.open_readonly() as ctx:
             src = await self._catalog_reader.load_source_system(ctx, source_code=source_code)
@@ -457,29 +535,52 @@ class UnifiedIntelligenceCoordinator(IntelligenceQueryRepository):
                 date_to=date_to,
             )
 
-            ads_currency_ok = (
-                ads_res.quality_stats.currency_code is None
-                or not sp_rows
-                or ads_res.quality_stats.currency_code.upper() == sp_rows[0].currency.upper()
-            )
-            sort_entries = [
-                _explorer_sort_key(
-                    idx=idx,
-                    row=r,
-                    sort_by=sort_by,
-                    gsc_m=gsc_res.by_sp.get(r.sp_id),
-                    ads_m=ads_res.by_sp.get(r.sp_id),
-                    ads_currency_ok=ads_currency_ok,
-                )
-                for idx, r in enumerate(sp_rows)
-            ]
-            sort_entries.sort(reverse=(sort_dir == "desc"))
+            filtered_candidates: list[
+                tuple[ExplorerCatalogProduct, dict[str, Decimal | int | float | None]]
+            ] = []
+            for r in sp_rows:
+                gsc_m = gsc_res.by_sp.get(r.sp_id)
+                ga4_is_ambig = r.sp_id in ga4_res.ambiguous_sp_ids
+                ga4_m = None if ga4_is_ambig else ga4_res.by_sp.get(r.sp_id)
+                ads_is_ambig = r.sp_id in ads_res.ambiguous_sp_ids
+                ads_m = None if ads_is_ambig else ads_res.by_sp.get(r.sp_id)
 
-            total = len(sort_entries)
+                if not matches_assortment_scope(
+                    assortment_scope=assortment_scope,
+                    stock_status=r.stock_status,
+                    has_gsc_observation=gsc_m is not None,
+                    has_ga4_observation=ga4_m is not None,
+                    has_ads_observation=ads_m is not None,
+                ):
+                    continue
+
+                row_metrics = _extract_explorer_row_metrics(
+                    row=r,
+                    gsc_m=gsc_m,
+                    ga4_m=ga4_m,
+                    ga4_is_ambig=ga4_is_ambig,
+                    ga4_qstats=ga4_res.quality_stats,
+                    ads_m=ads_m,
+                    ads_is_ambig=ads_is_ambig,
+                    ads_qstats=ads_res.quality_stats,
+                )
+                if metric_filters and not matches_explorer_filters(
+                    metric_values=row_metrics,
+                    filters=metric_filters,
+                ):
+                    continue
+                filtered_candidates.append((r, row_metrics))
+
+            ordered_rows = _sort_explorer_candidates(
+                candidates=filtered_candidates,
+                sort_by=sort_by,
+                sort_dir=sort_dir,
+            )
+
+            total = len(ordered_rows)
             total_pages = max(1, math.ceil(total / page_size)) if total > 0 else 1
             offset = (page - 1) * page_size
-            page_entries = sort_entries[offset : offset + page_size]
-            page_rows = [sp_rows[cast(int, entry[-1])] for entry in page_entries]
+            page_rows = ordered_rows[offset : offset + page_size]
 
             page_cids = list({r.canonical_product_id for r in page_rows})
             member_counts = await self._catalog_reader.load_canonical_member_counts(

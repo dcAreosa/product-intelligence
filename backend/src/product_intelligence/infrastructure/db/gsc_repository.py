@@ -5,14 +5,16 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import cast
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from product_intelligence.domain.gsc import (
     GscCatalogCandidate,
     GscConflictError,
+    GscDailyAggregateRow,
     GscDataState,
     GscFactRecord,
     GscImportRunView,
@@ -24,6 +26,7 @@ from product_intelligence.domain.gsc import (
     GscPropertyView,
     GscQueryRepository,
     GscSearchType,
+    GscUrlAggregateRow,
     GscUrlAliasRecord,
     GscValidationError,
     NormalizedGscFactInput,
@@ -31,9 +34,13 @@ from product_intelligence.domain.gsc import (
 )
 from product_intelligence.domain.policies import DEFAULT_ANALYTICAL_STATEMENT_TIMEOUT_MS
 from product_intelligence.domain.products import IngestionStatus
+from product_intelligence.domain.sync import SyncExecutionFence
 from product_intelligence.infrastructure.db.catalog_lookups import (
     load_gsc_catalog_candidates,
     load_gsc_url_aliases,
+)
+from product_intelligence.infrastructure.db.gsc_lookup_cache import (
+    get_shared_gsc_lookup_cache,
 )
 from product_intelligence.infrastructure.db.models import (
     GscImportRunModel,
@@ -44,6 +51,7 @@ from product_intelligence.infrastructure.db.models import (
     SourceSystemModel,
 )
 from product_intelligence.infrastructure.db.session import open_readonly_session
+from product_intelligence.infrastructure.db.sync_fencing import verify_execution_fence
 
 
 def _utc_now() -> datetime:
@@ -164,13 +172,19 @@ class SqlAlchemyGscIngestionRepository(GscIngestionRepository):
         data_state: GscDataState,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedGscFactInput],
+        fence: SyncExecutionFence | None = None,
     ) -> GscImportSummary:
         async with self._session_factory() as session, session.begin():
+            await verify_execution_fence(session, fence)
             prop = await session.scalar(
                 select(GscPropertyModel).where(GscPropertyModel.property_code == property_code)
             )
             if prop is None:
                 raise GscNotFoundError(f"GSC property '{property_code}' is not configured.")
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(5, :lock_id)"),
+                {"lock_id": int(prop.id)},
+            )
 
             started_at = _utc_now()
             run = GscImportRunModel(
@@ -464,46 +478,166 @@ class SqlAlchemyGscQueryRepository(GscQueryRepository):
             statement_timeout_ms=self._statement_timeout_ms,
         ) as session:
             rows = (
-                (
-                    await session.execute(
-                        select(GscPageDailyFactModel)
-                        .join(
-                            GscPropertyModel,
-                            GscPageDailyFactModel.gsc_property_id == GscPropertyModel.id,
-                        )
-                        .where(
-                            GscPropertyModel.property_code == property_code,
-                            GscPageDailyFactModel.report_definition == report_definition,
-                            GscPageDailyFactModel.search_type == search_type,
-                            GscPageDailyFactModel.report_date >= date_from,
-                            GscPageDailyFactModel.report_date <= date_to,
-                        )
-                        .order_by(
-                            GscPageDailyFactModel.report_date.asc(),
-                            GscPageDailyFactModel.raw_page_url.asc(),
-                        )
+                await session.execute(
+                    select(
+                        GscPageDailyFactModel.id,
+                        GscPageDailyFactModel.report_definition,
+                        GscPageDailyFactModel.report_date,
+                        GscPageDailyFactModel.search_type,
+                        GscPageDailyFactModel.raw_page_url,
+                        GscPageDailyFactModel.normalized_path,
+                        GscPageDailyFactModel.clicks,
+                        GscPageDailyFactModel.impressions,
+                        GscPageDailyFactModel.reported_position,
+                        GscPageDailyFactModel.position_impressions_sum,
+                        GscPageDailyFactModel.imported_at,
+                    )
+                    .join(
+                        GscPropertyModel,
+                        GscPageDailyFactModel.gsc_property_id == GscPropertyModel.id,
+                    )
+                    .where(
+                        GscPropertyModel.property_code == property_code,
+                        GscPageDailyFactModel.report_definition == report_definition,
+                        GscPageDailyFactModel.search_type == search_type,
+                        GscPageDailyFactModel.report_date >= date_from,
+                        GscPageDailyFactModel.report_date <= date_to,
+                    )
+                    .order_by(
+                        GscPageDailyFactModel.report_date.asc(),
+                        GscPageDailyFactModel.raw_page_url.asc(),
                     )
                 )
-                .scalars()
-                .all()
-            )
+            ).all()
 
             return tuple(
                 GscFactRecord(
-                    id=m.id,
+                    id=int(r.id),
                     property_code=property_code,
-                    report_definition=m.report_definition,
-                    report_date=m.report_date,
-                    search_type=m.search_type,
-                    raw_page_url=m.raw_page_url,
-                    normalized_path=m.normalized_path,
-                    clicks=m.clicks,
-                    impressions=m.impressions,
-                    reported_position=m.reported_position,
-                    position_impressions_sum=m.position_impressions_sum,
-                    imported_at=m.imported_at,
+                    report_definition=str(r.report_definition),
+                    report_date=r.report_date,
+                    search_type=str(r.search_type),
+                    raw_page_url=str(r.raw_page_url),
+                    normalized_path=str(r.normalized_path),
+                    clicks=int(r.clicks),
+                    impressions=int(r.impressions),
+                    reported_position=r.reported_position,
+                    position_impressions_sum=r.position_impressions_sum,
+                    imported_at=r.imported_at,
                 )
-                for m in rows
+                for r in rows
+            )
+
+    async def list_url_aggregates_for_window(
+        self,
+        *,
+        property_code: str,
+        report_definition: str,
+        search_type: GscSearchType,
+        date_from: date,
+        date_to: date,
+    ) -> tuple[GscUrlAggregateRow, ...]:
+        async with open_readonly_session(
+            self._session_factory,
+            statement_timeout_ms=self._statement_timeout_ms,
+        ) as session:
+            rows = (
+                await session.execute(
+                    select(
+                        GscPageDailyFactModel.raw_page_url,
+                        GscPageDailyFactModel.normalized_path,
+                        func.count(GscPageDailyFactModel.id).label("observation_rows"),
+                        func.sum(GscPageDailyFactModel.clicks).label("clicks"),
+                        func.sum(GscPageDailyFactModel.impressions).label("impressions"),
+                        func.sum(GscPageDailyFactModel.position_impressions_sum).label("pos_sum"),
+                    )
+                    .join(
+                        GscPropertyModel,
+                        GscPageDailyFactModel.gsc_property_id == GscPropertyModel.id,
+                    )
+                    .where(
+                        GscPropertyModel.property_code == property_code,
+                        GscPageDailyFactModel.report_definition == report_definition,
+                        GscPageDailyFactModel.search_type == search_type,
+                        GscPageDailyFactModel.report_date >= date_from,
+                        GscPageDailyFactModel.report_date <= date_to,
+                    )
+                    .group_by(
+                        GscPageDailyFactModel.raw_page_url,
+                        GscPageDailyFactModel.normalized_path,
+                    )
+                )
+            ).all()
+            return tuple(
+                GscUrlAggregateRow(
+                    raw_page_url=str(r.raw_page_url),
+                    normalized_path=str(r.normalized_path),
+                    observation_rows=int(r.observation_rows),
+                    clicks=int(r.clicks or 0),
+                    impressions=int(r.impressions or 0),
+                    position_impressions_sum=(
+                        r.pos_sum
+                        if isinstance(r.pos_sum, Decimal)
+                        else Decimal(str(r.pos_sum or 0))
+                    ),
+                )
+                for r in rows
+            )
+
+    async def list_daily_aggregates_for_window(
+        self,
+        *,
+        property_code: str,
+        report_definition: str,
+        search_type: GscSearchType,
+        date_from: date,
+        date_to: date,
+    ) -> tuple[GscDailyAggregateRow, ...]:
+        async with open_readonly_session(
+            self._session_factory,
+            statement_timeout_ms=self._statement_timeout_ms,
+        ) as session:
+            # uq_gsc_page_daily_facts_grain enforces uniqueness on
+            # (gsc_property_id, report_definition, report_date, search_type, raw_page_url),
+            # so row count per day equals distinct URL count without a 78k-row string sort.
+            rows = (
+                await session.execute(
+                    select(
+                        GscPageDailyFactModel.report_date,
+                        func.count(GscPageDailyFactModel.id).label("observation_rows"),
+                        func.sum(GscPageDailyFactModel.clicks).label("clicks"),
+                        func.sum(GscPageDailyFactModel.impressions).label("impressions"),
+                        func.sum(GscPageDailyFactModel.position_impressions_sum).label("pos_sum"),
+                    )
+                    .join(
+                        GscPropertyModel,
+                        GscPageDailyFactModel.gsc_property_id == GscPropertyModel.id,
+                    )
+                    .where(
+                        GscPropertyModel.property_code == property_code,
+                        GscPageDailyFactModel.report_definition == report_definition,
+                        GscPageDailyFactModel.search_type == search_type,
+                        GscPageDailyFactModel.report_date >= date_from,
+                        GscPageDailyFactModel.report_date <= date_to,
+                    )
+                    .group_by(GscPageDailyFactModel.report_date)
+                    .order_by(GscPageDailyFactModel.report_date.asc())
+                )
+            ).all()
+            return tuple(
+                GscDailyAggregateRow(
+                    report_date=r.report_date,
+                    observation_rows=int(r.observation_rows),
+                    distinct_urls=int(r.observation_rows),
+                    clicks=int(r.clicks or 0),
+                    impressions=int(r.impressions or 0),
+                    position_impressions_sum=(
+                        r.pos_sum
+                        if isinstance(r.pos_sum, Decimal)
+                        else Decimal(str(r.pos_sum or 0))
+                    ),
+                )
+                for r in rows
             )
 
     async def list_eligible_candidates(
@@ -529,6 +663,23 @@ class SqlAlchemyGscQueryRepository(GscQueryRepository):
             statement_timeout_ms=self._statement_timeout_ms,
         ) as session:
             return await load_gsc_url_aliases(session, eligible_source_codes)
+
+    async def get_lookup_index(
+        self,
+        eligible_source_codes: Sequence[str],
+        allowed_catalog_hosts: frozenset[str],
+    ) -> tuple[dict[str, list[GscCatalogCandidate]], dict[str, list[GscUrlAliasRecord]]]:
+        if not eligible_source_codes:
+            return {}, {}
+        async with open_readonly_session(
+            self._session_factory,
+            statement_timeout_ms=self._statement_timeout_ms,
+        ) as session:
+            return await get_shared_gsc_lookup_cache().get_or_build(
+                session,
+                eligible_source_codes=eligible_source_codes,
+                allowed_catalog_hosts=allowed_catalog_hosts,
+            )
 
     async def list_import_runs(
         self,

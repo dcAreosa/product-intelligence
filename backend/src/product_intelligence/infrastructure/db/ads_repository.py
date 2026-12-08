@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, cast
 
-from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy import delete, func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from product_intelligence.domain.ads import (
@@ -36,6 +36,7 @@ from product_intelligence.domain.ads import (
 )
 from product_intelligence.domain.policies import DEFAULT_ANALYTICAL_STATEMENT_TIMEOUT_MS
 from product_intelligence.domain.products import IngestionStatus
+from product_intelligence.domain.sync import SyncExecutionFence
 from product_intelligence.infrastructure.db.catalog_lookups import load_ads_catalog_candidates
 from product_intelligence.infrastructure.db.models import (
     AdsAccountModel,
@@ -44,6 +45,7 @@ from product_intelligence.infrastructure.db.models import (
     AdsProductDailyFactModel,
 )
 from product_intelligence.infrastructure.db.session import open_readonly_session
+from product_intelligence.infrastructure.db.sync_fencing import verify_execution_fence
 
 _WRITE_CHUNK_SIZE = 1000
 _ID_CHUNK_SIZE = 5000
@@ -306,8 +308,10 @@ class SqlAlchemyAdsIngestionRepository(AdsIngestionRepository):
         date_end: date,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedAdsCampaignFactInput],
+        fence: SyncExecutionFence | None = None,
     ) -> AdsImportSummary:
         async with self._session_factory() as session, session.begin():
+            await verify_execution_fence(session, fence)
             account = await session.scalar(
                 select(AdsAccountModel).where(AdsAccountModel.account_code == account_code)
             )
@@ -318,7 +322,36 @@ class SqlAlchemyAdsIngestionRepository(AdsIngestionRepository):
                     f"Currency mismatch for '{account_code}': expected "
                     f"{account.currency_code}, got {currency_code}."
                 )
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(6, :lock_id)"),
+                {"lock_id": int(account.id)},
+            )
+            return await self._import_campaign_snapshot_in_session(
+                session,
+                account=account,
+                account_code=account_code,
+                report_definition=report_definition,
+                currency_code=currency_code,
+                date_start=date_start,
+                date_end=date_end,
+                quality_metadata=quality_metadata,
+                facts=facts,
+            )
 
+    async def _import_campaign_snapshot_in_session(
+        self,
+        session: AsyncSession,
+        *,
+        account: AdsAccountModel,
+        account_code: str,
+        report_definition: str,
+        currency_code: str,
+        date_start: date,
+        date_end: date,
+        quality_metadata: dict[str, object],
+        facts: Sequence[NormalizedAdsCampaignFactInput],
+    ) -> AdsImportSummary:
+        if True:
             started_at = _utc_now()
             run = AdsImportRunModel(
                 account_id=account.id,
@@ -460,8 +493,10 @@ class SqlAlchemyAdsIngestionRepository(AdsIngestionRepository):
         date_end: date,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedAdsProductFactInput],
+        fence: SyncExecutionFence | None = None,
     ) -> AdsImportSummary:
         async with self._session_factory() as session, session.begin():
+            await verify_execution_fence(session, fence)
             account = await session.scalar(
                 select(AdsAccountModel).where(AdsAccountModel.account_code == account_code)
             )
@@ -472,7 +507,92 @@ class SqlAlchemyAdsIngestionRepository(AdsIngestionRepository):
                     f"Currency mismatch for '{account_code}': expected "
                     f"{account.currency_code}, got {currency_code}."
                 )
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(6, :lock_id)"),
+                {"lock_id": int(account.id)},
+            )
+            return await self._import_product_snapshot_in_session(
+                session,
+                account=account,
+                account_code=account_code,
+                report_definition=report_definition,
+                currency_code=currency_code,
+                date_start=date_start,
+                date_end=date_end,
+                quality_metadata=quality_metadata,
+                facts=facts,
+            )
 
+    async def import_combined_snapshot(
+        self,
+        *,
+        account_code: str,
+        campaign_report_definition: str,
+        product_report_definition: str,
+        currency_code: str,
+        date_start: date,
+        date_end: date,
+        campaign_quality_metadata: dict[str, object],
+        product_quality_metadata: dict[str, object],
+        campaign_facts: Sequence[NormalizedAdsCampaignFactInput],
+        product_facts: Sequence[NormalizedAdsProductFactInput],
+        fence: SyncExecutionFence | None = None,
+    ) -> tuple[AdsImportSummary, AdsImportSummary]:
+        """Atomically publish both campaign and Shopping product snapshots in one transaction."""
+        async with self._session_factory() as session, session.begin():
+            await verify_execution_fence(session, fence)
+            account = await session.scalar(
+                select(AdsAccountModel).where(AdsAccountModel.account_code == account_code)
+            )
+            if account is None:
+                raise AdsNotFoundError(f"Google Ads account '{account_code}' is not configured.")
+            if account.currency_code != currency_code:
+                raise AdsValidationError(
+                    f"Currency mismatch for '{account_code}': expected "
+                    f"{account.currency_code}, got {currency_code}."
+                )
+            await session.execute(
+                text("SELECT pg_advisory_xact_lock(6, :lock_id)"),
+                {"lock_id": int(account.id)},
+            )
+            camp_summary = await self._import_campaign_snapshot_in_session(
+                session,
+                account=account,
+                account_code=account_code,
+                report_definition=campaign_report_definition,
+                currency_code=currency_code,
+                date_start=date_start,
+                date_end=date_end,
+                quality_metadata=campaign_quality_metadata,
+                facts=campaign_facts,
+            )
+            prod_summary = await self._import_product_snapshot_in_session(
+                session,
+                account=account,
+                account_code=account_code,
+                report_definition=product_report_definition,
+                currency_code=currency_code,
+                date_start=date_start,
+                date_end=date_end,
+                quality_metadata=product_quality_metadata,
+                facts=product_facts,
+            )
+            return camp_summary, prod_summary
+
+    async def _import_product_snapshot_in_session(
+        self,
+        session: AsyncSession,
+        *,
+        account: AdsAccountModel,
+        account_code: str,
+        report_definition: str,
+        currency_code: str,
+        date_start: date,
+        date_end: date,
+        quality_metadata: dict[str, object],
+        facts: Sequence[NormalizedAdsProductFactInput],
+    ) -> AdsImportSummary:
+        if True:
             started_at = _utc_now()
             run = AdsImportRunModel(
                 account_id=account.id,

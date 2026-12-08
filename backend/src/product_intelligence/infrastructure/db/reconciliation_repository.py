@@ -15,12 +15,16 @@ from product_intelligence.domain.reconciliation import (
     CandidateProposal,
     CandidateStatus,
     DecisionOutcome,
+    DecisionType,
     IngestionRunView,
     MatchCandidatePage,
     MatchCandidateView,
     ObservabilityQueryRepository,
     ProductMatchSnapshot,
     ReconciliationConflictError,
+    ReconciliationDecisionFilterQuery,
+    ReconciliationDecisionPage,
+    ReconciliationDecisionView,
     ReconciliationNotFoundError,
     ReconciliationRepository,
     ReconciliationSummary,
@@ -944,4 +948,179 @@ class SqlAlchemyObservabilityQueryRepository(ObservabilityQueryRepository):
                 accepted_candidates=int(status_counts.get("accepted", 0)),
                 rejected_candidates=int(status_counts.get("rejected", 0)),
                 superseded_candidates=int(status_counts.get("superseded", 0)),
+            )
+
+    async def list_decisions_page(
+        self,
+        query: ReconciliationDecisionFilterQuery,
+    ) -> ReconciliationDecisionPage:
+        """Return paginated reconciliation decisions enforcing all-affected-source scope."""
+        if query.allowed_source_codes is not None and not query.allowed_source_codes:
+            return ReconciliationDecisionPage(
+                items=(),
+                total=0,
+                limit=query.limit,
+                offset=query.offset,
+            )
+        async with open_readonly_session(
+            self._session_factory,
+            statement_timeout_ms=self._statement_timeout_ms,
+        ) as session:
+            direct_prod = aliased(SourceProductModel)
+            direct_src = aliased(SourceSystemModel)
+            left_prod = aliased(SourceProductModel)
+            right_prod = aliased(SourceProductModel)
+            left_src = aliased(SourceSystemModel)
+            right_src = aliased(SourceSystemModel)
+
+            stmt = (
+                select(
+                    ReconciliationDecisionModel,
+                    MatchCandidateModel.rule_name.label("candidate_rule_name"),
+                    MatchCandidateModel.status.label("candidate_status"),
+                    direct_prod.external_id.label("direct_external_id"),
+                    direct_prod.sku.label("direct_sku"),
+                    direct_prod.title.label("direct_title"),
+                    direct_src.code.label("direct_source_code"),
+                    left_src.code.label("left_source_code"),
+                    right_src.code.label("right_source_code"),
+                )
+                .outerjoin(
+                    MatchCandidateModel,
+                    ReconciliationDecisionModel.candidate_id == MatchCandidateModel.id,
+                )
+                .outerjoin(
+                    left_prod,
+                    MatchCandidateModel.left_source_product_id == left_prod.id,
+                )
+                .outerjoin(left_src, left_prod.source_system_id == left_src.id)
+                .outerjoin(
+                    right_prod,
+                    MatchCandidateModel.right_source_product_id == right_prod.id,
+                )
+                .outerjoin(right_src, right_prod.source_system_id == right_src.id)
+                .outerjoin(
+                    direct_prod,
+                    ReconciliationDecisionModel.source_product_id == direct_prod.id,
+                )
+                .outerjoin(direct_src, direct_prod.source_system_id == direct_src.id)
+                .order_by(
+                    ReconciliationDecisionModel.decided_at.desc(),
+                    ReconciliationDecisionModel.id.desc(),
+                )
+            )
+            if query.decision is not None:
+                stmt = stmt.where(ReconciliationDecisionModel.decision == query.decision)
+
+            rows = (await session.execute(stmt)).all()
+            if not rows:
+                return ReconciliationDecisionPage(
+                    items=(),
+                    total=0,
+                    limit=query.limit,
+                    offset=query.offset,
+                )
+
+            canonical_ids: set[int] = set()
+            for row in rows:
+                dec = row[0]
+                if dec.target_canonical_product_id is not None:
+                    canonical_ids.add(int(dec.target_canonical_product_id))
+                if dec.previous_canonical_product_id is not None:
+                    canonical_ids.add(int(dec.previous_canonical_product_id))
+
+            sources_by_canonical: dict[int, set[str]] = {}
+            if canonical_ids:
+                cp_rows = (
+                    await session.execute(
+                        select(
+                            SourceProductModel.canonical_product_id,
+                            SourceSystemModel.code,
+                        )
+                        .join(
+                            SourceSystemModel,
+                            SourceProductModel.source_system_id == SourceSystemModel.id,
+                        )
+                        .where(SourceProductModel.canonical_product_id.in_(list(canonical_ids)))
+                    )
+                ).all()
+                for cid, scode in cp_rows:
+                    sources_by_canonical.setdefault(int(cid), set()).add(str(scode))
+
+            allowed_set = (
+                frozenset(query.allowed_source_codes)
+                if query.allowed_source_codes is not None
+                else None
+            )
+
+            authorized_views: list[ReconciliationDecisionView] = []
+            for row in rows:
+                dec = row[0]
+                affected: set[str] = set()
+                if row.direct_source_code:
+                    affected.add(str(row.direct_source_code))
+                if row.left_source_code:
+                    affected.add(str(row.left_source_code))
+                if row.right_source_code:
+                    affected.add(str(row.right_source_code))
+                if dec.target_canonical_product_id is not None:
+                    affected.update(
+                        sources_by_canonical.get(int(dec.target_canonical_product_id), ())
+                    )
+                if dec.previous_canonical_product_id is not None:
+                    affected.update(
+                        sources_by_canonical.get(int(dec.previous_canonical_product_id), ())
+                    )
+
+                if allowed_set is not None and (not affected or not affected.issubset(allowed_set)):
+                    continue
+                if query.source_code is not None and query.source_code not in affected:
+                    continue
+
+                authorized_views.append(
+                    ReconciliationDecisionView(
+                        id=dec.id,
+                        decision=cast(DecisionType, dec.decision),
+                        decided_by=dec.decided_by,
+                        decided_at=dec.decided_at,
+                        reason=dec.reason,
+                        candidate_id=dec.candidate_id,
+                        candidate_rule_name=(
+                            str(row.candidate_rule_name)
+                            if row.candidate_rule_name is not None
+                            else None
+                        ),
+                        candidate_status=(
+                            cast(CandidateStatus, row.candidate_status)
+                            if row.candidate_status is not None
+                            else None
+                        ),
+                        source_product_id=dec.source_product_id,
+                        source_code=(
+                            str(row.direct_source_code)
+                            if row.direct_source_code is not None
+                            else None
+                        ),
+                        source_external_id=(
+                            str(row.direct_external_id)
+                            if row.direct_external_id is not None
+                            else None
+                        ),
+                        source_sku=(str(row.direct_sku) if row.direct_sku is not None else None),
+                        source_title=(
+                            str(row.direct_title) if row.direct_title is not None else None
+                        ),
+                        affected_source_codes=tuple(sorted(affected)),
+                        target_canonical_product_id=dec.target_canonical_product_id,
+                        previous_canonical_product_id=dec.previous_canonical_product_id,
+                    )
+                )
+
+            total = len(authorized_views)
+            sliced = tuple(authorized_views[query.offset : query.offset + query.limit])
+            return ReconciliationDecisionPage(
+                items=sliced,
+                total=total,
+                limit=query.limit,
+                offset=query.offset,
             )

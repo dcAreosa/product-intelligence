@@ -119,4 +119,58 @@ describe("ReportingWindowControl transactional draft behavior (F02)", () => {
       screen.queryByRole("button", { name: "Apply" }),
     ).not.toBeInTheDocument();
   });
+
+  it("commits valid draft range on Enter key and ignores Enter on invalid range", () => {
+    const onChangeWindow = vi.fn();
+    renderControl({
+      dateFrom: "2026-10-01",
+      dateTo: "2026-10-28",
+      maxDays: 366,
+      onChangeWindow,
+    });
+
+    const fromInput = screen.getByLabelText("Reporting window start date");
+    const toInput = screen.getByLabelText("Reporting window end date");
+
+    // Valid edit + Enter commits
+    fireEvent.change(fromInput, { target: { value: "2026-10-05" } });
+    fireEvent.keyDown(toInput, { key: "Enter" });
+    expect(onChangeWindow).toHaveBeenCalledTimes(1);
+    expect(onChangeWindow).toHaveBeenCalledWith("2026-10-05", "2026-10-28");
+
+    // Invalid (inverted) edit + Enter does NOT commit
+    fireEvent.change(fromInput, { target: { value: "2026-11-15" } });
+    fireEvent.keyDown(fromInput, { key: "Enter" });
+    expect(onChangeWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("aligns relative presets to coverage-aware defaultEndDate and preserves custom ranges", () => {
+    const onChangeWindow = vi.fn();
+    renderControl({
+      dateFrom: "2026-11-06",
+      dateTo: "2026-12-03",
+      maxDays: 366,
+      defaultEndDate: "2026-12-03",
+      onChangeWindow,
+    });
+
+    // Coverage-aligned 28-day window is recognized as "Last 28 days"
+    const presetInput = screen.getByRole("textbox", {
+      name: "Reporting window preset",
+    });
+    expect(presetInput).toHaveValue("Last 28 days");
+
+    // Selecting "Last 7 days" anchors to defaultEndDate (2026-12-03), not browser today
+    fireEvent.click(presetInput);
+    fireEvent.click(screen.getByRole("option", { name: "Last 7 days" }));
+    expect(onChangeWindow).toHaveBeenCalledTimes(1);
+    expect(onChangeWindow).toHaveBeenCalledWith("2026-11-27", "2026-12-03");
+
+    // Custom ranges outside defaultEndDate remain unrestricted
+    const toInput = screen.getByLabelText("Reporting window end date");
+    fireEvent.change(toInput, { target: { value: "2026-12-07" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(onChangeWindow).toHaveBeenCalledTimes(2);
+    expect(onChangeWindow).toHaveBeenLastCalledWith("2026-11-06", "2026-12-07");
+  });
 });

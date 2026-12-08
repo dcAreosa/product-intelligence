@@ -16,6 +16,7 @@ from product_intelligence.domain.products import (
     SkuNormalizationPolicy,
     normalize_sku_with_policy,
 )
+from product_intelligence.domain.sync import SyncExecutionFence
 
 GOOGLE_ADS_API_VERSION: str = "v26"
 ADS_READONLY_SCOPE: str = "https://www.googleapis.com/auth/adwords"
@@ -745,6 +746,7 @@ class AdsIngestionRepository(Protocol):
         date_end: date,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedAdsCampaignFactInput],
+        fence: SyncExecutionFence | None = None,
     ) -> AdsImportSummary: ...
 
     async def import_product_snapshot(
@@ -757,7 +759,24 @@ class AdsIngestionRepository(Protocol):
         date_end: date,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedAdsProductFactInput],
+        fence: SyncExecutionFence | None = None,
     ) -> AdsImportSummary: ...
+
+    async def import_combined_snapshot(
+        self,
+        *,
+        account_code: str,
+        campaign_report_definition: str,
+        product_report_definition: str,
+        currency_code: str,
+        date_start: date,
+        date_end: date,
+        campaign_quality_metadata: dict[str, object],
+        product_quality_metadata: dict[str, object],
+        campaign_facts: Sequence[NormalizedAdsCampaignFactInput],
+        product_facts: Sequence[NormalizedAdsProductFactInput],
+        fence: SyncExecutionFence | None = None,
+    ) -> tuple[AdsImportSummary, AdsImportSummary]: ...
 
     async def record_failed_import(
         self,

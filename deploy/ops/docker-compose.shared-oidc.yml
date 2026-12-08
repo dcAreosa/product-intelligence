@@ -1,0 +1,65 @@
+# Product Intelligence Platform — Shared OIDC Compose Override (Phase 4B.4)
+# Layered automatically by pip-ops.sh when PIP_DEPLOYMENT_PROFILE=shared_oidc.
+#
+# Key invariants:
+# - AUTH_MODE=oidc_session with zero static API_AUTH_TOKENS_JSON or OPS_PROXY_BEARER_TOKEN.
+# - Backend and PostgreSQL publish NO host/public ports (internal Compose network only).
+# - Frontend binds strictly to loopback (127.0.0.1:${FRONTEND_PORT}) behind an external HTTPS
+#   TLS terminator and uses nginx.shared-oidc.conf.template (sanitized logs, edge rate limits).
+# - OIDC_COOKIE_SECURE=true and OIDC_ALLOW_INSECURE_HTTP_FOR_TESTS=false are hard-enforced.
+
+x-shared-oidc-env: &shared-oidc-env
+  AUTH_MODE: oidc_session
+  API_AUTH_TOKENS_JSON: ""
+  OIDC_PROVIDER_KIND: ${OIDC_PROVIDER_KIND:-entra}
+  OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:?OIDC_ISSUER_URL must be set for shared_oidc}
+  OIDC_DISCOVERY_URL: ${OIDC_DISCOVERY_URL:-}
+  OIDC_TENANT_ID: ${OIDC_TENANT_ID:-}
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?OIDC_CLIENT_ID must be set for shared_oidc}
+  OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?OIDC_CLIENT_SECRET must be set for shared_oidc}
+  OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:?OIDC_REDIRECT_URI must be set for shared_oidc}
+  OIDC_JWKS_CACHE_TTL_SECONDS: ${OIDC_JWKS_CACHE_TTL_SECONDS:-900}
+  OIDC_TIMEOUT_SECONDS: ${OIDC_TIMEOUT_SECONDS:-10.0}
+  OIDC_ALLOW_INSECURE_HTTP_FOR_TESTS: "false"
+  OIDC_SESSION_IDLE_MINUTES: ${OIDC_SESSION_IDLE_MINUTES:-480}
+  OIDC_SESSION_MAX_HOURS: ${OIDC_SESSION_MAX_HOURS:-24}
+  OIDC_ACTIVITY_TOUCH_INTERVAL_SECONDS: ${OIDC_ACTIVITY_TOUCH_INTERVAL_SECONDS:-300}
+  OIDC_FLOW_TTL_SECONDS: ${OIDC_FLOW_TTL_SECONDS:-300}
+  OIDC_COOKIE_SECURE: "true"
+  OIDC_ACCESS_ASSIGNMENTS_JSON: ${OIDC_ACCESS_ASSIGNMENTS_JSON:?OIDC_ACCESS_ASSIGNMENTS_JSON must be set for shared_oidc}
+  SYNC_TRIGGER_ALLOWED_ORIGINS: ${SYNC_TRIGGER_ALLOWED_ORIGINS:?SYNC_TRIGGER_ALLOWED_ORIGINS must be set for shared_oidc}
+  SYNC_TRIGGER_ALLOWED_HOSTS: ${SYNC_TRIGGER_ALLOWED_HOSTS:?SYNC_TRIGGER_ALLOWED_HOSTS must be set for shared_oidc}
+
+services:
+  migrate:
+    environment:
+      <<: *shared-oidc-env
+
+  backend:
+    environment:
+      <<: *shared-oidc-env
+    # Backend is strictly internal-only in shared_oidc mode (no host/public port publication).
+    ports: !reset []
+
+  frontend:
+    environment:
+      NGINX_ENVSUBST_FILTER: "^(FRONTEND_CSP_IMG_ORIGINS|FRONTEND_SERVER_NAMES)$$"
+      FRONTEND_CSP_IMG_ORIGINS: ${FRONTEND_CSP_IMG_ORIGINS:-}
+      FRONTEND_SERVER_NAMES: ${FRONTEND_SERVER_NAMES:?FRONTEND_SERVER_NAMES must be set for shared_oidc}
+      OPS_PROXY_BEARER_TOKEN: ""
+    volumes: !override
+      - ${FRONTEND_NGINX_TEMPLATE:-./nginx.shared-oidc.conf.template}:/etc/nginx/templates/default.conf.template:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  cli:
+    environment:
+      <<: *shared-oidc-env
+
+  worker:
+    environment:
+      <<: *shared-oidc-env

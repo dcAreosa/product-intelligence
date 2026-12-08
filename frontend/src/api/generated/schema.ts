@@ -224,6 +224,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auth Callback
+         * @description Complete OIDC callback, verify ID token & browser binding, and issue session cookie.
+         */
+        get: operations["auth_callback_api_v1_auth_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auth Login
+         * @description Initiate server-side OIDC Authorization Code + PKCE S256 login flow.
+         */
+        get: operations["auth_login_api_v1_auth_login_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Auth Logout
+         * @description Revoke server-side browser session and clear cookie (CSRF-guarded).
+         */
+        post: operations["auth_logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auth Me
+         * @description Return current authentication & admission status without extending idle session expiry.
+         */
+        get: operations["auth_me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gsc/imports": {
         parameters: {
             query?: never;
@@ -624,6 +704,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reconciliation/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List paginated reconciliation decision history (read-only)
+         * @description Return paginated read-only reconciliation decision history across authorized sources.
+         */
+        get: operations["list_reconciliation_decisions_api_v1_reconciliation_decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reconciliation/summary": {
         parameters: {
             query?: never;
@@ -638,6 +738,114 @@ export interface paths {
         get: operations["get_reconciliation_summary_api_v1_reconciliation_summary_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stewardship/attribution-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inspect unified cross-channel attribution quality diagnostics (read-only)
+         * @description Return read-only GSC, GA4, and Ads attribution quality diagnostics for a store and window.
+         */
+        get: operations["get_attribution_quality_api_v1_stewardship_attribution_quality_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stewardship/intra-store-issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inspect source-scoped intra-store catalogue identity anomalies (read-only)
+         * @description Return read-only intra-store duplicate SKU and external catalogue ID diagnostics.
+         */
+        get: operations["get_intra_store_identity_issues_api_v1_stewardship_intra_store_issues_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read paginated, authorized synchronization execution history */
+        get: operations["list_sync_jobs_api_v1_sync_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read operational synchronization status grouped by authorized store */
+        get: operations["get_sync_status_api_v1_sync_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enqueue a policy-bounded asynchronous synchronization job for one dataset */
+        post: operations["trigger_dataset_sync_api_v1_sync_trigger_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/trigger-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enqueue a coherent policy-driven current-store refresh across authorized datasets */
+        post: operations["trigger_store_sync_all_api_v1_sync_trigger_all_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -694,6 +902,102 @@ export interface components {
             source_kind: "google_ads_api" | "synthetic";
             /** Time Zone */
             time_zone: string;
+        };
+        /**
+         * AdsAttributionDiagnosticsResponse
+         * @description Google Ads Shopping attribution quality summary and unresolved identifier lists.
+         */
+        AdsAttributionDiagnosticsResponse: {
+            /** Account Code */
+            account_code?: string | null;
+            /**
+             * Ambiguous Distinct Identifiers
+             * @default 0
+             */
+            ambiguous_distinct_identifiers: number;
+            /**
+             * Ambiguous Distinct Offers
+             * @default 0
+             */
+            ambiguous_distinct_offers: number;
+            /**
+             * Ambiguous Fact Rows
+             * @default 0
+             */
+            ambiguous_fact_rows: number;
+            /**
+             * Ambiguous Items
+             * @default []
+             */
+            ambiguous_items: components["schemas"]["AdsDiagnosticItemResponse"][];
+            /**
+             * @default {
+             *       "clicks": 0,
+             *       "conversions": "0.000000",
+             *       "conversions_value": "0.000000",
+             *       "cost": "0.00",
+             *       "impressions": 0
+             *     }
+             */
+            ambiguous_totals: components["schemas"]["AdsDiagnosticMetricTotalsResponse"];
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "configured" | "not_configured" | "unauthorized";
+            blank_item_id_summary?: components["schemas"]["AdsBlankIdentifierSummaryResponse"] | null;
+            /** Currency Code */
+            currency_code?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            /**
+             * Unmatched Distinct Identifiers
+             * @default 0
+             */
+            unmatched_distinct_identifiers: number;
+            /**
+             * Unmatched Distinct Offers
+             * @default 0
+             */
+            unmatched_distinct_offers: number;
+            /**
+             * Unmatched Fact Rows
+             * @default 0
+             */
+            unmatched_fact_rows: number;
+            /**
+             * Unmatched Items
+             * @default []
+             */
+            unmatched_items: components["schemas"]["AdsDiagnosticItemResponse"][];
+            /**
+             * @default {
+             *       "clicks": 0,
+             *       "conversions": "0.000000",
+             *       "conversions_value": "0.000000",
+             *       "cost": "0.00",
+             *       "impressions": 0
+             *     }
+             */
+            unmatched_totals: components["schemas"]["AdsDiagnosticMetricTotalsResponse"];
+        };
+        /**
+         * AdsBlankIdentifierSummaryResponse
+         * @description Aggregated Ads Shopping observations with blank product_item_id.
+         */
+        AdsBlankIdentifierSummaryResponse: {
+            /** Clicks */
+            clicks: number;
+            /** Conversions */
+            conversions: string;
+            /** Conversions Value */
+            conversions_value: string;
+            /** Cost */
+            cost: string;
+            /** Impressions */
+            impressions: number;
+            /** Observation Rows */
+            observation_rows: number;
         };
         /**
          * AdsCampaignPerformanceRowResponse
@@ -756,6 +1060,68 @@ export interface components {
             observation_rows: number;
             /** Roas */
             roas: number | null;
+        };
+        /**
+         * AdsDiagnosticItemResponse
+         * @description Aggregated Ads Shopping ambiguous or unmatched identifier with distinct offer count.
+         */
+        AdsDiagnosticItemResponse: {
+            /**
+             * Attribution Status
+             * @enum {string}
+             */
+            attribution_status: "ambiguous" | "unmatched";
+            /** Clicks */
+            clicks: number;
+            /** Conversions */
+            conversions: string;
+            /** Conversions Value */
+            conversions_value: string;
+            /** Cost */
+            cost: string;
+            /** Distinct Offers */
+            distinct_offers: number;
+            /** Explanation */
+            explanation: string;
+            /** Feed Labels */
+            feed_labels: string[];
+            /** Identifier */
+            identifier: string;
+            /** Impressions */
+            impressions: number;
+            /** Observation Rows */
+            observation_rows: number;
+        };
+        /**
+         * AdsDiagnosticMetricTotalsResponse
+         * @description Aggregated Google Ads Shopping diagnostic materiality metrics.
+         */
+        AdsDiagnosticMetricTotalsResponse: {
+            /**
+             * Clicks
+             * @default 0
+             */
+            clicks: number;
+            /**
+             * Conversions
+             * @default 0.000000
+             */
+            conversions: string;
+            /**
+             * Conversions Value
+             * @default 0.000000
+             */
+            conversions_value: string;
+            /**
+             * Cost
+             * @default 0.00
+             */
+            cost: string;
+            /**
+             * Impressions
+             * @default 0
+             */
+            impressions: number;
         };
         /**
          * AdsIdentityCoverageResponse
@@ -1488,6 +1854,7 @@ export interface components {
             property_code: string;
             quality_warnings: components["schemas"]["QualityWarningsResponse"];
             reported_totals: components["schemas"]["MetricTotalsResponse"];
+            supplementary_classification?: components["schemas"]["SupplementaryClassificationSummaryResponse"] | null;
             /** Time Zone */
             time_zone: string;
             /** Total Fact Rows */
@@ -1566,12 +1933,24 @@ export interface components {
             canonical_product_id: number | null;
             /** Canonical Title */
             canonical_title: string | null;
+            /** Classification Label */
+            classification_label?: string | null;
+            /** Classification Provenance */
+            classification_provenance?: string | null;
+            /** Classification Rule Name */
+            classification_rule_name?: string | null;
             /** Currency Code */
             currency_code: string;
             /** External Id */
             external_id: string | null;
             /** Id */
             id: number;
+            /**
+             * Item Classification
+             * @default unclassified
+             * @enum {string}
+             */
+            item_classification: "supplementary_addon" | "unclassified";
             /** Item Id */
             item_id: string;
             /** Item Revenue */
@@ -1586,11 +1965,19 @@ export interface components {
             items_viewed: number;
             /** Normalized Item Variant */
             normalized_item_variant: string;
+            /** Observed Parent Sku */
+            observed_parent_sku?: string | null;
+            /** Parent Resolution Status */
+            parent_resolution_status?: ("resolved" | "ambiguous" | "unmatched" | "not_applicable") | null;
             /**
              * Report Date
              * Format: date
              */
             report_date: string;
+            /** Resolved Parent Canonical Id */
+            resolved_parent_canonical_id?: number | null;
+            /** Resolved Parent Title */
+            resolved_parent_title?: string | null;
             /** Sku */
             sku: string | null;
             /** Source Code */
@@ -1599,12 +1986,103 @@ export interface components {
             source_product_id: number | null;
         };
         /**
+         * AttributionQualityDiagnosticsResponse
+         * @description Unified source-scoped cross-channel attribution quality diagnostics.
+         */
+        AttributionQualityDiagnosticsResponse: {
+            ads: components["schemas"]["AdsAttributionDiagnosticsResponse"];
+            /** Cross Channel Corroborations */
+            cross_channel_corroborations: components["schemas"]["CrossChannelIdentifierCorroborationResponse"][];
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            ga4: components["schemas"]["Ga4AttributionDiagnosticsResponse"];
+            gsc: components["schemas"]["GscAttributionDiagnosticsResponse"];
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /**
+         * AuthLogoutResponse
+         * @description Response confirming server-side session revocation and cookie clearing.
+         */
+        AuthLogoutResponse: {
+            /** End Session Url */
+            end_session_url?: string | null;
+            /** Logged Out */
+            logged_out: boolean;
+        };
+        /**
+         * AuthMeResponse
+         * @description Non-sensitive authenticated principal and session status for frontend bootstrap.
+         */
+        AuthMeResponse: {
+            /** Access Level */
+            access_level?: ("analyst" | "operator") | null;
+            /** Admitted */
+            admitted: boolean;
+            /**
+             * Allow All Scopes
+             * @default false
+             */
+            allow_all_scopes: boolean;
+            /** Allowed Source Codes */
+            allowed_source_codes?: string[];
+            /** Auth Context Fingerprint */
+            auth_context_fingerprint?: string | null;
+            /**
+             * Auth Mode
+             * @enum {string}
+             */
+            auth_mode: "local_dev" | "bearer_token" | "oidc_session" | "test_context";
+            /** Authenticated */
+            authenticated: boolean;
+            /**
+             * Can Trigger Sync
+             * @default false
+             */
+            can_trigger_sync: boolean;
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Login Url */
+            login_url?: string | null;
+            /**
+             * Logout Supported
+             * @default false
+             */
+            logout_supported: boolean;
+            /** Principal Id */
+            principal_id?: string | null;
+            /** Role */
+            role?: ("local_analyst" | "scoped_analyst" | "admin_readonly") | null;
+        };
+        /**
          * CategoryOptionResponse
          * @description Normalized source-scoped category option with authoritative external ID.
          */
         CategoryOptionResponse: {
+            /** Depth */
+            depth?: number | null;
             /** External Category Id */
             external_category_id: string;
+            /** Hierarchy Path */
+            hierarchy_path?: string | null;
+            /**
+             * Hierarchy Status
+             * @default unknown
+             * @enum {string}
+             */
+            hierarchy_status: "unknown" | "root" | "resolved" | "unresolved_parent" | "cycle_detected" | "self_parent";
             /**
              * Is Authoritative Id
              * @default true
@@ -1612,6 +2090,8 @@ export interface components {
             is_authoritative_id: boolean;
             /** Name */
             name: string;
+            /** Parent External Category Id */
+            parent_external_category_id?: string | null;
             /** Product Count */
             product_count?: number | null;
             /** Slug */
@@ -2023,6 +2503,44 @@ export interface components {
             source_product_id?: number | null;
         };
         /**
+         * CoverageDateIntervalResponse
+         * @description Inclusive YYYY-MM-DD interval of succeeded analytical ingestion coverage.
+         */
+        CoverageDateIntervalResponse: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /**
+         * CrossChannelIdentifierCorroborationResponse
+         * @description Exact normalized identifier corroboration across catalogue, GA4, and Ads diagnostics.
+         */
+        CrossChannelIdentifierCorroborationResponse: {
+            /** Ads Cost */
+            ads_cost: string | null;
+            /** Ads Status */
+            ads_status: string | null;
+            /** Catalogue Duplicate Sku */
+            catalogue_duplicate_sku: boolean;
+            /** Channels */
+            channels: string[];
+            /** Ga4 Revenue */
+            ga4_revenue: string | null;
+            /** Ga4 Status */
+            ga4_status: string | null;
+            /** Normalized Identifier */
+            normalized_identifier: string;
+            /** Note */
+            note: string;
+        };
+        /**
          * DailyTrendPointResponse
          * @description Daily aggregated reported vs attributed metrics.
          */
@@ -2056,6 +2574,277 @@ export interface components {
             points: components["schemas"]["DailyTrendPointResponse"][];
             /** Property Code */
             property_code: string;
+        };
+        /**
+         * Ga4AttributionDiagnosticsResponse
+         * @description GA4 attribution quality summary separating ambiguous, supplementary, and unmatched items.
+         */
+        Ga4AttributionDiagnosticsResponse: {
+            /**
+             * Ambiguous Distinct Item Ids
+             * @default 0
+             */
+            ambiguous_distinct_item_ids: number;
+            /**
+             * Ambiguous Fact Rows
+             * @default 0
+             */
+            ambiguous_fact_rows: number;
+            /**
+             * Ambiguous Items
+             * @default []
+             */
+            ambiguous_items: components["schemas"]["Ga4DiagnosticItemResponse"][];
+            /**
+             * @default {
+             *       "item_revenue": "0.00",
+             *       "items_added_to_cart": 0,
+             *       "items_purchased": 0,
+             *       "items_viewed": 0
+             *     }
+             */
+            ambiguous_totals: components["schemas"]["Ga4DiagnosticMetricTotalsResponse"];
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "configured" | "not_configured" | "unauthorized";
+            /**
+             * Configured Classification Rules
+             * @default 0
+             */
+            configured_classification_rules: number;
+            /** Currency Code */
+            currency_code?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            /**
+             * Invalid Distinct Item Ids
+             * @default 0
+             */
+            invalid_distinct_item_ids: number;
+            /**
+             * Invalid Fact Rows
+             * @default 0
+             */
+            invalid_fact_rows: number;
+            /**
+             * @default {
+             *       "item_revenue": "0.00",
+             *       "items_added_to_cart": 0,
+             *       "items_purchased": 0,
+             *       "items_viewed": 0
+             *     }
+             */
+            invalid_totals: components["schemas"]["Ga4DiagnosticMetricTotalsResponse"];
+            /** Property Code */
+            property_code?: string | null;
+            /**
+             * Supplementary Distinct Item Ids
+             * @default 0
+             */
+            supplementary_distinct_item_ids: number;
+            /**
+             * Supplementary Fact Rows
+             * @default 0
+             */
+            supplementary_fact_rows: number;
+            /**
+             * Supplementary Items
+             * @default []
+             */
+            supplementary_items: components["schemas"]["Ga4DiagnosticItemResponse"][];
+            /**
+             * @default {
+             *       "item_revenue": "0.00",
+             *       "items_added_to_cart": 0,
+             *       "items_purchased": 0,
+             *       "items_viewed": 0
+             *     }
+             */
+            supplementary_totals: components["schemas"]["Ga4DiagnosticMetricTotalsResponse"];
+            /**
+             * Unmatched Items
+             * @default []
+             */
+            unmatched_items: components["schemas"]["Ga4DiagnosticItemResponse"][];
+            /**
+             * Unmatched Unclassified Distinct Item Ids
+             * @default 0
+             */
+            unmatched_unclassified_distinct_item_ids: number;
+            /**
+             * Unmatched Unclassified Fact Rows
+             * @default 0
+             */
+            unmatched_unclassified_fact_rows: number;
+            /**
+             * @default {
+             *       "item_revenue": "0.00",
+             *       "items_added_to_cart": 0,
+             *       "items_purchased": 0,
+             *       "items_viewed": 0
+             *     }
+             */
+            unmatched_unclassified_totals: components["schemas"]["Ga4DiagnosticMetricTotalsResponse"];
+        };
+        /**
+         * Ga4DiagnosticItemResponse
+         * @description Aggregated GA4 diagnostic item with classification and observed parent SKU evidence.
+         */
+        Ga4DiagnosticItemResponse: {
+            /**
+             * Attribution Status
+             * @enum {string}
+             */
+            attribution_status: "ambiguous" | "unmatched" | "invalid";
+            /** Classification Label */
+            classification_label: string | null;
+            /** Classification Provenance */
+            classification_provenance: string | null;
+            /** Classification Rule Name */
+            classification_rule_name: string | null;
+            /** Explanation */
+            explanation: string;
+            /**
+             * Item Classification
+             * @enum {string}
+             */
+            item_classification: "supplementary_addon" | "unclassified";
+            /** Item Id */
+            item_id: string;
+            /** Item Revenue */
+            item_revenue: string;
+            /** Items Added To Cart */
+            items_added_to_cart: number;
+            /** Items Purchased */
+            items_purchased: number;
+            /** Items Viewed */
+            items_viewed: number;
+            /** Observation Rows */
+            observation_rows: number;
+            /** Observed Parent Skus */
+            observed_parent_skus: string[];
+            /**
+             * Parent Resolution Status
+             * @enum {string}
+             */
+            parent_resolution_status: "resolved" | "ambiguous" | "unmatched" | "not_applicable";
+            /** Resolved Parent Canonical Id */
+            resolved_parent_canonical_id: number | null;
+            /** Resolved Parent Title */
+            resolved_parent_title: string | null;
+        };
+        /**
+         * Ga4DiagnosticMetricTotalsResponse
+         * @description Aggregated GA4 diagnostic materiality metrics.
+         */
+        Ga4DiagnosticMetricTotalsResponse: {
+            /**
+             * Item Revenue
+             * @default 0.00
+             */
+            item_revenue: string;
+            /**
+             * Items Added To Cart
+             * @default 0
+             */
+            items_added_to_cart: number;
+            /**
+             * Items Purchased
+             * @default 0
+             */
+            items_purchased: number;
+            /**
+             * Items Viewed
+             * @default 0
+             */
+            items_viewed: number;
+        };
+        /**
+         * GroupAttributionImpactResponse
+         * @description Windowed GA4 and Ads ambiguous-attribution impact linked to a duplicate SKU group.
+         */
+        GroupAttributionImpactResponse: {
+            /** Ads Ambiguous Fact Rows */
+            ads_ambiguous_fact_rows: number;
+            /** Ads Clicks */
+            ads_clicks: number;
+            /** Ads Conversions */
+            ads_conversions: string;
+            /** Ads Conversions Value */
+            ads_conversions_value: string;
+            /** Ads Distinct Offers */
+            ads_distinct_offers: number;
+            /** Ads Impressions */
+            ads_impressions: number;
+            /** Ads Withheld Cost */
+            ads_withheld_cost: string;
+            /** Ga4 Ambiguous Fact Rows */
+            ga4_ambiguous_fact_rows: number;
+            /** Ga4 Items Added To Cart */
+            ga4_items_added_to_cart: number;
+            /** Ga4 Items Purchased */
+            ga4_items_purchased: number;
+            /** Ga4 Items Viewed */
+            ga4_items_viewed: number;
+            /** Ga4 Withheld Revenue */
+            ga4_withheld_revenue: string;
+        };
+        /**
+         * GscAttributionDiagnosticsResponse
+         * @description GSC attribution quality summary and top unresolved product-like URLs.
+         */
+        GscAttributionDiagnosticsResponse: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "configured" | "not_configured" | "unauthorized";
+            /** Display Name */
+            display_name?: string | null;
+            /**
+             * Fallback Matching Enabled
+             * @default false
+             */
+            fallback_matching_enabled: boolean;
+            /**
+             * Matched Url Count
+             * @default 0
+             */
+            matched_url_count: number;
+            /**
+             * Non Product Url Count
+             * @default 0
+             */
+            non_product_url_count: number;
+            /** Property Code */
+            property_code?: string | null;
+            /**
+             * Unresolved Clicks
+             * @default 0
+             */
+            unresolved_clicks: number;
+            /**
+             * Unresolved Fact Rows
+             * @default 0
+             */
+            unresolved_fact_rows: number;
+            /**
+             * Unresolved Impressions
+             * @default 0
+             */
+            unresolved_impressions: number;
+            /**
+             * Unresolved Product Url Count
+             * @default 0
+             */
+            unresolved_product_url_count: number;
+            /**
+             * Unresolved Urls
+             * @default []
+             */
+            unresolved_urls: components["schemas"]["GscUnresolvedUrlDiagnosticResponse"][];
         };
         /**
          * GscBucketTotalsResponse
@@ -2376,6 +3165,24 @@ export interface components {
             total_observation_rows: number;
         };
         /**
+         * GscUnresolvedUrlDiagnosticResponse
+         * @description Unresolved product-like GSC URL with aggregated window materiality.
+         */
+        GscUnresolvedUrlDiagnosticResponse: {
+            /** Clicks */
+            clicks: number;
+            /** Explanation */
+            explanation: string;
+            /** Impressions */
+            impressions: number;
+            /** Normalized Path */
+            normalized_path: string;
+            /** Observation Rows */
+            observation_rows: number;
+            /** Raw Page Url */
+            raw_page_url: string;
+        };
+        /**
          * IdentityCoverageResponse
          * @description Explicit attribution coverage and ambiguity counts for GSC, GA4, and Google Ads.
          */
@@ -2524,9 +3331,15 @@ export interface components {
         };
         /**
          * IntelligencePropertyOptionResponse
-         * @description Selectable GSC or GA4 property.
+         * @description Selectable GSC, GA4, or Google Ads property/account with processed coverage metadata.
          */
         IntelligencePropertyOptionResponse: {
+            /** Coverage End Date */
+            coverage_end_date?: string | null;
+            /** Coverage Intervals */
+            coverage_intervals?: components["schemas"]["CoverageDateIntervalResponse"][];
+            /** Coverage Start Date */
+            coverage_start_date?: string | null;
             /** Currency Code */
             currency_code?: string | null;
             /** Display Name */
@@ -2540,10 +3353,16 @@ export interface components {
              * @default false
              */
             is_preferred: boolean;
+            /** Last Succeeded Import At */
+            last_succeeded_import_at?: string | null;
             /** Lifecycle Status */
             lifecycle_status?: string | null;
+            /** Max Observed Fact Date */
+            max_observed_fact_date?: string | null;
             /** Property Code */
             property_code: string;
+            /** Reporting Timezone */
+            reporting_timezone?: string | null;
             /** Site Url */
             site_url?: string | null;
             /** Source Kind */
@@ -2560,10 +3379,149 @@ export interface components {
             last_import_at: string | null;
             /** Name */
             name: string;
+            /**
+             * Price Tax Basis
+             * @default unspecified
+             * @enum {string}
+             */
+            price_tax_basis: "tax_inclusive" | "tax_exclusive" | "unspecified" | "uncertain_pending_reconciliation";
+            /** Price Tax Basis Provenance */
+            price_tax_basis_provenance?: string | null;
+            /** Price Tax Basis Verified At */
+            price_tax_basis_verified_at?: string | null;
             /** Product Count */
             product_count: number;
             /** Source Type */
             source_type: string;
+        };
+        /**
+         * IntraStoreDuplicateGroupResponse
+         * @description Source-scoped duplicate SKU or external catalogue identifier group with evidence.
+         */
+        IntraStoreDuplicateGroupResponse: {
+            attribution_impact: components["schemas"]["GroupAttributionImpactResponse"];
+            /** Co Occurring Identifier Kinds */
+            co_occurring_identifier_kinds: ("sku" | "dcatalogo_id")[];
+            /**
+             * Identifier Kind
+             * @enum {string}
+             */
+            identifier_kind: "sku" | "dcatalogo_id";
+            /** In Stock Member Count */
+            in_stock_member_count: number;
+            /** Member Count */
+            member_count: number;
+            /** Members */
+            members: components["schemas"]["IntraStoreDuplicateMemberResponse"][];
+            /** Normalized Value */
+            normalized_value: string;
+            /** Observed Values */
+            observed_values: string[];
+            /** Pattern Explanation */
+            pattern_explanation: string;
+            /** Source Code */
+            source_code: string;
+            /**
+             * Structural Pattern
+             * @enum {string}
+             */
+            structural_pattern: "suspected_localization_anomaly" | "duplicate_same_language_listing" | "unclassified_duplicate";
+        };
+        /**
+         * IntraStoreDuplicateMemberResponse
+         * @description Member-level catalogue identity evidence inside a duplicate identifier group.
+         */
+        IntraStoreDuplicateMemberResponse: {
+            /** Active Alias Count */
+            active_alias_count: number;
+            /** Canonical Product Id */
+            canonical_product_id: number;
+            /** Dcatalogo Id */
+            dcatalogo_id: string | null;
+            /** External Id */
+            external_id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Language Code */
+            language_code: string | null;
+            /** Localized Aliases */
+            localized_aliases: components["schemas"]["LocalizedAliasEvidenceResponse"][];
+            /** Permalink */
+            permalink: string | null;
+            /** Primary Thumbnail Url */
+            primary_thumbnail_url: string | null;
+            /** Reconciliation Decision Count */
+            reconciliation_decision_count: number;
+            /** Sku */
+            sku: string | null;
+            /** Source Product Id */
+            source_product_id: number;
+            /** Status */
+            status: string;
+            /** Stock Quantity */
+            stock_quantity: number | null;
+            /** Stock Status */
+            stock_status: string;
+            /** Title */
+            title: string;
+            /** Translation Map Languages */
+            translation_map_languages: string[];
+            /** Translation Map Size */
+            translation_map_size: number;
+        };
+        /**
+         * IntraStoreIdentityDiagnosticsResponse
+         * @description Source-scoped intra-store catalogue identity anomaly summary and paginated groups.
+         */
+        IntraStoreIdentityDiagnosticsResponse: {
+            /** Ads Account Code */
+            ads_account_code: string | null;
+            /** Ads Currency Code */
+            ads_currency_code: string | null;
+            /** Date From */
+            date_from: string | null;
+            /** Date To */
+            date_to: string | null;
+            /** Duplicate Dcatalogo Id Group Count */
+            duplicate_dcatalogo_id_group_count: number;
+            /** Duplicate Dcatalogo Id Product Count */
+            duplicate_dcatalogo_id_product_count: number;
+            /** Duplicate External Id Groups */
+            duplicate_external_id_groups: number;
+            /** Duplicate Same Language Groups */
+            duplicate_same_language_groups: number;
+            /** Duplicate Sku Group Count */
+            duplicate_sku_group_count: number;
+            /** Duplicate Sku Product Count */
+            duplicate_sku_product_count: number;
+            /** External Id Unique Enforced */
+            external_id_unique_enforced: boolean;
+            /** Ga4 Currency Code */
+            ga4_currency_code: string | null;
+            /** Ga4 Property Code */
+            ga4_property_code: string | null;
+            /** Groups */
+            groups: components["schemas"]["IntraStoreDuplicateGroupResponse"][];
+            /** Has More */
+            has_more: boolean;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+            /** Suspected Localization Anomaly Groups */
+            suspected_localization_anomaly_groups: number;
+            /** Total Ads Withheld Cost */
+            total_ads_withheld_cost: string;
+            /** Total Ga4 Withheld Revenue */
+            total_ga4_withheld_revenue: string;
+            /** Total Groups */
+            total_groups: number;
+            /** Total Source Products */
+            total_source_products: number;
         };
         /**
          * LivenessResponse
@@ -2579,6 +3537,18 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /**
+         * LocalizedAliasEvidenceResponse
+         * @description Active localized URL alias attached to a source product.
+         */
+        LocalizedAliasEvidenceResponse: {
+            /** Alias Type */
+            alias_type: string;
+            /** Language Code */
+            language_code: string;
+            /** Normalized Path */
+            normalized_path: string;
         };
         /**
          * LocalizedProductUrlResponse
@@ -3367,6 +4337,66 @@ export interface components {
             status: "ok" | "degraded";
         };
         /**
+         * ReconciliationDecisionPageResponse
+         * @description Paginated read-only reconciliation decision history.
+         */
+        ReconciliationDecisionPageResponse: {
+            /** Has More */
+            has_more: boolean;
+            /** Items */
+            items: components["schemas"]["ReconciliationDecisionResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * ReconciliationDecisionResponse
+         * @description Read-only reconciliation decision audit record.
+         */
+        ReconciliationDecisionResponse: {
+            /** Affected Source Codes */
+            affected_source_codes: string[];
+            /** Candidate Id */
+            candidate_id: number | null;
+            /** Candidate Rule Name */
+            candidate_rule_name: string | null;
+            /** Candidate Status */
+            candidate_status: ("pending" | "accepted" | "rejected" | "superseded") | null;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Decided By */
+            decided_by: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accepted" | "rejected" | "reassigned";
+            /** Id */
+            id: number;
+            /** Previous Canonical Product Id */
+            previous_canonical_product_id: number | null;
+            /** Reason */
+            reason: string | null;
+            /** Source Code */
+            source_code: string | null;
+            /** Source External Id */
+            source_external_id: string | null;
+            /** Source Product Id */
+            source_product_id: number | null;
+            /** Source Sku */
+            source_sku: string | null;
+            /** Source Title */
+            source_title: string | null;
+            /** Target Canonical Product Id */
+            target_canonical_product_id: number | null;
+        };
+        /**
          * ReconciliationSummaryResponse
          * @description Aggregate canonical and candidate counts.
          */
@@ -3529,6 +4559,16 @@ export interface components {
             permalink: string | null;
             /** Price Amount */
             price_amount: string | null;
+            /**
+             * Price Tax Basis
+             * @default unspecified
+             * @enum {string}
+             */
+            price_tax_basis: "tax_inclusive" | "tax_exclusive" | "unspecified" | "uncertain_pending_reconciliation";
+            /** Price Tax Basis Provenance */
+            price_tax_basis_provenance?: string | null;
+            /** Price Tax Basis Verified At */
+            price_tax_basis_verified_at?: string | null;
             /** Primary Image Alt */
             primary_image_alt?: string | null;
             /** Primary Image External Id */
@@ -3571,6 +4611,402 @@ export interface components {
             name: string;
             /** Source Type */
             source_type: string;
+        };
+        /**
+         * SupplementaryClassificationSummaryResponse
+         * @description Property-scoped supplementary item totals independent of catalog attribution.
+         */
+        SupplementaryClassificationSummaryResponse: {
+            /** Configured Rules Count */
+            configured_rules_count: number;
+            /** Distinct Item Ids */
+            distinct_item_ids: number;
+            /** Fact Rows */
+            fact_rows: number;
+            totals: components["schemas"]["MetricTotalsResponse"];
+            /** Unclassified Unmatched Distinct Item Ids */
+            unclassified_unmatched_distinct_item_ids: number;
+            /** Unclassified Unmatched Fact Rows */
+            unclassified_unmatched_fact_rows: number;
+            unclassified_unmatched_totals: components["schemas"]["MetricTotalsResponse"];
+        };
+        /** SyncCuratedJobSummaryResponse */
+        SyncCuratedJobSummaryResponse: {
+            /** Chained Job Ids */
+            chained_job_ids?: number[];
+            /** Created Count */
+            created_count?: number | null;
+            /** Deactivated Count */
+            deactivated_count?: number | null;
+            /** Fetched Count */
+            fetched_count?: number | null;
+            /** Imported Count */
+            imported_count?: number | null;
+            /** Price Tax Basis */
+            price_tax_basis?: string | null;
+            /** Report Type */
+            report_type?: string | null;
+            /** Requested Date End */
+            requested_date_end?: string | null;
+            /** Requested Date Start */
+            requested_date_start?: string | null;
+            /** Unchanged Count */
+            unchanged_count?: number | null;
+            /** Updated Count */
+            updated_count?: number | null;
+        };
+        /** SyncDatasetStatusResponse */
+        SyncDatasetStatusResponse: {
+            /** Ads Campaign Coverage Intervals */
+            ads_campaign_coverage_intervals?: components["schemas"]["SyncDateIntervalResponse"][];
+            /** Ads Product Coverage Intervals */
+            ads_product_coverage_intervals?: components["schemas"]["SyncDateIntervalResponse"][];
+            /**
+             * Configuration Status
+             * @enum {string}
+             */
+            configuration_status: "configured" | "pending_initial_sync" | "tax_reconciliation_required";
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Coverage Note */
+            coverage_note?: string | null;
+            /**
+             * Dataset Kind
+             * @enum {string}
+             */
+            dataset_kind: "woocommerce_products" | "woocommerce_metadata" | "wpml_localization" | "gsc" | "ga4" | "ads";
+            /** Dependency Note */
+            dependency_note?: string | null;
+            /** Depends On Dataset Kind */
+            depends_on_dataset_kind?: ("woocommerce_products" | "woocommerce_metadata" | "wpml_localization" | "gsc" | "ga4" | "ads") | null;
+            /** Derived Coverage Intervals */
+            derived_coverage_intervals?: components["schemas"]["SyncDateIntervalResponse"][];
+            /** Display Label */
+            display_label: string;
+            /**
+             * Execution Activity
+             * @enum {string}
+             */
+            execution_activity: "idle" | "queued" | "running";
+            /**
+             * Execution Health
+             * @enum {string}
+             */
+            execution_health: "healthy" | "degraded" | "failing" | "never_run";
+            /** Last Attempted At */
+            last_attempted_at?: string | null;
+            /** Last Attempted Status */
+            last_attempted_status?: ("succeeded" | "failed" | "aborted" | "cancelled" | "attention_required") | null;
+            /** Last Complete Reconciliation At */
+            last_complete_reconciliation_at?: string | null;
+            last_completed_window?: components["schemas"]["SyncDateIntervalResponse"] | null;
+            /** Last Error Code */
+            last_error_code?: string | null;
+            /** Last Error Summary */
+            last_error_summary?: string | null;
+            /** Last Incremental Succeeded At */
+            last_incremental_succeeded_at?: string | null;
+            last_requested_window?: components["schemas"]["SyncDateIntervalResponse"] | null;
+            /** Last Succeeded At */
+            last_succeeded_at?: string | null;
+            /** Latest Product Observation Note */
+            latest_product_observation_note?: string | null;
+            /** Latest Product Observed At */
+            latest_product_observed_at?: string | null;
+            /** Managed History Start Date */
+            managed_history_start_date?: string | null;
+            /** Max Observed Fact Date */
+            max_observed_fact_date?: string | null;
+            /** Next Complete Reconciliation At */
+            next_complete_reconciliation_at?: string | null;
+            /** Next Incremental At */
+            next_incremental_at?: string | null;
+            next_queued_job?: components["schemas"]["SyncJobItemResponse"] | null;
+            /** Next Scheduled At */
+            next_scheduled_at?: string | null;
+            /** Price Tax Basis */
+            price_tax_basis?: string | null;
+            /** Purpose */
+            purpose: string;
+            /** Queued Job Count */
+            queued_job_count: number;
+            /** Reporting Timezone */
+            reporting_timezone?: string | null;
+            running_job?: components["schemas"]["SyncJobItemResponse"] | null;
+            /** Schedule Enabled */
+            schedule_enabled: boolean;
+            /**
+             * Schedule Mode
+             * @enum {string}
+             */
+            schedule_mode: "interval_and_nightly" | "daily_rolling" | "dependency_chained";
+            /** Schedule Summary */
+            schedule_summary: string;
+            /** Schedule Timezone */
+            schedule_timezone: string;
+            /** Source Code */
+            source_code: string;
+            /** Special Conditions */
+            special_conditions?: string[];
+            /** Supported Manual Modes */
+            supported_manual_modes?: ("default" | "complete")[];
+            /** Target Code */
+            target_code: string;
+            /** Watermark At */
+            watermark_at?: string | null;
+        };
+        /** SyncDateIntervalResponse */
+        SyncDateIntervalResponse: {
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /** SyncJobHistoryPageResponse */
+        SyncJobHistoryPageResponse: {
+            /** Items */
+            items?: components["schemas"]["SyncJobItemResponse"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /** SyncJobItemResponse */
+        SyncJobItemResponse: {
+            /** Attempt */
+            attempt: number;
+            /**
+             * Available At
+             * Format: date-time
+             */
+            available_at: string;
+            /** Correlation Id */
+            correlation_id?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Dataset Kind
+             * @enum {string}
+             */
+            dataset_kind: "woocommerce_products" | "woocommerce_metadata" | "wpml_localization" | "gsc" | "ga4" | "ads";
+            /** Duration Seconds */
+            duration_seconds?: string | null;
+            /** Elapsed Seconds */
+            elapsed_seconds?: string | null;
+            /** Error Code */
+            error_code?: string | null;
+            /** Error Summary */
+            error_summary?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Job Id */
+            job_id: number;
+            /** Max Attempts */
+            max_attempts: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "incremental" | "complete" | "rolling" | "backfill" | "gap_recovery" | "metadata" | "tax_reconcile";
+            /** Native Run Refs */
+            native_run_refs?: components["schemas"]["SyncNativeRunRefResponse"][];
+            /** Source Code */
+            source_code: string;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "cancelled" | "abandoned";
+            summary: components["schemas"]["SyncCuratedJobSummaryResponse"];
+            /** Target Code */
+            target_code: string;
+            /**
+             * Trigger Kind
+             * @enum {string}
+             */
+            trigger_kind: "scheduled" | "manual" | "chained" | "cli";
+            /** Triggered By Principal Id */
+            triggered_by_principal_id?: string | null;
+        };
+        /** SyncNativeRunRefResponse */
+        SyncNativeRunRefResponse: {
+            /** Report Type */
+            report_type?: string | null;
+            /** Run Id */
+            run_id: number;
+            /** Table */
+            table: string;
+        };
+        /** SyncOperationalStatusResponse */
+        SyncOperationalStatusResponse: {
+            /** Active Job Count */
+            active_job_count: number;
+            /** Attention Dataset Count */
+            attention_dataset_count: number;
+            /** Can Trigger Sync */
+            can_trigger_sync: boolean;
+            /** Configured Dataset Count */
+            configured_dataset_count: number;
+            /**
+             * Dataset Health Status
+             * @enum {string}
+             */
+            dataset_health_status: "healthy" | "attention_required" | "idle";
+            /**
+             * Overall Status
+             * @enum {string}
+             */
+            overall_status: "healthy" | "syncing" | "attention_required" | "worker_unavailable" | "idle";
+            /** Queued Job Count */
+            queued_job_count: number;
+            /** Running Job Count */
+            running_job_count: number;
+            /**
+             * Server Time
+             * Format: date-time
+             */
+            server_time: string;
+            /** Stores */
+            stores?: components["schemas"]["SyncStoreGroupResponse"][];
+            worker_runtime: components["schemas"]["SyncWorkerRuntimeResponse"];
+        };
+        /** SyncStoreGroupResponse */
+        SyncStoreGroupResponse: {
+            /** Datasets */
+            datasets?: components["schemas"]["SyncDatasetStatusResponse"][];
+            /** Price Tax Basis */
+            price_tax_basis: string;
+            /** Source Code */
+            source_code: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /**
+         * SyncTriggerAllRequest
+         * @description Strict store-scoped Sync all request.
+         */
+        SyncTriggerAllRequest: {
+            /** Source Code */
+            source_code: string;
+        };
+        /** SyncTriggerAllResponse */
+        SyncTriggerAllResponse: {
+            /**
+             * Accepted
+             * @default true
+             * @constant
+             */
+            accepted: true;
+            /** Correlation Id */
+            correlation_id: string;
+            /** Enqueued Count */
+            enqueued_count: number;
+            /** Execution Note */
+            execution_note: string;
+            /** Items */
+            items?: components["schemas"]["SyncTriggerResponse"][];
+            /** Reused Count */
+            reused_count: number;
+            /** Satisfied By Parent Count */
+            satisfied_by_parent_count: number;
+            /** Skipped Count */
+            skipped_count: number;
+            /** Source Code */
+            source_code: string;
+            /** Superseded Count */
+            superseded_count: number;
+        };
+        /**
+         * SyncTriggerRequest
+         * @description Strict manual trigger request (no arbitrary dates, backfill, or CLI parameters).
+         */
+        SyncTriggerRequest: {
+            /**
+             * Dataset Kind
+             * @enum {string}
+             */
+            dataset_kind: "woocommerce_products" | "woocommerce_metadata" | "wpml_localization" | "gsc" | "ga4" | "ads";
+            /**
+             * Mode
+             * @default default
+             * @enum {string}
+             */
+            mode: "default" | "complete";
+            /** Target Code */
+            target_code: string;
+        };
+        /** SyncTriggerResponse */
+        SyncTriggerResponse: {
+            /**
+             * Accepted
+             * @default true
+             * @constant
+             */
+            accepted: true;
+            /** Accepted Jobs */
+            accepted_jobs?: components["schemas"]["SyncJobItemResponse"][];
+            /** Chained Note */
+            chained_note?: string | null;
+            /**
+             * Dataset Kind
+             * @enum {string}
+             */
+            dataset_kind: "woocommerce_products" | "woocommerce_metadata" | "wpml_localization" | "gsc" | "ga4" | "ads";
+            /** Execution Note */
+            execution_note: string;
+            job?: components["schemas"]["SyncJobItemResponse"] | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "enqueued" | "deduplicated" | "superseded_existing" | "coalesced" | "satisfied_by_parent" | "skipped";
+            /** Parent Job Id */
+            parent_job_id?: number | null;
+            /** Source Code */
+            source_code: string;
+            /** Superseded Job Ids */
+            superseded_job_ids?: number[];
+            /** Target Code */
+            target_code: string;
+        };
+        /** SyncWorkerRuntimeResponse */
+        SyncWorkerRuntimeResponse: {
+            /** App Revision */
+            app_revision?: string | null;
+            /** Current Job Id */
+            current_job_id?: number | null;
+            /** Heartbeat Age Seconds */
+            heartbeat_age_seconds?: number | null;
+            /** Last Heartbeat At */
+            last_heartbeat_at?: string | null;
+            /** Scheduler Enabled */
+            scheduler_enabled?: boolean | null;
+            /** Stale After Seconds */
+            stale_after_seconds: number;
+            /** Started At */
+            started_at?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "available_idle" | "available_executing" | "stale" | "gracefully_stopped" | "no_evidence";
+            /** Stopped At */
+            stopped_at?: string | null;
+            /** Worker Id */
+            worker_id?: string | null;
         };
         /**
          * UnifiedProductDetailResponse
@@ -3653,6 +5089,8 @@ export interface components {
             ga4_availability: "not_configured" | "never_imported" | "import_failed_or_incomplete" | "no_observations_in_window" | "observations_unmatched" | "matched_available";
             /** Ga4 Item Revenue */
             ga4_item_revenue: string | null;
+            /** Ga4 Items Added To Cart */
+            ga4_items_added_to_cart?: number | null;
             /** Ga4 Items Purchased */
             ga4_items_purchased: number | null;
             /** Ga4 Items Viewed */
@@ -4229,6 +5667,7 @@ export interface operations {
                 date_from: string;
                 date_to: string;
                 status?: ("matched" | "unmatched" | "ambiguous" | "invalid") | null;
+                classification?: ("supplementary_addon" | "unclassified") | null;
                 item_id?: string | null;
                 report_date?: string | null;
                 page?: number;
@@ -4428,6 +5867,236 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalyticsSummaryResponse"];
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_callback_api_v1_auth_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+                error?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_login_api_v1_auth_login_get: {
+        parameters: {
+            query?: {
+                next?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_logout_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthLogoutResponse"];
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_me_api_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMeResponse"];
                 };
             };
             /** @description Authentication required or invalid. */
@@ -5321,7 +6990,10 @@ export interface operations {
                 external_category_id?: string | null;
                 status?: string | null;
                 stock_status?: string | null;
-                sort_by?: "gsc_clicks" | "gsc_impressions" | "gsc_ctr" | "gsc_position" | "ads_cost" | "ads_clicks" | "ads_conversions" | "ads_conversion_value" | "title" | "price";
+                assortment_scope?: "all_catalogue" | "in_stock_now" | "observed_in_period";
+                /** @description Repeatable typed metric filter conditions combined with AND: '<metric_id>:<gte|lte>:<number>' or '<metric_id>:<has_value|no_value>'. */
+                metric_filter?: string[] | null;
+                sort_by?: "gsc_clicks" | "gsc_impressions" | "gsc_ctr" | "gsc_position" | "ga4_items_viewed" | "ga4_items_added_to_cart" | "ga4_items_purchased" | "ga4_item_revenue" | "ads_impressions" | "ads_cost" | "ads_clicks" | "ads_conversions" | "ads_conversion_value" | "ads_roas" | "ads_cpc" | "ads_ctr" | "stock_quantity" | "title" | "price";
                 sort_dir?: "asc" | "desc";
                 page?: number;
                 page_size?: number;
@@ -5702,6 +7374,67 @@ export interface operations {
             };
         };
     };
+    list_reconciliation_decisions_api_v1_reconciliation_decisions_get: {
+        parameters: {
+            query?: {
+                decision?: ("accepted" | "rejected" | "reassigned") | null;
+                source_code?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconciliationDecisionPageResponse"];
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     get_reconciliation_summary_api_v1_reconciliation_summary_get: {
         parameters: {
             query?: never;
@@ -5740,6 +7473,430 @@ export interface operations {
             };
             /** @description Validation or analytical rule error. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_attribution_quality_api_v1_stewardship_attribution_quality_get: {
+        parameters: {
+            query: {
+                source_code: string;
+                date_from: string;
+                date_to: string;
+                gsc_property?: string | null;
+                ga4_property?: string | null;
+                ads_account?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributionQualityDiagnosticsResponse"];
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_intra_store_identity_issues_api_v1_stewardship_intra_store_issues_get: {
+        parameters: {
+            query: {
+                source_code: string;
+                identifier_kind?: "all" | "sku" | "dcatalogo_id";
+                date_from?: string | null;
+                date_to?: string | null;
+                ga4_property?: string | null;
+                ads_account?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntraStoreIdentityDiagnosticsResponse"];
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_sync_jobs_api_v1_sync_jobs_get: {
+        parameters: {
+            query?: {
+                source_code?: string | null;
+                dataset_kind?: ("woocommerce_products" | "woocommerce_metadata" | "wpml_localization" | "gsc" | "ga4" | "ads") | null;
+                target_code?: string | null;
+                status?: ("queued" | "running" | "succeeded" | "failed" | "cancelled" | "abandoned") | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncJobHistoryPageResponse"];
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_sync_status_api_v1_sync_status_get: {
+        parameters: {
+            query?: {
+                source_code?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncOperationalStatusResponse"];
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    trigger_dataset_sync_api_v1_sync_trigger_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncTriggerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncTriggerResponse"];
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Dataset target not configured. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Synchronization trigger rate-limited. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Read-only analytical query timed out. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    trigger_store_sync_all_api_v1_sync_trigger_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncTriggerAllRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncTriggerAllResponse"];
+                };
+            };
+            /** @description Authentication required or invalid. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Caller lacks scope for requested data. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Store has no configured datasets. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Content-Type must be application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Validation or analytical rule error. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Synchronization trigger rate-limited. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

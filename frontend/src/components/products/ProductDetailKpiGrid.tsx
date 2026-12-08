@@ -5,13 +5,16 @@ import {
   SimpleGrid,
   Stack,
   Text,
+  Tooltip,
   useComputedColorScheme,
 } from "@mantine/core";
 import { Link } from "react-router";
-import type {
-  SourceProductMember,
-  UnifiedProductDetail,
-  UnifiedProductPerformance,
+import {
+  type SourceProductMember,
+  type UnifiedProductDetail,
+  type UnifiedProductPerformance,
+  findDuplicateCategoryNames,
+  formatCategoryDisplayLabel,
 } from "../../api/intelligence";
 import {
   decodeHtmlEntities,
@@ -21,6 +24,7 @@ import {
   formatIngestionTimestamp,
 } from "../../domain/analyticalFormat";
 import type { StoreCapabilities } from "../../domain/capabilities";
+import { formatPriceTaxBasis } from "../../domain/priceTaxBasis";
 import {
   type MetricProvenancePayload,
   MetricValue,
@@ -87,18 +91,34 @@ export function ProductDetailKpiGrid({
       ? "Representative Listing Snapshot"
       : "Catalog Snapshot";
 
-  const categoriesLabel = isSingleMemberScope
-    ? activeMember.category_name
-      ? decodeHtmlEntities(activeMember.category_name)
-      : "Uncategorized"
-    : (detail.categories && detail.categories.length > 0
+  const categoriesLabel = (() => {
+    if (isSingleMemberScope) {
+      return activeMember.category_name
+        ? decodeHtmlEntities(activeMember.category_name)
+        : "Uncategorized";
+    }
+    const opts = detail.category_options ?? [];
+    if (opts.length > 0) {
+      const dupDisplayTexts = findDuplicateCategoryNames(opts);
+      return opts
+        .map((opt) => formatCategoryDisplayLabel(opt, dupDisplayTexts))
+        .join(", ");
+    }
+    const fallbackNames =
+      detail.categories && detail.categories.length > 0
         ? detail.categories
         : activeMember.category_name
           ? [activeMember.category_name]
-          : ["Uncategorized"]
-      )
-        .map((c) => decodeHtmlEntities(c))
-        .join(", ");
+          : ["Uncategorized"];
+    return Array.from(
+      new Set(fallbackNames.map((c) => decodeHtmlEntities(c))),
+    ).join(", ");
+  })();
+
+  const priceTaxPresentation = formatPriceTaxBasis(
+    activeMember.price_tax_basis,
+    activeMember.price_tax_basis_provenance,
+  );
 
   return (
     <SimpleGrid
@@ -121,10 +141,24 @@ export function ProductDetailKpiGrid({
             </SemanticPill>
           </Group>
 
-          <Group justify="space-between">
-            <Text size="xs" c="dimmed">
-              Snapshot Price
-            </Text>
+          <Group justify="space-between" gap="xs" wrap="nowrap">
+            <Group gap={6} wrap="nowrap">
+              <Text size="xs" c="dimmed">
+                Snapshot Price
+              </Text>
+              <Tooltip
+                label={priceTaxPresentation.tooltip}
+                multiline
+                maw={300}
+                withArrow
+              >
+                <span style={{ display: "inline-flex" }}>
+                  <SemanticPill tone={priceTaxPresentation.tone}>
+                    {priceTaxPresentation.shortLabel}
+                  </SemanticPill>
+                </span>
+              </Tooltip>
+            </Group>
             <Text size="sm" fw={700} className="pip-tabular">
               {formatAnalyticalValue(
                 activeMember.price_amount,
@@ -155,13 +189,21 @@ export function ProductDetailKpiGrid({
             </Text>
           </Group>
 
-          <Group justify="space-between">
-            <Text size="xs" c="dimmed">
+          <Group justify="space-between" align="flex-start" gap="xs">
+            <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
               Categories
             </Text>
-            <Text size="xs" ta="right" lineClamp={2}>
-              {categoriesLabel}
-            </Text>
+            <Tooltip
+              label={categoriesLabel}
+              multiline
+              maw={340}
+              withArrow
+              disabled={categoriesLabel.length < 40}
+            >
+              <Text size="xs" ta="right" lineClamp={2}>
+                {categoriesLabel}
+              </Text>
+            </Tooltip>
           </Group>
 
           <Group justify="space-between">

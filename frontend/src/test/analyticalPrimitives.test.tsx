@@ -1,14 +1,24 @@
 import { MantineProvider } from "@mantine/core";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import {
+  formatCurrencyAmount,
+  formatDeltaSummary,
+  formatMetricValue,
+  formatPct,
+  formatPos,
+  formatRoas,
+} from "../api/intelligenceFormat";
 import { AnalyticalState } from "../components/analytical/AnalyticalState";
 import { CoverageIndicator } from "../components/analytical/CoverageIndicator";
 import { MetricValue } from "../components/analytical/MetricValue";
 import { ProvenanceDrawer } from "../components/analytical/ProvenanceDrawer";
+import { ProductPaginationBar } from "../components/products/ProductPaginationBar";
 import {
   deriveCoverageStatus,
   formatIngestionTimestamp,
 } from "../domain/analyticalFormat";
+import { formatComparisonDeltaCell } from "../domain/comparisonPresentation";
 import { deriveStoreCapabilities } from "../domain/capabilities";
 import { pipCssVariablesResolver, pipTheme } from "../theme/pipTheme";
 
@@ -233,5 +243,135 @@ describe("analytical presentation primitives", () => {
     expect(formatIngestionTimestamp("2026-11-20T10:15:00")).toBe(
       "Invalid timestamp",
     );
+  });
+
+  it("normalizes negative zero, keeps 2-decimal CPC/currency deltas, and marks nonzero sub-cent observations clearly (F-09)", () => {
+    expect(formatPct(-0.00001)).toBe("0.00%");
+    expect(formatPos(-0.0001)).toBe("0.00");
+    expect(formatRoas(-0.0001)).toBe("0.00x");
+    expect(formatCurrencyAmount(-0.0001, "EUR", false)).toBe("0.00 EUR");
+    expect(formatCurrencyAmount(0, "EUR", true)).toBe("0.00 EUR");
+    expect(formatCurrencyAmount(0.0006, "EUR", true)).toBe("<0.01 EUR");
+    expect(formatCurrencyAmount(-0.0006, "EUR", true)).toBe("-<0.01 EUR");
+    expect(formatMetricValue("ads_cpc", 0.4048, "EUR")).toBe("0.40 EUR");
+    expect(formatMetricValue("ads_cpc", 0.0006, "EUR")).toBe("<0.01 EUR");
+
+    const ctrDelta = formatDeltaSummary(
+      {
+        metric_id: "gsc_ctr",
+        comparable: true,
+        baseline_value: 0.05,
+        target_value: 0.04999,
+        absolute_change: -0.00001,
+        percentage_point_change: -0.001,
+        relative_change: -0.0001,
+        non_comparable_reason: null,
+      },
+      { metric_id: "gsc_ctr" },
+      "EUR",
+    );
+    expect(ctrDelta).toBe("0.00 pp (0.0%)");
+    expect(ctrDelta).not.toContain("-0.00");
+    expect(ctrDelta).not.toContain("-0.0%");
+
+    const cpcDelta = formatDeltaSummary(
+      {
+        metric_id: "ads_cpc",
+        comparable: true,
+        baseline_value: 1.62,
+        target_value: 1.2152,
+        absolute_change: -0.4048,
+        percentage_point_change: null,
+        relative_change: -0.25,
+        non_comparable_reason: null,
+      },
+      { metric_id: "ads_cpc" },
+      "EUR",
+    );
+    expect(cpcDelta).toBe("-0.40 EUR (-25.0%)");
+
+    const cellDelta = formatComparisonDeltaCell(
+      {
+        metric_id: "ads_cpc",
+        comparable: true,
+        baseline_value: 1.62,
+        target_value: 1.2152,
+        absolute_change: -0.4048,
+        percentage_point_change: null,
+        relative_change: -0.0001,
+        non_comparable_reason: null,
+      },
+      {
+        metric_id: "ads_cpc",
+        display_name: "Shopping CPC",
+        source_system: "google_ads",
+        unit: "currency",
+        aggregation_kind: "ratio",
+        zero_vs_missing_rule: "missing is not zero",
+        notes: "SKU",
+      },
+      "EUR",
+    );
+    expect(cellDelta.text).toBe("-0.40 EUR (0.0%)");
+
+    const zeroCtrCell = formatComparisonDeltaCell(
+      {
+        metric_id: "ads_ctr",
+        comparable: true,
+        baseline_value: 0.05,
+        target_value: 0.04999,
+        absolute_change: -0.00001,
+        percentage_point_change: -0.001,
+        relative_change: 0,
+        non_comparable_reason: null,
+      },
+      {
+        metric_id: "ads_ctr",
+        display_name: "Shopping CTR",
+        source_system: "google_ads",
+        unit: "ratio",
+        aggregation_kind: "ratio",
+        zero_vs_missing_rule: "missing is not zero",
+        notes: "SKU",
+      },
+      "EUR",
+    );
+    expect(zeroCtrCell.text).toBe("0.00 pp (0.0%)");
+  });
+
+  it("renders accurate pagination nouns for rows, offers, and products (F-09)", () => {
+    const { rerender } = renderWithMantine(
+      <ProductPaginationBar
+        page={1}
+        pageSize={25}
+        total={13203}
+        totalPages={529}
+        itemLabel="rows"
+        onPageChange={() => undefined}
+        onPageSizeChange={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Showing 1–25 of 13,203 rows")).toBeInTheDocument();
+
+    rerender(
+      <MantineProvider
+        theme={pipTheme}
+        cssVariablesResolver={pipCssVariablesResolver}
+        forceColorScheme="light"
+      >
+        <ProductPaginationBar
+          page={1}
+          pageSize={25}
+          total={2250}
+          totalPages={90}
+          itemLabel="offers"
+          onPageChange={() => undefined}
+          onPageSizeChange={() => undefined}
+        />
+      </MantineProvider>,
+    );
+    expect(
+      screen.getByText("Showing 1–25 of 2,250 offers"),
+    ).toBeInTheDocument();
   });
 });

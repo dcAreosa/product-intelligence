@@ -1,5 +1,9 @@
 import { z } from "zod";
-import type { IntelligenceSortField, SortDirection } from "../api/intelligence";
+import type {
+  AssortmentScope,
+  IntelligenceSortField,
+  SortDirection,
+} from "../api/intelligence";
 
 export const MAX_GENERAL_WINDOW_DAYS = 366;
 export const MAX_COMPARISON_WINDOW_DAYS = 180;
@@ -8,6 +12,12 @@ export const MAX_COMPARE_PRODUCTS = 5;
 
 export const PRODUCTS_SCOPES = ["selected_store", "all_stores"] as const;
 export type ProductsScope = (typeof PRODUCTS_SCOPES)[number];
+
+export const ASSORTMENT_SCOPES = [
+  "all_catalogue",
+  "in_stock_now",
+  "observed_in_period",
+] as const;
 
 export const COMPARE_MODES = ["products", "periods", "cohort"] as const;
 export type CompareMode = (typeof COMPARE_MODES)[number];
@@ -37,13 +47,25 @@ const INTELLIGENCE_SORT_FIELDS: readonly [
   "gsc_impressions",
   "gsc_ctr",
   "gsc_position",
+  "ga4_items_viewed",
+  "ga4_items_added_to_cart",
+  "ga4_items_purchased",
+  "ga4_item_revenue",
+  "ads_impressions",
   "ads_cost",
   "ads_clicks",
   "ads_conversions",
   "ads_conversion_value",
+  "ads_roas",
+  "ads_cpc",
+  "ads_ctr",
+  "stock_quantity",
   "title",
   "price",
 ];
+
+const METRIC_FILTER_TOKEN_RE =
+  /^[a-z0-9_]+:(?:(?:gte|lte):\d+(?:\.\d+)?|has_value|no_value)$/;
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -154,6 +176,7 @@ const propertyCodeSchema = z
   .regex(/^[A-Za-z0-9_.:/-]+$/);
 
 const scopeSchema = z.enum(PRODUCTS_SCOPES);
+const assortmentSchema = z.enum(ASSORTMENT_SCOPES);
 const compareModeSchema = z.enum(COMPARE_MODES);
 const cohortTypeSchema = z.enum(COHORT_TYPES);
 const channelViewSchema = z.enum(CHANNEL_VIEWS);
@@ -182,6 +205,8 @@ export interface AnalyticalUrlState {
   category: string | null;
   stock: string | null;
   status: string | null;
+  assortment: AssortmentScope;
+  metricFilters: string[];
   sortBy: IntelligenceSortField;
   sortDir: SortDirection;
   page: number;
@@ -215,12 +240,14 @@ export interface ParsedUrlStateResult {
   state: AnalyticalUrlState;
   issues: UrlRecoveryIssue[];
   hadInvalidParams: boolean;
+  hasExplicitDates: boolean;
   canonicalSearch: string;
 }
 
 export interface ParseUrlOptions {
   maxWindowDays?: number;
   referenceDate?: Date;
+  defaultDateWindow?: { dateFrom: string; dateTo: string } | null;
 }
 
 /**
@@ -255,6 +282,8 @@ export function applyAnalyticalStateInvariants(
 
   if (next.scope === "all_stores") {
     next.category = null;
+    next.assortment = "all_catalogue";
+    next.metricFilters = [];
     next.gscProperty = null;
     next.ga4Property = null;
     next.adsAccount = null;
@@ -283,10 +312,16 @@ export function parseAnalyticalSearchParams(
   options?: ParseUrlOptions,
 ): ParsedUrlStateResult {
   const maxDays = options?.maxWindowDays ?? MAX_GENERAL_WINDOW_DAYS;
-  const fallbackWindow = getDefaultDateWindow(
-    DEFAULT_WINDOW_DAYS,
-    options?.referenceDate,
-  );
+  const candidateDefault = options?.defaultDateWindow;
+  const fallbackWindow =
+    candidateDefault &&
+    validateDateWindow(
+      candidateDefault.dateFrom,
+      candidateDefault.dateTo,
+      maxDays,
+    ).valid
+      ? candidateDefault
+      : getDefaultDateWindow(DEFAULT_WINDOW_DAYS, options?.referenceDate);
   const issues: UrlRecoveryIssue[] = [];
 
   // Store
@@ -324,6 +359,7 @@ export function parseAnalyticalSearchParams(
   // Date window
   let dateFrom = fallbackWindow.dateFrom;
   let dateTo = fallbackWindow.dateTo;
+  let hasExplicitDates = false;
   const rawFrom = params.get("from");
   const rawTo = params.get("to");
   if (rawFrom !== null || rawTo !== null) {
@@ -332,6 +368,7 @@ export function parseAnalyticalSearchParams(
       if (check.valid) {
         dateFrom = rawFrom;
         dateTo = rawTo;
+        hasExplicitDates = true;
       } else {
         issues.push({
           param: "from/to",
@@ -788,6 +825,52 @@ export function parseAnalyticalSearchParams(
     }
   }
 
+  // Assortment scope
+  let assortment: AssortmentScope = "all_catalogue";
+  const rawAssortment = params.get("assortment");
+  if (rawAssortment !== null && rawAssortment.trim() !== "") {
+    const parsedAssortment = assortmentSchema.safeParse(rawAssortment.trim());
+    if (parsedAssortment.success) {
+      assortment = parsedAssortment.data;
+    } else {
+      issues.push({
+        param: "assortment",
+        rawValue: rawAssortment,
+        message: "Invalid assortment scope recovered to All Catalogue.",
+      });
+    }
+  }
+
+  // Composable metric filters (repeatable `mf` param)
+  const metricFilters: string[] = [];
+  const rawMetricFilters = params.getAll("mf");
+  for (const rawToken of rawMetricFilters) {
+    const trimmed = rawToken.trim();
+    if (!trimmed) continue;
+    if (
+      METRIC_FILTER_TOKEN_RE.test(trimmed) &&
+      metricFilters.length < 24 &&
+      !metricFilters.includes(trimmed)
+    ) {
+      metricFilters.push(trimmed);
+    } else {
+      issues.push({
+        param: "mf",
+        rawValue: rawToken,
+        message: `Ignored invalid metric filter '${trimmed}' in URL.`,
+      });
+    }
+  }
+
+  if (scope === "all_stores") {
+    if (assortment !== "all_catalogue") {
+      assortment = "all_catalogue";
+    }
+    if (metricFilters.length > 0) {
+      metricFilters.length = 0;
+    }
+  }
+
   const state: AnalyticalUrlState = {
     store,
     scope,
@@ -800,6 +883,8 @@ export function parseAnalyticalSearchParams(
     category,
     stock,
     status,
+    assortment,
+    metricFilters,
     sortBy,
     sortDir,
     page,
@@ -827,6 +912,7 @@ export function parseAnalyticalSearchParams(
     state,
     issues,
     hadInvalidParams: issues.length > 0,
+    hasExplicitDates,
     canonicalSearch: serializeAnalyticalSearchParams(state).toString(),
   };
 }
@@ -856,6 +942,16 @@ export function serializeAnalyticalSearchParams(
   }
   if (state.stock) params.set("stock", state.stock);
   if (state.status) params.set("status", state.status);
+  if (!isAllStores) {
+    if (state.assortment && state.assortment !== "all_catalogue") {
+      params.set("assortment", state.assortment);
+    }
+    if (state.metricFilters && state.metricFilters.length > 0) {
+      for (const token of state.metricFilters) {
+        if (token.trim()) params.append("mf", token.trim());
+      }
+    }
+  }
   if (state.sortBy && state.sortBy !== "gsc_clicks") {
     params.set("sort", state.sortBy);
   }

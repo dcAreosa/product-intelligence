@@ -63,7 +63,8 @@ export interface StorePulseSignalInput {
   ga4Summary?: AnalyticsSummary | null;
   adsSummary?: AdsSummary | null;
   topOrganicProducts?: UnifiedProductListItem[];
-  topGa4Products?: ProductPerformanceRow[];
+  topGa4Products?: Array<ProductPerformanceRow | UnifiedProductListItem>;
+  topAdsProducts?: UnifiedProductListItem[];
   topAdsOffers?: AdsProductObservationPage | null;
   quality?: AnalyticalQuality | null;
   reconciliationSummary?: ReconciliationSummary | null;
@@ -107,16 +108,29 @@ export function deriveStorePulseSignals(
     const shoppingSpend = parseNumeric(ads.product_cost_eur) ?? 0;
     const residualSpend = resolveResidualAdsSpend(ads);
     const cov = ads.identity_coverage;
-    const topOffer = input.topAdsOffers?.items[0] ?? null;
+    const topProduct =
+      (input.topAdsProducts ?? []).find(
+        (p) => p.ads_cost !== null && p.ads_cost !== undefined,
+      ) ?? null;
+    const topOffer = topProduct ? null : (input.topAdsOffers?.items[0] ?? null);
     const unmatchedOrAmbiguous = cov.unmatched_ids + cov.ambiguous_ids;
 
-    if (campaignSpend > 0 || topOffer) {
+    if (campaignSpend > 0 || topProduct || topOffer) {
+      const topProductCost = topProduct
+        ? formatAnalyticalValue(topProduct.ads_cost, "currency", currency, true)
+        : null;
+      const topProductRoas =
+        topProduct &&
+        topProduct.ads_roas !== null &&
+        topProduct.ads_roas !== undefined
+          ? `${formatAnalyticalValue(topProduct.ads_roas, "roas")} ROAS`
+          : null;
       const topOfferCost = topOffer
         ? formatAnalyticalValue(topOffer.cost_eur, "currency", currency, true)
         : null;
       const topOfferRoas =
         topOffer && topOffer.roas !== null
-          ? `${Number(topOffer.roas).toFixed(2)}x ROAS`
+          ? `${formatAnalyticalValue(topOffer.roas, "roas")} ROAS`
           : null;
       const residualShare =
         campaignSpend > 0
@@ -124,26 +138,33 @@ export function deriveStorePulseSignals(
           : null;
 
       const summaryParts: string[] = [];
-      if (topOffer && topOfferCost) {
+      if (topProduct && topProductCost) {
+        const label = topProduct.sku
+          ? `${decodeHtmlEntities(topProduct.canonical_title)} (${topProduct.sku})`
+          : decodeHtmlEntities(topProduct.canonical_title);
+        summaryParts.push(
+          `Highest Shopping product spend (all feeds): ${label} (${topProductCost}${topProductRoas ? `, ${topProductRoas}` : ""}).`,
+        );
+      } else if (topOffer && topOfferCost) {
         summaryParts.push(
           `Highest Shopping offer spend: ${topOffer.product_item_id} (${topOfferCost}${topOfferRoas ? `, ${topOfferRoas}` : ""}).`,
         );
       }
       if (residualSpend > 0 && residualShare) {
         summaryParts.push(
-          `${formatAnalyticalValue(residualSpend.toFixed(2), "currency", currency, true)} (${residualShare} of campaign spend) is residual non-Shopping spend.`,
+          `${formatAnalyticalValue(residualSpend.toFixed(2), "currency", currency, true)} (${residualShare} of campaign spend) is residual campaign spend outside Shopping offer facts.`,
         );
       }
       if (unmatchedOrAmbiguous > 0) {
         summaryParts.push(
-          `${cov.unmatched_ids} unmatched and ${cov.ambiguous_ids} ambiguous Shopping SKU offer${unmatchedOrAmbiguous === 1 ? "" : "s"} out of ${cov.distinct_product_item_ids} distinct IDs.`,
+          `${cov.unmatched_ids} unmatched and ${cov.ambiguous_ids} ambiguous Shopping SKU${unmatchedOrAmbiguous === 1 ? "" : "s"} out of ${cov.distinct_product_item_ids} distinct SKUs.`,
         );
       }
 
       const primaryAction: StorePulseAction =
         cov.unmatched_ids > 0
           ? {
-              label: `Review Unmatched Shopping Offers (${cov.unmatched_ids})`,
+              label: `Review Unmatched Shopping SKUs (${cov.unmatched_ids})`,
               target: {
                 kind: "channel",
                 channel: "ads",
@@ -152,23 +173,31 @@ export function deriveStorePulseSignals(
                 sortBy: "cost",
               },
             }
-          : topOffer?.canonical_product_id
+          : topProduct
             ? {
-                label: `Inspect ${topOffer.product_item_id}`,
+                label: `Inspect ${topProduct.sku ?? `#${topProduct.canonical_product_id}`}`,
                 target: {
                   kind: "product_detail",
-                  canonicalId: topOffer.canonical_product_id,
+                  canonicalId: topProduct.canonical_product_id,
                 },
               }
-            : {
-                label: "Open Paid Ads Offers",
-                target: {
-                  kind: "channel",
-                  channel: "ads",
-                  view: "products",
-                  sortBy: "cost",
-                },
-              };
+            : topOffer?.canonical_product_id
+              ? {
+                  label: `Inspect ${topOffer.product_item_id}`,
+                  target: {
+                    kind: "product_detail",
+                    canonicalId: topOffer.canonical_product_id,
+                  },
+                }
+              : {
+                  label: "Open Paid Ads Offers",
+                  target: {
+                    kind: "channel",
+                    channel: "ads",
+                    view: "products",
+                    sortBy: "cost",
+                  },
+                };
 
       const secondaryAction: StorePulseAction =
         residualSpend > 0
@@ -192,13 +221,13 @@ export function deriveStorePulseSignals(
         tone: unmatchedOrAmbiguous > 0 ? "warn" : "accent",
         title:
           unmatchedOrAmbiguous > 0
-            ? `Shopping spend concentration & ${unmatchedOrAmbiguous} unattributed offer${unmatchedOrAmbiguous === 1 ? "" : "s"}`
+            ? `Shopping spend concentration & ${unmatchedOrAmbiguous} unattributed SKU${unmatchedOrAmbiguous === 1 ? "" : "s"}`
             : "Paid Ads spend concentration & campaign split",
         summary:
           summaryParts.join(" ") ||
           `Campaign spend ${formatAnalyticalValue(ads.campaign_cost_eur, "currency", currency, true)} vs Shopping spend ${formatAnalyticalValue(ads.product_cost_eur, "currency", currency, true)}.`,
         criterion:
-          "Server-ranked Shopping offers by spend + campaign-vs-Shopping reconciliation",
+          "Server-ranked canonical Shopping products (all feeds) + campaign-vs-Shopping reconciliation",
         limitation:
           "Google Ads conversion value uses platform attribution and is not WooCommerce order revenue.",
         primaryAction,
@@ -341,11 +370,23 @@ export function deriveStorePulseSignals(
       );
     }
     if (topGa4) {
+      const topViews =
+        "ga4_items_viewed" in topGa4
+          ? topGa4.ga4_items_viewed
+          : topGa4.items_viewed;
+      const topPurchased =
+        "ga4_items_purchased" in topGa4
+          ? topGa4.ga4_items_purchased
+          : topGa4.items_purchased;
+      const topRevenue =
+        "ga4_item_revenue" in topGa4
+          ? topGa4.ga4_item_revenue
+          : topGa4.item_revenue;
       const revText = currencyMismatch
         ? "monetary revenue withheld"
-        : `${formatAnalyticalValue(topGa4.item_revenue, "currency", ga4.currency_code, true)} GA4 item revenue`;
+        : `${formatAnalyticalValue(topRevenue, "currency", ga4.currency_code, true)} GA4 item revenue`;
       parts.push(
-        `Top viewed product: ${decodeHtmlEntities(topGa4.canonical_title)} (${formatAnalyticalValue(topGa4.items_viewed, "count")} views, ${formatAnalyticalValue(topGa4.items_purchased, "count")} purchased, ${revText}).`,
+        `Top viewed product: ${decodeHtmlEntities(topGa4.canonical_title)} (${formatAnalyticalValue(topViews, "count")} views, ${formatAnalyticalValue(topPurchased, "count")} purchased, ${revText}).`,
       );
     }
     if (hasUnattributed) {
@@ -386,7 +427,7 @@ export function deriveStorePulseSignals(
               }
             : topGa4
               ? {
-                  label: `Inspect ${topGa4.matched_skus[0] || `#${topGa4.canonical_product_id}`}`,
+                  label: `Inspect ${("sku" in topGa4 ? topGa4.sku : topGa4.matched_skus[0]) || `#${topGa4.canonical_product_id}`}`,
                   target: {
                     kind: "product_detail",
                     canonicalId: topGa4.canonical_product_id,

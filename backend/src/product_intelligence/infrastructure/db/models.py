@@ -31,6 +31,13 @@ class SourceSystemModel(Base):
     """External product/analytics source system."""
 
     __tablename__ = "source_systems"
+    __table_args__ = (
+        CheckConstraint(
+            "price_tax_basis IN ('tax_inclusive', 'tax_exclusive', 'unspecified', "
+            "'uncertain_pending_reconciliation')",
+            name="ck_source_systems_price_tax_basis",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     code: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
@@ -43,6 +50,17 @@ class SourceSystemModel(Base):
         JSON, nullable=False, default=list, server_default=text("'[]'::json")
     )
     media_delivery_host: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    price_tax_basis: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="unspecified",
+        server_default="unspecified",
+    )
+    price_tax_basis_provenance: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    price_tax_basis_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -763,6 +781,11 @@ class SourceCategoryModel(Base):
         ),
         Index("ix_source_categories_source_name", "source_system_id", "name"),
         Index("ix_source_categories_source_slug", "source_system_id", "slug"),
+        Index(
+            "ix_source_categories_source_parent",
+            "source_system_id",
+            "parent_external_category_id",
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -773,6 +796,11 @@ class SourceCategoryModel(Base):
     external_category_id: Mapped[str] = mapped_column(String(128), nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    parent_external_category_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    hierarchy_synced_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
     is_authoritative_id: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
@@ -1037,3 +1065,240 @@ class AdsProductDailyFactModel(Base):
 
     ads_account: Mapped[AdsAccountModel] = relationship()
     last_import_run: Mapped[AdsImportRunModel | None] = relationship()
+
+
+class SyncDatasetStateModel(Base):
+    """Durable synchronization policy, execution status, watermark, and derived coverage."""
+
+    __tablename__ = "sync_dataset_states"
+    __table_args__ = (
+        UniqueConstraint(
+            "dataset_kind",
+            "target_code",
+            name="uq_sync_dataset_states_kind_target",
+        ),
+        CheckConstraint(
+            "dataset_kind IN ('woocommerce_products', 'woocommerce_metadata', "
+            "'wpml_localization', 'gsc', 'ga4', 'ads')",
+            name="ck_sync_dataset_states_kind",
+        ),
+        CheckConstraint(
+            "last_attempted_status IS NULL OR last_attempted_status IN "
+            "('succeeded', 'failed', 'aborted', 'cancelled', 'attention_required')",
+            name="ck_sync_dataset_states_attempt_status",
+        ),
+        CheckConstraint(
+            "consecutive_failures >= 0",
+            name="ck_sync_dataset_states_failures_nonneg",
+        ),
+        Index("ix_sync_dataset_states_source", "source_code", "dataset_kind"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dataset_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    schedule_policy: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict, server_default=text("'{}'::json")
+    )
+    managed_history_start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_attempted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_attempted_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    last_error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_error_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    consecutive_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    last_job_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    last_succeeded_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_incremental_succeeded_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_complete_reconciliation_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    watermark_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_requested_date_start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_requested_date_end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_completed_date_start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_completed_date_end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    max_observed_fact_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    derived_coverage_intervals: Mapped[list[dict[str, str]]] = mapped_column(
+        JSON, nullable=False, default=list, server_default=text("'[]'::json")
+    )
+    next_scheduled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    state_metadata: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict, server_default=text("'{}'::json")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
+class SyncJobModel(Base):
+    """PostgreSQL-backed synchronization job queue with lease fencing and timing evidence."""
+
+    __tablename__ = "sync_jobs"
+    __table_args__ = (
+        CheckConstraint(
+            "dataset_kind IN ('woocommerce_products', 'woocommerce_metadata', "
+            "'wpml_localization', 'gsc', 'ga4', 'ads')",
+            name="ck_sync_jobs_kind",
+        ),
+        CheckConstraint(
+            "mode IN ('incremental', 'complete', 'rolling', 'backfill', "
+            "'gap_recovery', 'metadata', 'tax_reconcile')",
+            name="ck_sync_jobs_mode",
+        ),
+        CheckConstraint(
+            "trigger_kind IN ('scheduled', 'manual', 'chained', 'cli')",
+            name="ck_sync_jobs_trigger_kind",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled', 'abandoned')",
+            name="ck_sync_jobs_status",
+        ),
+        CheckConstraint("attempt >= 0", name="ck_sync_jobs_attempt_nonneg"),
+        CheckConstraint("max_attempts >= 1", name="ck_sync_jobs_max_attempts_pos"),
+        Index(
+            "uq_sync_jobs_running_target",
+            "dataset_kind",
+            "target_code",
+            unique=True,
+            postgresql_where=text("status = 'running'"),
+        ),
+        Index("ix_sync_jobs_status_available", "status", "available_at"),
+        Index("ix_sync_jobs_source_kind_created", "source_code", "dataset_kind", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dataset_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    mode: Mapped[str] = mapped_column(String(32), nullable=False)
+    params: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict, server_default=text("'{}'::json")
+    )
+    trigger_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    triggered_by_principal_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    correlation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="queued", server_default="queued"
+    )
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    attempt: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    max_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=3, server_default="3"
+    )
+    available_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    worker_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    lease_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    duration_seconds: Mapped[Decimal | None] = mapped_column(Numeric(10, 3), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    result_summary: Mapped[dict[str, Any]] = mapped_column(
+        JSON, nullable=False, default=dict, server_default=text("'{}'::json")
+    )
+    native_run_refs: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, nullable=False, default=list, server_default=text("'[]'::json")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
+class SyncWorkerRuntimeModel(Base):
+    """Lightweight durable runtime heartbeat per worker process (upserted in place)."""
+
+    __tablename__ = "sync_worker_runtime"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('idle', 'executing', 'stopped')",
+            name="ck_sync_worker_runtime_status",
+        ),
+        Index("ix_sync_worker_runtime_last_heartbeat_at", "last_heartbeat_at"),
+    )
+
+    worker_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_heartbeat_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    scheduler_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    current_job_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("sync_jobs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    app_revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, onupdate=_utc_now
+    )
+
+
+class AuthOidcFlowModel(Base):
+    """Short-lived single-use OIDC authorization flow state bound to initiating browser."""
+
+    __tablename__ = "auth_oidc_flows"
+    __table_args__ = (Index("ix_auth_oidc_flows_expires_at", "expires_at"),)
+
+    state_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    browser_binding_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    nonce_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    code_verifier: Mapped[str] = mapped_column(String(128), nullable=False)
+    return_to: Mapped[str] = mapped_column(String(512), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AuthSessionModel(Base):
+    """Server-side opaque browser session stored strictly by SHA-256 hash (no raw OIDC tokens)."""
+
+    __tablename__ = "auth_sessions"
+    __table_args__ = (
+        Index("ix_auth_sessions_principal_id", "principal_id"),
+        Index("ix_auth_sessions_absolute_expires_at", "absolute_expires_at"),
+    )
+
+    session_id_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    principal_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    issuer: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )
+    last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    idle_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    absolute_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)

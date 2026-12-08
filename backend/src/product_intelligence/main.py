@@ -26,6 +26,7 @@ from product_intelligence.domain.ai_analyst import (
 from product_intelligence.domain.auth import (
     AnalyticalAuthenticationError,
     AnalyticalAuthorizationError,
+    OidcFlowError,
 )
 from product_intelligence.domain.policies import AnalyticalTimeoutError
 from product_intelligence.infrastructure.config import Settings, get_settings
@@ -108,6 +109,11 @@ def create_app() -> FastAPI:
         finally:
             request_id_var.reset(token)
         response.headers[REQUEST_ID_HEADER] = req_id
+        path = request.url.path
+        if path.startswith("/api/v1/") and not path.startswith("/api/v1/health/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        if path.startswith("/api/v1/auth/"):
+            response.headers.setdefault("Referrer-Policy", "no-referrer")
         return response
 
     @app.exception_handler(RequestValidationError)
@@ -145,6 +151,24 @@ def create_app() -> FastAPI:
             detail=detail,
             code=code,
             headers=dict(exc.headers) if exc.headers else None,
+        )
+
+    @app.exception_handler(OidcFlowError)
+    async def handle_oidc_flow_error(
+        request: Request,
+        exc: OidcFlowError,
+    ) -> JSONResponse:
+        logger.warning(
+            "OIDC authentication flow rejected on %s %s: %s",
+            request.method,
+            request.url.path,
+            exc,
+        )
+        return _error_response(
+            request=request,
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Authentication flow validation failed. Please sign in again.",
+            code="bad_request",
         )
 
     @app.exception_handler(AnalyticalTimeoutError)

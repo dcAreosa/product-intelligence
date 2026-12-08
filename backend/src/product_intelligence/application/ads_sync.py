@@ -36,6 +36,7 @@ from product_intelligence.domain.ads import (
     normalize_customer_id,
     resolve_ads_product_sku,
 )
+from product_intelligence.domain.sync import SyncExecutionFence
 
 
 @dataclass(frozen=True, slots=True)
@@ -310,6 +311,7 @@ class AdsSyncService:
         report_type: AdsReportType = "all",
         dry_run: bool = False,
         skip_customer_check: bool = False,
+        fence: SyncExecutionFence | None = None,
     ) -> AdsSyncResult:
         """Fetch bounded Google Ads reports and import atomically (or preview on dry-run)."""
         if date_start > date_end:
@@ -529,76 +531,156 @@ class AdsSyncService:
             "warnings": warnings,
         }
 
-        if campaign_result is not None:
+        if not dry_run and campaign_result is not None and product_result is not None:
             camp_meta = {
                 **common_meta,
                 "pages_fetched": campaign_result.pages_fetched,
                 "pagination_complete": campaign_result.pagination_complete,
             }
-            if dry_run:
-                campaign_summary = await self._repository.preview_campaign_snapshot(
-                    account_code=norm_config.account_code,
-                    report_definition=ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
-                    date_start=date_start,
-                    date_end=date_end,
-                    facts=campaign_facts,
-                )
-            else:
-                try:
-                    campaign_summary = await self._repository.import_campaign_snapshot(
-                        account_code=norm_config.account_code,
-                        report_definition=ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
-                        currency_code=currency_code,
-                        date_start=date_start,
-                        date_end=date_end,
-                        quality_metadata=camp_meta,
-                        facts=campaign_facts,
-                    )
-                except Exception as exc:
-                    await _record_failure(
-                        failed_type="campaign",
-                        report_def=ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
-                        reason=str(exc),
-                        total_records=len(campaign_facts),
-                        meta=camp_meta,
-                    )
-                    raise
-
-        if product_result is not None:
             prod_meta = {
                 **common_meta,
                 "pages_fetched": product_result.pages_fetched,
                 "pagination_complete": product_result.pagination_complete,
                 "identity_coverage": identity_coverage,
             }
-            if dry_run:
-                product_summary = await self._repository.preview_product_snapshot(
-                    account_code=norm_config.account_code,
-                    report_definition=ACTIVE_ADS_PRODUCT_REPORT_DEFINITION,
-                    date_start=date_start,
-                    date_end=date_end,
-                    facts=product_facts,
-                )
-            else:
-                try:
-                    product_summary = await self._repository.import_product_snapshot(
+            try:
+                if fence is not None:
+                    (
+                        campaign_summary,
+                        product_summary,
+                    ) = await self._repository.import_combined_snapshot(
                         account_code=norm_config.account_code,
-                        report_definition=ACTIVE_ADS_PRODUCT_REPORT_DEFINITION,
+                        campaign_report_definition=ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
+                        product_report_definition=ACTIVE_ADS_PRODUCT_REPORT_DEFINITION,
                         currency_code=currency_code,
                         date_start=date_start,
                         date_end=date_end,
-                        quality_metadata=prod_meta,
+                        campaign_quality_metadata=camp_meta,
+                        product_quality_metadata=prod_meta,
+                        campaign_facts=campaign_facts,
+                        product_facts=product_facts,
+                        fence=fence,
+                    )
+                else:
+                    (
+                        campaign_summary,
+                        product_summary,
+                    ) = await self._repository.import_combined_snapshot(
+                        account_code=norm_config.account_code,
+                        campaign_report_definition=ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
+                        product_report_definition=ACTIVE_ADS_PRODUCT_REPORT_DEFINITION,
+                        currency_code=currency_code,
+                        date_start=date_start,
+                        date_end=date_end,
+                        campaign_quality_metadata=camp_meta,
+                        product_quality_metadata=prod_meta,
+                        campaign_facts=campaign_facts,
+                        product_facts=product_facts,
+                    )
+            except Exception as exc:
+                await _record_failure(
+                    failed_type="all",
+                    report_def=ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
+                    reason=str(exc),
+                    total_records=len(campaign_facts) + len(product_facts),
+                    meta={**common_meta, "atomic_combined_rollback": True},
+                )
+                raise
+        else:
+            if campaign_result is not None:
+                camp_meta = {
+                    **common_meta,
+                    "pages_fetched": campaign_result.pages_fetched,
+                    "pagination_complete": campaign_result.pagination_complete,
+                }
+                if dry_run:
+                    campaign_summary = await self._repository.preview_campaign_snapshot(
+                        account_code=norm_config.account_code,
+                        report_definition=ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
+                        date_start=date_start,
+                        date_end=date_end,
+                        facts=campaign_facts,
+                    )
+                else:
+                    try:
+                        if fence is not None:
+                            campaign_summary = await self._repository.import_campaign_snapshot(
+                                account_code=norm_config.account_code,
+                                report_definition=ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
+                                currency_code=currency_code,
+                                date_start=date_start,
+                                date_end=date_end,
+                                quality_metadata=camp_meta,
+                                facts=campaign_facts,
+                                fence=fence,
+                            )
+                        else:
+                            campaign_summary = await self._repository.import_campaign_snapshot(
+                                account_code=norm_config.account_code,
+                                report_definition=ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
+                                currency_code=currency_code,
+                                date_start=date_start,
+                                date_end=date_end,
+                                quality_metadata=camp_meta,
+                                facts=campaign_facts,
+                            )
+                    except Exception as exc:
+                        await _record_failure(
+                            failed_type="campaign",
+                            report_def=ACTIVE_ADS_CAMPAIGN_REPORT_DEFINITION,
+                            reason=str(exc),
+                            total_records=len(campaign_facts),
+                            meta=camp_meta,
+                        )
+                        raise
+
+            if product_result is not None:
+                prod_meta = {
+                    **common_meta,
+                    "pages_fetched": product_result.pages_fetched,
+                    "pagination_complete": product_result.pagination_complete,
+                    "identity_coverage": identity_coverage,
+                }
+                if dry_run:
+                    product_summary = await self._repository.preview_product_snapshot(
+                        account_code=norm_config.account_code,
+                        report_definition=ACTIVE_ADS_PRODUCT_REPORT_DEFINITION,
+                        date_start=date_start,
+                        date_end=date_end,
                         facts=product_facts,
                     )
-                except Exception as exc:
-                    await _record_failure(
-                        failed_type="product",
-                        report_def=ACTIVE_ADS_PRODUCT_REPORT_DEFINITION,
-                        reason=str(exc),
-                        total_records=len(product_facts),
-                        meta=prod_meta,
-                    )
-                    raise
+                else:
+                    try:
+                        if fence is not None:
+                            product_summary = await self._repository.import_product_snapshot(
+                                account_code=norm_config.account_code,
+                                report_definition=ACTIVE_ADS_PRODUCT_REPORT_DEFINITION,
+                                currency_code=currency_code,
+                                date_start=date_start,
+                                date_end=date_end,
+                                quality_metadata=prod_meta,
+                                facts=product_facts,
+                                fence=fence,
+                            )
+                        else:
+                            product_summary = await self._repository.import_product_snapshot(
+                                account_code=norm_config.account_code,
+                                report_definition=ACTIVE_ADS_PRODUCT_REPORT_DEFINITION,
+                                currency_code=currency_code,
+                                date_start=date_start,
+                                date_end=date_end,
+                                quality_metadata=prod_meta,
+                                facts=product_facts,
+                            )
+                    except Exception as exc:
+                        await _record_failure(
+                            failed_type="product",
+                            report_def=ACTIVE_ADS_PRODUCT_REPORT_DEFINITION,
+                            reason=str(exc),
+                            total_records=len(product_facts),
+                            meta=prod_meta,
+                        )
+                        raise
 
         return AdsSyncResult(
             account_code=norm_config.account_code,

@@ -3949,5 +3949,65 @@ async def test_phase_62a_null_zero_ambiguity_and_currency_consistency(
         amb_slice = cmp_usd["products"][1]["current"]
         assert amb_slice["ads_ambiguous_sku_withheld"] is True
         assert amb_slice["ads_daily_trend"] == []
+
+        # 2H.1: Product Explorer assortment scopes, composable metric filters, GA4 sorting & 422s
+        # Currency-mismatched Ads account (zoca-ads-usd): ads_clicks is observed, ads_cost withheld.
+        exp_ads_clicks = await client.get(
+            "/api/v1/intelligence/products",
+            params=[
+                ("source_code", "zoca_woocommerce"),
+                ("ga4_property_code", "zoca-ga4"),
+                ("ads_account_code", "zoca-ads-usd"),
+                ("date_from", "2026-11-09"),
+                ("date_to", "2026-11-10"),
+                ("assortment_scope", "observed_in_period"),
+                ("metric_filter", "ads_clicks:gte:5"),
+                ("sort_by", "ga4_items_added_to_cart"),
+                ("sort_dir", "desc"),
+            ],
+        )
+        assert exp_ads_clicks.status_code == 200
+        exp_payload = exp_ads_clicks.json()
+        assert exp_payload["total"] >= 1
+        assert "ga4_items_added_to_cart" in exp_payload["items"][0]
+
+        # Currency-withheld Ads cost must NOT match numeric lower bound
+        exp_withheld_cost = await client.get(
+            "/api/v1/intelligence/products",
+            params=[
+                ("source_code", "zoca_woocommerce"),
+                ("ga4_property_code", "zoca-ga4"),
+                ("ads_account_code", "zoca-ads-usd"),
+                ("date_from", "2026-11-09"),
+                ("date_to", "2026-11-10"),
+                ("metric_filter", "ads_cost:gte:0"),
+            ],
+        )
+        assert exp_withheld_cost.status_code == 200
+        assert exp_withheld_cost.json()["total"] == 0
+
+        # Invalid metric name and contradictory range return HTTP 422
+        bad_metric = await client.get(
+            "/api/v1/intelligence/products",
+            params={
+                "source_code": "zoca_woocommerce",
+                "date_from": "2026-11-09",
+                "date_to": "2026-11-10",
+                "metric_filter": "ads_cpa:lte:10",
+            },
+        )
+        assert bad_metric.status_code == 422
+
+        bad_range = await client.get(
+            "/api/v1/intelligence/products",
+            params=[
+                ("source_code", "zoca_woocommerce"),
+                ("date_from", "2026-11-09"),
+                ("date_to", "2026-11-10"),
+                ("metric_filter", "woo_price:gte:300"),
+                ("metric_filter", "woo_price:lte:100"),
+            ],
+        )
+        assert bad_range.status_code == 422
     finally:
         await db.dispose()

@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from typing import cast
 
 from sqlalchemy import case, func, select, text
@@ -15,8 +16,10 @@ from product_intelligence.domain.analytics import (
     AnalyticsQueryRepository,
     AnalyticsValidationError,
     CatalogAttributionCandidate,
+    Ga4DailyItemAggregateRow,
     Ga4FactRecord,
     Ga4ImportSummary,
+    Ga4ItemAggregateRow,
     ItemIdStrategy,
     NormalizedGa4FactInput,
     PropertyLifecycleStatus,
@@ -24,6 +27,7 @@ from product_intelligence.domain.analytics import (
 )
 from product_intelligence.domain.policies import DEFAULT_ANALYTICAL_STATEMENT_TIMEOUT_MS
 from product_intelligence.domain.products import IngestionStatus
+from product_intelligence.domain.sync import SyncExecutionFence
 from product_intelligence.infrastructure.db.catalog_lookups import load_ga4_catalog_candidates
 from product_intelligence.infrastructure.db.models import (
     AnalyticsImportRunModel,
@@ -31,6 +35,7 @@ from product_intelligence.infrastructure.db.models import (
     Ga4ItemDailyFactModel,
 )
 from product_intelligence.infrastructure.db.session import open_readonly_session
+from product_intelligence.infrastructure.db.sync_fencing import verify_execution_fence
 
 
 def _utc_now() -> datetime:
@@ -220,8 +225,10 @@ class SqlAlchemyAnalyticsIngestionRepository(AnalyticsIngestionRepository):
         date_end: date,
         quality_metadata: dict[str, object],
         facts: Sequence[NormalizedGa4FactInput],
+        fence: SyncExecutionFence | None = None,
     ) -> Ga4ImportSummary:
         async with self._session_factory() as session, session.begin():
+            await verify_execution_fence(session, fence)
             prop = await session.scalar(
                 select(AnalyticsPropertyModel).where(
                     AnalyticsPropertyModel.property_code == property_code
@@ -498,7 +505,21 @@ class SqlAlchemyAnalyticsQueryRepository(AnalyticsQueryRepository):
             statement_timeout_ms=self._statement_timeout_ms,
         ) as session:
             stmt = (
-                select(Ga4ItemDailyFactModel, AnalyticsPropertyModel.property_code)
+                select(
+                    Ga4ItemDailyFactModel.id,
+                    AnalyticsPropertyModel.property_code,
+                    Ga4ItemDailyFactModel.report_definition,
+                    Ga4ItemDailyFactModel.report_date,
+                    Ga4ItemDailyFactModel.item_id,
+                    Ga4ItemDailyFactModel.item_variant,
+                    Ga4ItemDailyFactModel.normalized_item_variant,
+                    Ga4ItemDailyFactModel.currency_code,
+                    Ga4ItemDailyFactModel.items_viewed,
+                    Ga4ItemDailyFactModel.items_added_to_cart,
+                    Ga4ItemDailyFactModel.items_purchased,
+                    Ga4ItemDailyFactModel.item_revenue,
+                    Ga4ItemDailyFactModel.imported_at,
+                )
                 .join(
                     AnalyticsPropertyModel,
                     Ga4ItemDailyFactModel.property_id == AnalyticsPropertyModel.id,
@@ -519,22 +540,249 @@ class SqlAlchemyAnalyticsQueryRepository(AnalyticsQueryRepository):
             rows = (await session.execute(stmt)).all()
             return [
                 Ga4FactRecord(
-                    id=fact.id,
-                    property_code=prop_code,
-                    report_definition=fact.report_definition,
-                    report_date=fact.report_date,
-                    item_id=fact.item_id,
-                    item_variant=fact.item_variant,
-                    normalized_item_variant=fact.normalized_item_variant,
-                    currency_code=fact.currency_code,
-                    items_viewed=fact.items_viewed,
-                    items_added_to_cart=fact.items_added_to_cart,
-                    items_purchased=fact.items_purchased,
-                    item_revenue=fact.item_revenue,
-                    imported_at=fact.imported_at,
+                    id=int(r.id),
+                    property_code=str(r.property_code),
+                    report_definition=str(r.report_definition),
+                    report_date=r.report_date,
+                    item_id=str(r.item_id),
+                    item_variant=r.item_variant,
+                    normalized_item_variant=str(r.normalized_item_variant),
+                    currency_code=str(r.currency_code),
+                    items_viewed=int(r.items_viewed),
+                    items_added_to_cart=int(r.items_added_to_cart),
+                    items_purchased=int(r.items_purchased),
+                    item_revenue=r.item_revenue,
+                    imported_at=r.imported_at,
                 )
-                for fact, prop_code in rows
+                for r in rows
             ]
+
+    async def list_item_aggregates_for_window(
+        self,
+        *,
+        property_code: str,
+        date_from: date,
+        date_to: date,
+        report_definition: str = ACTIVE_GA4_REPORT_DEFINITION,
+    ) -> tuple[Ga4ItemAggregateRow, ...]:
+        async with open_readonly_session(
+            self._session_factory,
+            statement_timeout_ms=self._statement_timeout_ms,
+        ) as session:
+            stmt = (
+                select(
+                    Ga4ItemDailyFactModel.item_id,
+                    Ga4ItemDailyFactModel.item_variant,
+                    Ga4ItemDailyFactModel.normalized_item_variant,
+                    Ga4ItemDailyFactModel.currency_code,
+                    Ga4ItemDailyFactModel.report_definition,
+                    func.count(Ga4ItemDailyFactModel.id).label("observation_rows"),
+                    func.sum(Ga4ItemDailyFactModel.items_viewed).label("items_viewed"),
+                    func.sum(Ga4ItemDailyFactModel.items_added_to_cart).label(
+                        "items_added_to_cart"
+                    ),
+                    func.sum(Ga4ItemDailyFactModel.items_purchased).label("items_purchased"),
+                    func.sum(Ga4ItemDailyFactModel.item_revenue).label("item_revenue"),
+                )
+                .join(
+                    AnalyticsPropertyModel,
+                    Ga4ItemDailyFactModel.property_id == AnalyticsPropertyModel.id,
+                )
+                .where(
+                    AnalyticsPropertyModel.property_code == property_code,
+                    Ga4ItemDailyFactModel.currency_code == AnalyticsPropertyModel.currency_code,
+                    Ga4ItemDailyFactModel.report_definition == report_definition,
+                    Ga4ItemDailyFactModel.report_date >= date_from,
+                    Ga4ItemDailyFactModel.report_date <= date_to,
+                )
+                .group_by(
+                    Ga4ItemDailyFactModel.item_id,
+                    Ga4ItemDailyFactModel.item_variant,
+                    Ga4ItemDailyFactModel.normalized_item_variant,
+                    Ga4ItemDailyFactModel.currency_code,
+                    Ga4ItemDailyFactModel.report_definition,
+                )
+                .order_by(
+                    Ga4ItemDailyFactModel.item_id.asc(),
+                    Ga4ItemDailyFactModel.normalized_item_variant.asc(),
+                )
+            )
+            rows = (await session.execute(stmt)).all()
+            return tuple(
+                Ga4ItemAggregateRow(
+                    item_id=str(r.item_id),
+                    item_variant=r.item_variant,
+                    normalized_item_variant=str(r.normalized_item_variant),
+                    currency_code=str(r.currency_code),
+                    report_definition=str(r.report_definition),
+                    observation_rows=int(r.observation_rows),
+                    items_viewed=int(r.items_viewed or 0),
+                    items_added_to_cart=int(r.items_added_to_cart or 0),
+                    items_purchased=int(r.items_purchased or 0),
+                    item_revenue=(
+                        r.item_revenue
+                        if isinstance(r.item_revenue, Decimal)
+                        else Decimal(str(r.item_revenue or "0.00"))
+                    ),
+                )
+                for r in rows
+            )
+
+    async def list_daily_item_aggregates_for_window(
+        self,
+        *,
+        property_code: str,
+        date_from: date,
+        date_to: date,
+        report_definition: str = ACTIVE_GA4_REPORT_DEFINITION,
+    ) -> tuple[Ga4DailyItemAggregateRow, ...]:
+        async with open_readonly_session(
+            self._session_factory,
+            statement_timeout_ms=self._statement_timeout_ms,
+        ) as session:
+            stmt = (
+                select(
+                    Ga4ItemDailyFactModel.report_date,
+                    Ga4ItemDailyFactModel.item_id,
+                    Ga4ItemDailyFactModel.item_variant,
+                    Ga4ItemDailyFactModel.normalized_item_variant,
+                    Ga4ItemDailyFactModel.currency_code,
+                    Ga4ItemDailyFactModel.report_definition,
+                    Ga4ItemDailyFactModel.items_viewed,
+                    Ga4ItemDailyFactModel.items_added_to_cart,
+                    Ga4ItemDailyFactModel.items_purchased,
+                    Ga4ItemDailyFactModel.item_revenue,
+                )
+                .join(
+                    AnalyticsPropertyModel,
+                    Ga4ItemDailyFactModel.property_id == AnalyticsPropertyModel.id,
+                )
+                .where(
+                    AnalyticsPropertyModel.property_code == property_code,
+                    Ga4ItemDailyFactModel.currency_code == AnalyticsPropertyModel.currency_code,
+                    Ga4ItemDailyFactModel.report_definition == report_definition,
+                    Ga4ItemDailyFactModel.report_date >= date_from,
+                    Ga4ItemDailyFactModel.report_date <= date_to,
+                )
+                .order_by(Ga4ItemDailyFactModel.report_date.asc())
+            )
+            rows = (await session.execute(stmt)).all()
+            return tuple(
+                Ga4DailyItemAggregateRow(
+                    report_date=r.report_date,
+                    item_id=str(r.item_id),
+                    item_variant=r.item_variant,
+                    normalized_item_variant=str(r.normalized_item_variant),
+                    currency_code=str(r.currency_code),
+                    report_definition=str(r.report_definition),
+                    items_viewed=int(r.items_viewed),
+                    items_added_to_cart=int(r.items_added_to_cart),
+                    items_purchased=int(r.items_purchased),
+                    item_revenue=r.item_revenue,
+                )
+                for r in rows
+            )
+
+    async def list_facts_page_for_window(
+        self,
+        *,
+        property_code: str,
+        date_from: date,
+        date_to: date,
+        report_definition: str = ACTIVE_GA4_REPORT_DEFINITION,
+        item_id_contains: str | None = None,
+        report_date: date | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[tuple[Ga4FactRecord, ...], int]:
+        async with open_readonly_session(
+            self._session_factory,
+            statement_timeout_ms=self._statement_timeout_ms,
+        ) as session:
+            filters = [
+                AnalyticsPropertyModel.property_code == property_code,
+                Ga4ItemDailyFactModel.currency_code == AnalyticsPropertyModel.currency_code,
+                Ga4ItemDailyFactModel.report_definition == report_definition,
+                Ga4ItemDailyFactModel.report_date >= date_from,
+                Ga4ItemDailyFactModel.report_date <= date_to,
+            ]
+            if item_id_contains and item_id_contains.strip():
+                filters.append(
+                    func.strpos(
+                        func.lower(Ga4ItemDailyFactModel.item_id),
+                        item_id_contains.strip().lower(),
+                    )
+                    > 0
+                )
+            if report_date is not None:
+                filters.append(Ga4ItemDailyFactModel.report_date == report_date)
+
+            total = int(
+                (
+                    await session.scalar(
+                        select(func.count(Ga4ItemDailyFactModel.id))
+                        .join(
+                            AnalyticsPropertyModel,
+                            Ga4ItemDailyFactModel.property_id == AnalyticsPropertyModel.id,
+                        )
+                        .where(*filters)
+                    )
+                )
+                or 0
+            )
+            if total == 0:
+                return (), 0
+
+            stmt = (
+                select(
+                    Ga4ItemDailyFactModel.id,
+                    AnalyticsPropertyModel.property_code,
+                    Ga4ItemDailyFactModel.report_definition,
+                    Ga4ItemDailyFactModel.report_date,
+                    Ga4ItemDailyFactModel.item_id,
+                    Ga4ItemDailyFactModel.item_variant,
+                    Ga4ItemDailyFactModel.normalized_item_variant,
+                    Ga4ItemDailyFactModel.currency_code,
+                    Ga4ItemDailyFactModel.items_viewed,
+                    Ga4ItemDailyFactModel.items_added_to_cart,
+                    Ga4ItemDailyFactModel.items_purchased,
+                    Ga4ItemDailyFactModel.item_revenue,
+                    Ga4ItemDailyFactModel.imported_at,
+                )
+                .join(
+                    AnalyticsPropertyModel,
+                    Ga4ItemDailyFactModel.property_id == AnalyticsPropertyModel.id,
+                )
+                .where(*filters)
+                .order_by(
+                    Ga4ItemDailyFactModel.report_date.desc(),
+                    Ga4ItemDailyFactModel.item_id.asc(),
+                    Ga4ItemDailyFactModel.normalized_item_variant.asc(),
+                    Ga4ItemDailyFactModel.id.asc(),
+                )
+                .limit(limit)
+                .offset(offset)
+            )
+            rows = (await session.execute(stmt)).all()
+            items = tuple(
+                Ga4FactRecord(
+                    id=int(r.id),
+                    property_code=str(r.property_code),
+                    report_definition=str(r.report_definition),
+                    report_date=r.report_date,
+                    item_id=str(r.item_id),
+                    item_variant=r.item_variant,
+                    normalized_item_variant=str(r.normalized_item_variant),
+                    currency_code=str(r.currency_code),
+                    items_viewed=int(r.items_viewed),
+                    items_added_to_cart=int(r.items_added_to_cart),
+                    items_purchased=int(r.items_purchased),
+                    item_revenue=r.item_revenue,
+                    imported_at=r.imported_at,
+                )
+                for r in rows
+            )
+            return items, total
 
     async def list_quality_warnings_for_window(
         self,

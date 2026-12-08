@@ -1,13 +1,22 @@
 import type { ComparisonDelta, MetricRegistryEntry } from "./intelligence";
 
+export function normalizeSignedZero(value: number, decimals: number): number {
+  if (!Number.isFinite(value)) return value;
+  const threshold = 0.5 * 10 ** -decimals;
+  if (Math.abs(value) < threshold) return 0;
+  return Object.is(value, -0) ? 0 : value;
+}
+
 export function formatPct(value: number | null): string {
   if (value === null) return "—";
-  return `${(value * 100).toFixed(2)}%`;
+  const pct = normalizeSignedZero(value * 100, 2);
+  return `${pct.toFixed(2)}%`;
 }
 
 export function formatPos(value: number | null): string {
   if (value === null) return "—";
-  return value.toFixed(2);
+  const norm = normalizeSignedZero(value, 2);
+  return norm.toFixed(2);
 }
 
 export function formatCurrencyAmount(
@@ -19,9 +28,14 @@ export function formatCurrencyAmount(
   const num = Number(value);
   if (Number.isNaN(num)) return `${value} ${currency}`;
   if (subCentPrecision && num !== 0 && Math.abs(num) < 0.01) {
-    return `${num.toFixed(4)} ${currency}`;
+    return `${num < 0 ? "-<0.01" : "<0.01"} ${currency}`;
   }
-  return `${num.toFixed(2)} ${currency}`;
+  const norm = normalizeSignedZero(num, 2);
+  const formatted = norm.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${formatted} ${currency}`;
 }
 
 export function formatDecimalCount(
@@ -30,7 +44,8 @@ export function formatDecimalCount(
   if (value === null || value === undefined) return "—";
   const num = Number(value);
   if (Number.isNaN(num)) return String(value);
-  return num.toLocaleString(undefined, {
+  const norm = normalizeSignedZero(num, 2);
+  return norm.toLocaleString("en-US", {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
@@ -38,7 +53,8 @@ export function formatDecimalCount(
 
 export function formatRoas(value: number | null | undefined): string {
   if (value === null || value === undefined) return "—";
-  return `${Number(value).toFixed(2)}x`;
+  const norm = normalizeSignedZero(Number(value), 2);
+  return `${norm.toFixed(2)}x`;
 }
 
 export function formatMetricValue(
@@ -48,7 +64,7 @@ export function formatMetricValue(
 ): string {
   if (value === null || value === undefined) return "—";
   if (metricId === "gsc_ctr" || metricId === "ads_ctr") {
-    return `${(Number(value) * 100).toFixed(2)}%`;
+    return formatPct(Number(value));
   }
   if (metricId === "gsc_avg_position") {
     return formatPos(Number(value));
@@ -57,10 +73,7 @@ export function formatMetricValue(
     return formatRoas(Number(value));
   }
   if (metricId === "ads_cpc") {
-    const num = Number(value);
-    return Number.isNaN(num)
-      ? `${value} ${currency}`
-      : `${num.toFixed(4)} ${currency}`;
+    return formatCurrencyAmount(value, currency, true);
   }
   if (
     metricId === "woo_price" ||
@@ -74,7 +87,7 @@ export function formatMetricValue(
     return formatDecimalCount(value);
   }
   if (typeof value === "number") {
-    return value.toLocaleString();
+    return value.toLocaleString("en-US");
   }
   return String(value);
 }
@@ -93,35 +106,52 @@ export function formatDeltaSummary(
   }
 
   const absNum = Number(delta.absolute_change);
-  const sign = absNum > 0 ? "+" : "";
   let absFormatted: string;
   if (metricDef.metric_id === "gsc_ctr" || metricDef.metric_id === "ads_ctr") {
-    const pp = delta.percentage_point_change ?? absNum * 100;
+    const pp = normalizeSignedZero(
+      delta.percentage_point_change ?? absNum * 100,
+      2,
+    );
     const ppSign = pp > 0 ? "+" : "";
     absFormatted = `${ppSign}${pp.toFixed(2)} pp`;
   } else if (metricDef.metric_id === "gsc_avg_position") {
-    absFormatted = `${sign}${absNum.toFixed(2)} pos`;
+    const norm = normalizeSignedZero(absNum, 2);
+    const sign = norm > 0 ? "+" : "";
+    absFormatted = `${sign}${norm.toFixed(2)} pos`;
   } else if (metricDef.metric_id === "ads_roas") {
-    absFormatted = `${sign}${absNum.toFixed(2)}x`;
-  } else if (metricDef.metric_id === "ads_cpc") {
-    absFormatted = `${sign}${absNum.toFixed(4)} ${currency}`;
+    const norm = normalizeSignedZero(absNum, 2);
+    const sign = norm > 0 ? "+" : "";
+    absFormatted = `${sign}${norm.toFixed(2)}x`;
   } else if (
+    metricDef.metric_id === "ads_cpc" ||
     metricDef.metric_id === "woo_price" ||
     metricDef.metric_id === "ga4_item_revenue" ||
     metricDef.metric_id === "ads_cost" ||
     metricDef.metric_id === "ads_conversion_value"
   ) {
-    absFormatted = `${sign}${absNum.toFixed(2)} ${currency}`;
+    const norm = normalizeSignedZero(absNum, 2);
+    const sign = norm > 0 ? "+" : "";
+    const formatted = norm.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    absFormatted = `${sign}${formatted} ${currency}`;
   } else if (metricDef.metric_id === "ads_conversions") {
-    absFormatted = `${sign}${formatDecimalCount(absNum)}`;
+    const norm = normalizeSignedZero(absNum, 2);
+    const sign = norm > 0 ? "+" : "";
+    absFormatted = `${sign}${formatDecimalCount(norm)}`;
   } else {
-    absFormatted = `${sign}${absNum.toLocaleString()}`;
+    const norm = normalizeSignedZero(absNum, 0);
+    const sign = norm > 0 ? "+" : "";
+    absFormatted = `${sign}${norm.toLocaleString("en-US")}`;
   }
 
-  const relPart =
-    delta.relative_change !== null
-      ? ` (${delta.relative_change > 0 ? "+" : ""}${(delta.relative_change * 100).toFixed(1)}%)`
-      : " (rel: —)";
+  let relPart = " (rel: —)";
+  if (delta.relative_change !== null) {
+    const relPct = normalizeSignedZero(delta.relative_change * 100, 1);
+    const relSign = relPct > 0 ? "+" : "";
+    relPart = ` (${relSign}${relPct.toFixed(1)}%)`;
+  }
   return `${absFormatted}${relPart}`;
 }
 

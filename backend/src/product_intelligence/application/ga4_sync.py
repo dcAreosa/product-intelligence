@@ -20,6 +20,7 @@ from product_intelligence.domain.ga4_connector import (
     Ga4SyncResult,
     Ga4TransportError,
 )
+from product_intelligence.domain.sync import SyncExecutionFence
 
 
 class Ga4ReportSyncService:
@@ -43,6 +44,7 @@ class Ga4ReportSyncService:
         date_start: date,
         date_end: date,
         skip_compatibility_check: bool = False,
+        fence: SyncExecutionFence | None = None,
     ) -> Ga4SyncResult:
         """Validate property compatibility, paginate full report, and import atomically."""
         if date_start > date_end:
@@ -216,6 +218,7 @@ class Ga4ReportSyncService:
         summary = await self._ingestion_service.import_report_payload(
             payload,
             fixture_name=fixture_name,
+            fence=fence,
         )
         return Ga4SyncResult(
             property_code=config.property_code,

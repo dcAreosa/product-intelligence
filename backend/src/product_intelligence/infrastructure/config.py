@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Literal, Self, cast
 from urllib.parse import quote_plus
 
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from product_intelligence.domain.ai_analyst import (
@@ -22,13 +22,24 @@ from product_intelligence.domain.ai_analyst import (
     AiMcpDataExposurePolicy,
     AiProviderKind,
 )
-from product_intelligence.domain.analytics import PropertyLifecycleStatus
+from product_intelligence.domain.analytics import (
+    AnalyticsValidationError,
+    Ga4ItemClassificationConfig,
+    Ga4ItemClassificationRule,
+    Ga4ParentSkuSource,
+    PropertyLifecycleStatus,
+)
 from product_intelligence.domain.auth import (
+    AccessLevel,
     AnalyticalAuthenticationError,
     AnalyticalAuthorizationError,
+    OidcAccessAssignment,
+    OidcProviderKind,
     PrincipalContext,
     PrincipalRole,
+    compute_auth_context_fingerprint,
 )
+from product_intelligence.domain.categories import PriceTaxBasis
 from product_intelligence.domain.policies import (
     DEFAULT_ANALYTICAL_STATEMENT_TIMEOUT_MS,
     DEFAULT_MAX_COHORT_DAYS,
@@ -71,6 +82,7 @@ class ApiAuthTokenSpec(BaseModel):
     allowed_ads_accounts: tuple[str, ...] = Field(default=())
     allow_all_scopes: bool = Field(default=False)
     read_only: Literal[True] = Field(default=True)
+    can_trigger_sync: bool = Field(default=False)
 
     @model_validator(mode="after")
     def _reject_blank_values(self) -> Self:
@@ -83,8 +95,67 @@ class ApiAuthTokenSpec(BaseModel):
     def __repr__(self) -> str:
         return (
             f"ApiAuthTokenSpec(principal_id={self.principal_id!r}, "
-            f"role={self.role!r}, allow_all_scopes={self.allow_all_scopes!r})"
+            f"role={self.role!r}, allow_all_scopes={self.allow_all_scopes!r}, "
+            f"can_trigger_sync={self.can_trigger_sync!r})"
         )
+
+
+class OidcAccessAssignmentSpec(BaseModel):
+    """Explicit server-side OIDC admission and scope assignment specification."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    subject: str = Field(min_length=1, max_length=128)
+    access_level: AccessLevel
+    allowed_source_codes: tuple[str, ...] = Field(min_length=1)
+    allowed_gsc_properties: tuple[str, ...] = Field(default=())
+    allowed_ga4_properties: tuple[str, ...] = Field(default=())
+    allowed_ads_accounts: tuple[str, ...] = Field(default=())
+    can_trigger_sync: bool | None = Field(default=None)
+
+    @model_validator(mode="after")
+    def _validate_assignment(self) -> Self:
+        subj = self.subject.strip()
+        if not subj:
+            raise ValueError("OIDC assignment subject must not be blank.")
+        if "@" in subj and not subj.startswith(("entra:", "oidc:")):
+            raise ValueError(
+                "OIDC assignment subject must be a stable canonical identifier "
+                "(entra:<tid>:<oid> or oidc:<issuer_hash>:<sub>), not an email address."
+            )
+        if not subj.startswith(("entra:", "oidc:")):
+            raise ValueError(
+                "OIDC assignment subject must use canonical prefix 'entra:' or 'oidc:'."
+            )
+        expected_sync = self.access_level == "operator"
+        if self.can_trigger_sync is not None and self.can_trigger_sync != expected_sync:
+            raise ValueError(
+                f"Contradictory assignment for '{subj}': access_level='{self.access_level}' "
+                f"conflicts with can_trigger_sync={self.can_trigger_sync}."
+            )
+        for code_list, label in (
+            (self.allowed_source_codes, "allowed_source_codes"),
+            (self.allowed_gsc_properties, "allowed_gsc_properties"),
+            (self.allowed_ga4_properties, "allowed_ga4_properties"),
+            (self.allowed_ads_accounts, "allowed_ads_accounts"),
+        ):
+            if any(not c.strip() for c in code_list):
+                raise ValueError(f"OIDC assignment '{subj}' contains blank value in {label}.")
+        return self
+
+
+class Ga4ItemClassificationRuleSpec(BaseModel):
+    """Server-side property-scoped GA4 item classification rule specification."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    property_code: str = Field(min_length=1, max_length=64)
+    rule_name: str = Field(min_length=1, max_length=64)
+    classification: Literal["supplementary_addon"] = Field(default="supplementary_addon")
+    item_id_pattern: str = Field(min_length=2, max_length=128)
+    label: str = Field(min_length=1, max_length=128)
+    provenance: str = Field(min_length=1, max_length=255)
+    parent_sku_source: Ga4ParentSkuSource = Field(default="none")
 
 
 class Settings(BaseSettings):
@@ -99,8 +170,39 @@ class Settings(BaseSettings):
     app_name: str = Field(default="Product Intelligence Platform")
     app_env: Literal["development", "test", "production"] = Field(default="development")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = Field(default="INFO")
-    auth_mode: Literal["local_dev", "token"] = Field(default="local_dev")
+    auth_mode: Literal["local_dev", "token", "oidc_session"] = Field(default="local_dev")
     api_auth_tokens_json: str | None = Field(default=None)
+    allow_local_dev_sync_trigger: bool = Field(default=False)
+    oidc_provider_kind: OidcProviderKind = Field(default="entra")
+    oidc_issuer_url: str | None = Field(default=None)
+    oidc_discovery_url: str | None = Field(default=None)
+    oidc_tenant_id: str | None = Field(default=None)
+    oidc_client_id: str | None = Field(default=None)
+    oidc_client_secret: str | None = Field(default=None, repr=False)
+    oidc_redirect_uri: str | None = Field(default=None)
+    oidc_jwks_cache_ttl_seconds: int = Field(default=900, ge=30, le=86400)
+    oidc_timeout_seconds: float = Field(default=10.0, gt=0.0, le=60.0)
+    oidc_allow_insecure_http_for_tests: bool = Field(default=False)
+    oidc_session_idle_minutes: int = Field(default=480, ge=5, le=1440)
+    oidc_session_max_hours: int = Field(default=24, ge=1, le=168)
+    oidc_activity_touch_interval_seconds: int = Field(default=300, ge=10, le=3600)
+    oidc_flow_ttl_seconds: int = Field(default=300, ge=30, le=900)
+    oidc_cookie_secure: bool = Field(default=True)
+    oidc_access_assignments_json: str | None = Field(default=None, repr=False)
+    sync_trigger_allowed_origins: str = Field(
+        default="http://127.0.0.1:5183,http://localhost:5183,http://127.0.0.1:5173,http://localhost:5173"
+    )
+    sync_trigger_allowed_hosts: str = Field(
+        default=(
+            "127.0.0.1:5183,localhost:5183,127.0.0.1:8010,localhost:8010,"
+            "127.0.0.1:8000,localhost:8000,backend:8000,testserver"
+        )
+    )
+    sync_trigger_rate_limit_max_requests: int = Field(default=10, ge=1, le=120)
+    sync_trigger_rate_limit_window_seconds: int = Field(default=60, ge=10, le=3600)
+    sync_worker_runtime_heartbeat_seconds: int = Field(default=30, ge=5, le=300)
+    sync_worker_stale_seconds: int = Field(default=90, ge=15, le=900)
+    app_revision: str | None = Field(default=None)
 
     backend_host: str = Field(default="127.0.0.1")
     backend_port: int = Field(default=8000, ge=1, le=65535)
@@ -117,12 +219,14 @@ class Settings(BaseSettings):
     woo_zoca_canonical_hosts: str = Field(default="zoca.es,www.zoca.es")
     woo_zoca_local_hosts: str = Field(default="zoca-local.ddev.site")
     woo_zoca_media_delivery_host: str | None = Field(default=None)
+    woo_zoca_price_tax_basis: PriceTaxBasis | None = Field(default=None)
     woo_digalco_base_url: str | None = Field(default=None)
     woo_digalco_consumer_key: str | None = Field(default=None)
     woo_digalco_consumer_secret: str | None = Field(default=None)
     woo_digalco_canonical_hosts: str = Field(default="digalco.com")
     woo_digalco_local_hosts: str = Field(default="digalco-local.ddev.site")
     woo_digalco_media_delivery_host: str | None = Field(default=None)
+    woo_digalco_price_tax_basis: PriceTaxBasis | None = Field(default=None)
     woo_verify_ssl: bool = Field(default=True)
     woo_timeout_seconds: float = Field(default=20.0, gt=0.0)
     woo_per_page: int = Field(default=50, ge=1, le=100)
@@ -161,6 +265,31 @@ class Settings(BaseSettings):
 
         return normalize_media_host(raw)
 
+    def resolve_woo_price_tax_basis(self, source: str) -> tuple[PriceTaxBasis | None, str | None]:
+        """Return optional explicit (price_tax_basis, provenance) fallback for a store."""
+        mapping: dict[str, tuple[PriceTaxBasis | None, str]] = {
+            "zoca": (self.woo_zoca_price_tax_basis, "explicit_config:WOO_ZOCA_PRICE_TAX_BASIS"),
+            "zoca_woocommerce": (
+                self.woo_zoca_price_tax_basis,
+                "explicit_config:WOO_ZOCA_PRICE_TAX_BASIS",
+            ),
+            "digalco": (
+                self.woo_digalco_price_tax_basis,
+                "explicit_config:WOO_DIGALCO_PRICE_TAX_BASIS",
+            ),
+            "digalco_woocommerce": (
+                self.woo_digalco_price_tax_basis,
+                "explicit_config:WOO_DIGALCO_PRICE_TAX_BASIS",
+            ),
+        }
+        key = source.strip().lower()
+        if key not in mapping:
+            raise ValueError(f"Unsupported WooCommerce source: {source}")
+        basis, env_label = mapping[key]
+        if basis is None:
+            return None, None
+        return basis, env_label
+
     ga4_credentials_path: str | None = Field(default=None)
     ga4_credentials_json: str | None = Field(default=None)
     ga4_timeout_seconds: float = Field(default=30.0, gt=0.0)
@@ -179,6 +308,7 @@ class Settings(BaseSettings):
     ga4_digalco_currency_code: str = Field(default="EUR")
     ga4_digalco_lifecycle_status: PropertyLifecycleStatus = Field(default="active")
     ga4_digalco_is_preferred: bool = Field(default=True)
+    ga4_item_classification_rules_json: str | None = Field(default=None, repr=False)
 
     gsc_oauth_client_path: str | None = Field(default=None)
     gsc_oauth_token_path: str | None = Field(default=None)
@@ -288,6 +418,52 @@ class Settings(BaseSettings):
             )
         return self
 
+    @model_validator(mode="after")
+    def validate_ga4_item_classification_rules(self) -> Self:
+        """Fail fast on invalid GA4 item classification rule JSON or patterns."""
+        self.parse_ga4_item_classification_config()
+        return self
+
+    def parse_ga4_item_classification_config(self) -> Ga4ItemClassificationConfig:
+        """Parse and validate property-scoped GA4 item classification rules."""
+        if (
+            not self.ga4_item_classification_rules_json
+            or not self.ga4_item_classification_rules_json.strip()
+        ):
+            return Ga4ItemClassificationConfig.empty()
+        try:
+            raw: object = json.loads(self.ga4_item_classification_rules_json)
+        except json.JSONDecodeError as exc:
+            raise ValueError("GA4_ITEM_CLASSIFICATION_RULES_JSON must be valid JSON.") from exc
+        if not isinstance(raw, list):
+            raise ValueError(
+                "GA4_ITEM_CLASSIFICATION_RULES_JSON must be a JSON array of rule definitions."
+            )
+        raw_items = cast(list[object], raw)
+        rules: list[Ga4ItemClassificationRule] = []
+        for item in raw_items:
+            try:
+                spec = Ga4ItemClassificationRuleSpec.model_validate(item)
+                rules.append(
+                    Ga4ItemClassificationRule(
+                        property_code=spec.property_code.strip(),
+                        rule_name=spec.rule_name.strip(),
+                        classification=spec.classification,
+                        item_id_pattern=spec.item_id_pattern.strip(),
+                        label=spec.label.strip(),
+                        provenance=spec.provenance.strip(),
+                        parent_sku_source=spec.parent_sku_source,
+                    )
+                )
+            except (ValidationError, AnalyticsValidationError) as exc:
+                raise ValueError(
+                    f"GA4_ITEM_CLASSIFICATION_RULES_JSON contains an invalid rule: {exc}"
+                ) from exc
+        try:
+            return Ga4ItemClassificationConfig.from_rules(rules)
+        except AnalyticsValidationError as exc:
+            raise ValueError(str(exc)) from exc
+
     def analytical_window_policy(self) -> AnalyticalWindowPolicy:
         """Build the configured bounded analytical reporting window policy."""
         return AnalyticalWindowPolicy(
@@ -316,19 +492,115 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def enforce_fail_closed_auth_in_production(self) -> Self:
-        """Require explicit token authentication in production and validate configured tokens."""
+        """Require explicit token or OIDC authentication in production and validate configs."""
         tokens = self.parse_api_auth_tokens()
+        assignments = self.parse_oidc_access_assignments()
+
         if self.app_env == "production":
-            if self.auth_mode != "token":
+            if self.auth_mode == "local_dev":
                 raise ValueError(
-                    "AUTH_MODE must be 'token' in production; "
+                    "AUTH_MODE must be 'token' or 'oidc_session' in production; "
                     "unauthenticated local_dev access is disabled."
                 )
-            if not tokens:
+            if self.auth_mode == "token" and not tokens:
                 raise ValueError(
                     "API_AUTH_TOKENS_JSON must define at least one active token in production."
                 )
+            if self.oidc_allow_insecure_http_for_tests:
+                raise ValueError(
+                    "OIDC_ALLOW_INSECURE_HTTP_FOR_TESTS is strictly forbidden in production."
+                )
+
+        if self.auth_mode == "oidc_session":
+            if self.oidc_session_idle_minutes > self.oidc_session_max_hours * 60:
+                raise ValueError(
+                    "OIDC_SESSION_IDLE_MINUTES cannot exceed OIDC_SESSION_MAX_HOURS * 60."
+                )
+            if self.app_env == "production" and not self.oidc_cookie_secure:
+                raise ValueError(
+                    "OIDC_COOKIE_SECURE must be true in production for __Host- Secure cookies."
+                )
+            for field_name, val in (
+                ("OIDC_ISSUER_URL", self.oidc_issuer_url),
+                ("OIDC_CLIENT_ID", self.oidc_client_id),
+                ("OIDC_CLIENT_SECRET", self.oidc_client_secret),
+                ("OIDC_REDIRECT_URI", self.oidc_redirect_uri),
+            ):
+                if not val or not val.strip():
+                    raise ValueError(f"{field_name} is required when AUTH_MODE=oidc_session.")
+            if self.oidc_provider_kind == "entra" and (
+                not self.oidc_tenant_id or not self.oidc_tenant_id.strip()
+            ):
+                raise ValueError(
+                    "OIDC_TENANT_ID is required when AUTH_MODE=oidc_session "
+                    "and OIDC_PROVIDER_KIND=entra."
+                )
+            allow_http = self.oidc_allow_insecure_http_for_tests and self.app_env != "production"
+            for url_name, url_val in (
+                ("OIDC_ISSUER_URL", self.oidc_issuer_url),
+                ("OIDC_DISCOVERY_URL", self.oidc_discovery_url),
+                ("OIDC_REDIRECT_URI", self.oidc_redirect_uri),
+            ):
+                if url_val and url_val.strip():
+                    lowered = url_val.strip().lower()
+                    if not (
+                        lowered.startswith("https://")
+                        or (allow_http and lowered.startswith("http://"))
+                    ):
+                        raise ValueError(
+                            f"{url_name} must use https:// "
+                            "(insecure http:// allowed only in non-production tests)."
+                        )
+            if self.app_env == "production" and not assignments:
+                raise ValueError(
+                    "OIDC_ACCESS_ASSIGNMENTS_JSON must define at least one admitted "
+                    "principal in production."
+                )
         return self
+
+    def parse_oidc_access_assignments(self) -> dict[str, OidcAccessAssignment]:
+        """Parse and validate explicit OIDC access assignments (rejects duplicates/conflicts)."""
+        if not self.oidc_access_assignments_json or not self.oidc_access_assignments_json.strip():
+            return {}
+        try:
+            raw: object = json.loads(self.oidc_access_assignments_json)
+        except json.JSONDecodeError as exc:
+            raise ValueError("OIDC_ACCESS_ASSIGNMENTS_JSON must be valid JSON.") from exc
+        if not isinstance(raw, list):
+            raise ValueError("OIDC_ACCESS_ASSIGNMENTS_JSON must be a JSON array of assignments.")
+        raw_items = cast(list[object], raw)
+        assignments: dict[str, OidcAccessAssignment] = {}
+        for item in raw_items:
+            try:
+                spec = OidcAccessAssignmentSpec.model_validate(item)
+            except ValidationError as exc:
+                raise ValueError(
+                    f"OIDC_ACCESS_ASSIGNMENTS_JSON contains an invalid entry: {exc}"
+                ) from exc
+            canonical_key = spec.subject.strip()
+            if canonical_key.startswith("entra:"):
+                canonical_key = canonical_key.lower()
+            if canonical_key in assignments:
+                raise ValueError(
+                    f"Duplicate OIDC_ACCESS_ASSIGNMENTS_JSON entry for subject '{canonical_key}'."
+                )
+            assignments[canonical_key] = OidcAccessAssignment(
+                subject=canonical_key,
+                access_level=spec.access_level,
+                allowed_source_codes=frozenset(c.strip() for c in spec.allowed_source_codes),
+                allowed_gsc_properties=frozenset(c.strip() for c in spec.allowed_gsc_properties),
+                allowed_ga4_properties=frozenset(c.strip() for c in spec.allowed_ga4_properties),
+                allowed_ads_accounts=frozenset(c.strip() for c in spec.allowed_ads_accounts),
+            )
+        return assignments
+
+    def oidc_session_cookie_name(self) -> str:
+        """Return __Host- prefixed cookie name when Secure cookies are active."""
+        return "__Host-pip_session" if self.oidc_cookie_secure else "pip_session"
+
+    def oidc_flow_cookie_name(self) -> str:
+        """Return __Host- prefixed short-lived login-flow binding cookie name."""
+        return "__Host-pip_oidc_flow" if self.oidc_cookie_secure else "pip_oidc_flow"
 
     def parse_api_auth_tokens(self) -> tuple[ApiAuthTokenSpec, ...]:
         """Parse and validate static bearer token definitions without logging secrets."""
@@ -346,14 +618,37 @@ class Settings(BaseSettings):
         except ValidationError as exc:
             raise ValueError("API_AUTH_TOKENS_JSON contains an invalid token entry.") from exc
 
+    def parsed_sync_trigger_allowed_origins(self) -> frozenset[str]:
+        """Return normalized allowed Origin values for state-changing sync requests."""
+        return frozenset(
+            item.strip().rstrip("/").lower()
+            for item in self.sync_trigger_allowed_origins.split(",")
+            if item.strip()
+        )
+
+    def parsed_sync_trigger_allowed_hosts(self) -> frozenset[str]:
+        """Return normalized allowed Host values for state-changing sync requests."""
+        return frozenset(
+            item.strip().lower()
+            for item in self.sync_trigger_allowed_hosts.split(",")
+            if item.strip()
+        )
+
     def resolve_principal(self, *, authorization_header: str | None) -> PrincipalContext:
         """Resolve a trusted PrincipalContext from server config and Authorization header."""
+        if self.auth_mode == "oidc_session":
+            raise AnalyticalAuthenticationError(
+                "OIDC browser session is required; static Bearer tokens are disabled "
+                "in oidc_session mode."
+            )
         if self.auth_mode == "local_dev":
             if self.app_env == "production":
                 raise AnalyticalAuthorizationError(
                     "Unauthenticated local_dev mode is disabled in production."
                 )
-            return PrincipalContext.default_local_dev()
+            return PrincipalContext.default_local_dev(
+                can_trigger_sync=self.allow_local_dev_sync_trigger,
+            )
 
         if not authorization_header:
             raise AnalyticalAuthenticationError("Bearer authentication token is required.")
@@ -369,16 +664,31 @@ class Settings(BaseSettings):
         if matched is None:
             raise AnalyticalAuthenticationError("Invalid Bearer authentication token.")
 
+        allowed_sources = frozenset(matched.allowed_source_codes)
+        allowed_gsc = frozenset(matched.allowed_gsc_properties)
+        allowed_ga4 = frozenset(matched.allowed_ga4_properties)
+        allowed_ads = frozenset(matched.allowed_ads_accounts)
+        fp = compute_auth_context_fingerprint(
+            role=matched.role,
+            allow_all_scopes=matched.allow_all_scopes,
+            allowed_source_codes=allowed_sources,
+            allowed_gsc_properties=allowed_gsc,
+            allowed_ga4_properties=allowed_ga4,
+            allowed_ads_accounts=allowed_ads,
+            can_trigger_sync=matched.can_trigger_sync,
+        )
         return PrincipalContext(
             principal_id=matched.principal_id,
             role=matched.role,
-            allowed_source_codes=frozenset(matched.allowed_source_codes),
-            allowed_gsc_properties=frozenset(matched.allowed_gsc_properties),
-            allowed_ga4_properties=frozenset(matched.allowed_ga4_properties),
-            allowed_ads_accounts=frozenset(matched.allowed_ads_accounts),
+            allowed_source_codes=allowed_sources,
+            allowed_gsc_properties=allowed_gsc,
+            allowed_ga4_properties=allowed_ga4,
+            allowed_ads_accounts=allowed_ads,
             allow_all_scopes=matched.allow_all_scopes,
             read_only=matched.read_only,
+            can_trigger_sync=matched.can_trigger_sync,
             auth_mode="bearer_token",
+            auth_context_fingerprint=fp,
         )
 
     def mcp_exposure_policy(self) -> AiMcpDataExposurePolicy:
@@ -414,6 +724,7 @@ class Settings(BaseSettings):
                 allowed_ads_accounts=frozenset(matched.allowed_ads_accounts),
                 allow_all_scopes=matched.allow_all_scopes,
                 read_only=True,
+                can_trigger_sync=False,
                 auth_mode="bearer_token",
             )
             return policy.clamp_principal(base_principal)
@@ -431,6 +742,7 @@ class Settings(BaseSettings):
             allowed_ads_accounts=_parse_code_list(self.ai_mcp_allowed_ads_accounts),
             allow_all_scopes=False,
             read_only=True,
+            can_trigger_sync=False,
             auth_mode="local_dev",
         )
         return policy.clamp_principal(base_principal)

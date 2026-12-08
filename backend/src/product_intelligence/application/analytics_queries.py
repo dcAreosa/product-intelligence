@@ -16,7 +16,14 @@ from product_intelligence.domain.analytics import (
     AttributionResolution,
     AttributionStatus,
     Ga4FactRecord,
+    Ga4ItemAggregateRow,
+    Ga4ItemClassificationConfig,
+    Ga4ItemClassificationKind,
+    Ga4ItemClassificationResult,
     PropertyLifecycleStatus,
+    build_ga4_candidate_index,
+    classify_ga4_item_observation,
+    lookup_ga4_candidates,
     resolve_ga4_item_identity,
 )
 from product_intelligence.domain.auth import AnalyticalAuthorizationError, PrincipalContext
@@ -59,6 +66,19 @@ class QualityWarningsSummary:
 
 
 @dataclass(frozen=True, slots=True)
+class SupplementaryClassificationSummary:
+    """Property-scoped supplementary item totals independent of attribution status."""
+
+    configured_rules_count: int
+    distinct_item_ids: int
+    fact_rows: int
+    totals: MetricTotals
+    unclassified_unmatched_distinct_item_ids: int
+    unclassified_unmatched_fact_rows: int
+    unclassified_unmatched_totals: MetricTotals
+
+
+@dataclass(frozen=True, slots=True)
 class AnalyticsSummaryView:
     """Summary KPIs, attribution coverage, and quality warnings for a property/window."""
 
@@ -90,6 +110,7 @@ class AnalyticsSummaryView:
     attributed_cart_coverage: float | None = None
     attributed_purchase_coverage: float | None = None
     attributed_revenue_coverage: float | None = None
+    supplementary_classification: SupplementaryClassificationSummary | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,10 +142,13 @@ class ProductPerformancePage:
 
 @dataclass(frozen=True, slots=True)
 class AttributedItemObservation:
-    """Individual GA4 daily fact paired with its deterministic attribution result."""
+    """Individual GA4 daily fact paired with its deterministic attribution and classification."""
 
     fact: Ga4FactRecord
     attribution: AttributionResolution
+    classification: Ga4ItemClassificationResult = field(
+        default_factory=lambda: Ga4ItemClassificationResult(classification="unclassified")
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,22 +198,16 @@ def _validate_window(
     )
 
 
-def _sum_facts(facts: Sequence[Ga4FactRecord]) -> MetricTotals:
-    viewed = 0
-    atc = 0
-    purchased = 0
-    revenue = Decimal("0.00")
-    for f in facts:
-        viewed += f.items_viewed
-        atc += f.items_added_to_cart
-        purchased += f.items_purchased
-        revenue += f.item_revenue
-    return MetricTotals(
-        items_viewed=viewed,
-        items_added_to_cart=atc,
-        items_purchased=purchased,
-        item_revenue=revenue.quantize(Decimal("0.01")),
-    )
+@dataclass(slots=True)
+class _DailyAccumulator:
+    rep_viewed: int = 0
+    rep_atc: int = 0
+    rep_purchased: int = 0
+    rep_revenue: Decimal = Decimal("0.00")
+    att_viewed: int = 0
+    att_atc: int = 0
+    att_purchased: int = 0
+    att_revenue: Decimal = Decimal("0.00")
 
 
 @dataclass(slots=True)
@@ -212,10 +230,12 @@ class AnalyticsQueryService:
         repository: AnalyticsQueryRepository,
         window_policy: AnalyticalWindowPolicy | None = None,
         default_principal: PrincipalContext | None = None,
+        classification_config: Ga4ItemClassificationConfig | None = None,
     ) -> None:
         self._repository = repository
         self._window_policy = window_policy or AnalyticalWindowPolicy()
         self._default_principal = default_principal
+        self._classification_config = classification_config or Ga4ItemClassificationConfig.empty()
 
     def _require_principal(self, principal: PrincipalContext | None) -> PrincipalContext:
         caller = principal if principal is not None else self._default_principal
@@ -281,14 +301,14 @@ class AnalyticsQueryService:
             total_pages=total_pages,
         )
 
-    async def _load_and_attribute(
+    async def _require_scoped_property(
         self,
         *,
         property_code: str,
         date_from: date,
         date_to: date,
         principal: PrincipalContext | None = None,
-    ) -> tuple[AnalyticsPropertyConfig, list[AttributedItemObservation]]:
+    ) -> AnalyticsPropertyConfig:
         caller = self._require_principal(principal)
         caller.require_ga4_property(property_code)
         _validate_window(
@@ -299,6 +319,78 @@ class AnalyticsQueryService:
         prop = await self._repository.get_property(property_code)
         if prop is None:
             raise AnalyticsNotFoundError(f"GA4 property '{property_code}' not found.")
+        return prop
+
+    async def _load_item_aggregates_and_attribute(
+        self,
+        *,
+        property_code: str,
+        date_from: date,
+        date_to: date,
+        principal: PrincipalContext | None = None,
+    ) -> tuple[AnalyticsPropertyConfig, list[tuple[Ga4ItemAggregateRow, AttributionResolution]]]:
+        prop = await self._require_scoped_property(
+            property_code=property_code,
+            date_from=date_from,
+            date_to=date_to,
+            principal=principal,
+        )
+        aggregates = await self._repository.list_item_aggregates_for_window(
+            property_code=property_code,
+            date_from=date_from,
+            date_to=date_to,
+            report_definition=ACTIVE_GA4_REPORT_DEFINITION,
+        )
+        if not aggregates:
+            return prop, []
+
+        for agg in aggregates:
+            if agg.currency_code != prop.currency_code:
+                raise AnalyticsValidationError(
+                    f"Incompatible fact currency '{agg.currency_code}' for property "
+                    f"'{prop.property_code}' ({prop.currency_code})."
+                )
+            if agg.report_definition != ACTIVE_GA4_REPORT_DEFINITION:
+                raise AnalyticsValidationError(
+                    f"Incompatible report_definition '{agg.report_definition}' for active "
+                    f"contract '{ACTIVE_GA4_REPORT_DEFINITION}'."
+                )
+
+        candidates = await self._repository.list_eligible_catalog_candidates(
+            prop.eligible_source_codes
+        )
+        by_sku, by_ext = build_ga4_candidate_index(candidates)
+        resolution_cache: dict[tuple[str, str], AttributionResolution] = {}
+        attributed: list[tuple[Ga4ItemAggregateRow, AttributionResolution]] = []
+        for agg in aggregates:
+            key = (agg.item_id, agg.normalized_item_variant)
+            res = resolution_cache.get(key)
+            if res is None:
+                subset = lookup_ga4_candidates(agg.item_id, by_sku=by_sku, by_ext=by_ext)
+                res = resolve_ga4_item_identity(
+                    item_id=agg.item_id,
+                    item_variant=agg.item_variant,
+                    strategy=prop.item_id_strategy,
+                    eligible_candidates=subset,
+                )
+                resolution_cache[key] = res
+            attributed.append((agg, res))
+        return prop, attributed
+
+    async def _load_and_attribute(
+        self,
+        *,
+        property_code: str,
+        date_from: date,
+        date_to: date,
+        principal: PrincipalContext | None = None,
+    ) -> tuple[AnalyticsPropertyConfig, list[AttributedItemObservation]]:
+        prop = await self._require_scoped_property(
+            property_code=property_code,
+            date_from=date_from,
+            date_to=date_to,
+            principal=principal,
+        )
 
         facts = await self._repository.list_facts_for_window(
             property_code=property_code,
@@ -324,20 +416,35 @@ class AnalyticsQueryService:
         candidates = await self._repository.list_eligible_catalog_candidates(
             prop.eligible_source_codes
         )
+        by_sku, by_ext = build_ga4_candidate_index(candidates)
         resolution_cache: dict[tuple[str, str], AttributionResolution] = {}
+        classification_cache: dict[tuple[str, str], Ga4ItemClassificationResult] = {}
         attributed: list[AttributedItemObservation] = []
         for fact in facts:
             key = (fact.item_id, fact.normalized_item_variant)
             res = resolution_cache.get(key)
             if res is None:
+                subset = lookup_ga4_candidates(fact.item_id, by_sku=by_sku, by_ext=by_ext)
                 res = resolve_ga4_item_identity(
                     item_id=fact.item_id,
                     item_variant=fact.item_variant,
                     strategy=prop.item_id_strategy,
-                    eligible_candidates=candidates,
+                    eligible_candidates=subset,
                 )
                 resolution_cache[key] = res
-            attributed.append(AttributedItemObservation(fact=fact, attribution=res))
+            cls_res = classification_cache.get(key)
+            if cls_res is None:
+                cls_res = classify_ga4_item_observation(
+                    property_code=prop.property_code,
+                    item_id=fact.item_id,
+                    item_variant=fact.item_variant,
+                    config=self._classification_config,
+                    by_sku=by_sku,
+                )
+                classification_cache[key] = cls_res
+            attributed.append(
+                AttributedItemObservation(fact=fact, attribution=res, classification=cls_res)
+            )
         return prop, attributed
 
     async def get_summary(
@@ -349,7 +456,7 @@ class AnalyticsQueryService:
         principal: PrincipalContext | None = None,
     ) -> AnalyticsSummaryView:
         """Compute summary totals, coverage, and data-quality warnings."""
-        prop, observations = await self._load_and_attribute(
+        prop, observations = await self._load_item_aggregates_and_attribute(
             property_code=property_code,
             date_from=date_from,
             date_to=date_to,
@@ -362,28 +469,105 @@ class AnalyticsQueryService:
             report_definition=ACTIVE_GA4_REPORT_DEFINITION,
         )
 
-        all_facts = [o.fact for o in observations]
-        matched_facts = [o.fact for o in observations if o.attribution.status == "matched"]
-        unattributed_facts = [o.fact for o in observations if o.attribution.status != "matched"]
+        rep_v = rep_a = rep_p = 0
+        rep_r = Decimal("0.00")
+        att_v = att_a = att_p = 0
+        att_r = Decimal("0.00")
+        unatt_v = unatt_a = unatt_p = 0
+        unatt_r = Decimal("0.00")
 
-        reported = _sum_facts(all_facts)
-        attributed = _sum_facts(matched_facts)
-        unattributed = _sum_facts(unattributed_facts)
+        total_rows = 0
+        matched_rows = 0
+        unmatched_rows = 0
+        ambiguous_rows = 0
+        invalid_rows = 0
+        exact_sku_matched_rows = 0
+        item_statuses: dict[str, AttributionStatus] = {}
+        configured_rules_count = len(
+            self._classification_config.rules_for_property(prop.property_code)
+        )
+        supp_v = supp_a = supp_p = 0
+        supp_r = Decimal("0.00")
+        supp_rows = 0
+        supp_item_ids: set[str] = set()
+        uncls_unm_v = uncls_unm_a = uncls_unm_p = 0
+        uncls_unm_r = Decimal("0.00")
+        uncls_unm_rows = 0
+        uncls_unm_item_ids: set[str] = set()
+        cls_cache: dict[str, Ga4ItemClassificationKind] = {}
 
-        total_rows = len(observations)
-        matched_rows = len(matched_facts)
-        unmatched_rows = sum(1 for o in observations if o.attribution.status == "unmatched")
-        ambiguous_rows = sum(1 for o in observations if o.attribution.status == "ambiguous")
-        invalid_rows = sum(1 for o in observations if o.attribution.status == "invalid")
-        exact_sku_matched_rows = sum(
-            1
-            for o in observations
-            if o.attribution.status == "matched" and o.attribution.rule == "exact_sku"
+        for agg, res in observations:
+            rep_v += agg.items_viewed
+            rep_a += agg.items_added_to_cart
+            rep_p += agg.items_purchased
+            rep_r += agg.item_revenue
+            total_rows += agg.observation_rows
+            item_statuses.setdefault(agg.item_id, res.status)
+
+            cls_kind = cls_cache.get(agg.item_id)
+            if cls_kind is None:
+                cls_kind = classify_ga4_item_observation(
+                    property_code=prop.property_code,
+                    item_id=agg.item_id,
+                    item_variant=agg.item_variant,
+                    config=self._classification_config,
+                ).classification
+                cls_cache[agg.item_id] = cls_kind
+
+            if cls_kind == "supplementary_addon":
+                supp_v += agg.items_viewed
+                supp_a += agg.items_added_to_cart
+                supp_p += agg.items_purchased
+                supp_r += agg.item_revenue
+                supp_rows += agg.observation_rows
+                supp_item_ids.add(agg.item_id)
+
+            if res.status == "matched":
+                att_v += agg.items_viewed
+                att_a += agg.items_added_to_cart
+                att_p += agg.items_purchased
+                att_r += agg.item_revenue
+                matched_rows += agg.observation_rows
+                if res.rule == "exact_sku":
+                    exact_sku_matched_rows += agg.observation_rows
+            else:
+                unatt_v += agg.items_viewed
+                unatt_a += agg.items_added_to_cart
+                unatt_p += agg.items_purchased
+                unatt_r += agg.item_revenue
+                if res.status == "unmatched":
+                    unmatched_rows += agg.observation_rows
+                    if cls_kind == "unclassified":
+                        uncls_unm_v += agg.items_viewed
+                        uncls_unm_a += agg.items_added_to_cart
+                        uncls_unm_p += agg.items_purchased
+                        uncls_unm_r += agg.item_revenue
+                        uncls_unm_rows += agg.observation_rows
+                        uncls_unm_item_ids.add(agg.item_id)
+                elif res.status == "ambiguous":
+                    ambiguous_rows += agg.observation_rows
+                elif res.status == "invalid":
+                    invalid_rows += agg.observation_rows
+
+        reported = MetricTotals(
+            items_viewed=rep_v,
+            items_added_to_cart=rep_a,
+            items_purchased=rep_p,
+            item_revenue=rep_r.quantize(Decimal("0.01")),
+        )
+        attributed = MetricTotals(
+            items_viewed=att_v,
+            items_added_to_cart=att_a,
+            items_purchased=att_p,
+            item_revenue=att_r.quantize(Decimal("0.01")),
+        )
+        unattributed = MetricTotals(
+            items_viewed=unatt_v,
+            items_added_to_cart=unatt_a,
+            items_purchased=unatt_p,
+            item_revenue=unatt_r.quantize(Decimal("0.01")),
         )
 
-        item_statuses: dict[str, AttributionStatus] = {}
-        for o in observations:
-            item_statuses.setdefault(o.fact.item_id, o.attribution.status)
         distinct_item_ids = len(item_statuses)
         matched_distinct_item_ids = sum(1 for st in item_statuses.values() if st == "matched")
         unmatched_distinct_item_ids = sum(1 for st in item_statuses.values() if st == "unmatched")
@@ -489,6 +673,25 @@ class AnalyticsQueryService:
             attributed_cart_coverage=cart_coverage,
             attributed_purchase_coverage=purchase_coverage,
             attributed_revenue_coverage=revenue_coverage,
+            supplementary_classification=SupplementaryClassificationSummary(
+                configured_rules_count=configured_rules_count,
+                distinct_item_ids=len(supp_item_ids),
+                fact_rows=supp_rows,
+                totals=MetricTotals(
+                    items_viewed=supp_v,
+                    items_added_to_cart=supp_a,
+                    items_purchased=supp_p,
+                    item_revenue=supp_r.quantize(Decimal("0.01")),
+                ),
+                unclassified_unmatched_distinct_item_ids=len(uncls_unm_item_ids),
+                unclassified_unmatched_fact_rows=uncls_unm_rows,
+                unclassified_unmatched_totals=MetricTotals(
+                    items_viewed=uncls_unm_v,
+                    items_added_to_cart=uncls_unm_a,
+                    items_purchased=uncls_unm_p,
+                    item_revenue=uncls_unm_r.quantize(Decimal("0.01")),
+                ),
+            ),
         )
 
     async def list_products(
@@ -505,7 +708,7 @@ class AnalyticsQueryService:
         principal: PrincipalContext | None = None,
     ) -> ProductPerformancePage:
         """Aggregate attributed GA4 metrics by current canonical product."""
-        prop, observations = await self._load_and_attribute(
+        prop, observations = await self._load_item_aggregates_and_attribute(
             property_code=property_code,
             date_from=date_from,
             date_to=date_to,
@@ -513,25 +716,25 @@ class AnalyticsQueryService:
         )
 
         grouped: dict[int, _ProductAccumulator] = {}
-        for obs in observations:
-            if obs.attribution.status != "matched" or obs.attribution.canonical_product_id is None:
+        for agg, res in observations:
+            if res.status != "matched" or res.canonical_product_id is None:
                 continue
-            cid = obs.attribution.canonical_product_id
+            cid = res.canonical_product_id
             bucket = grouped.get(cid)
             if bucket is None:
                 bucket = _ProductAccumulator(
-                    canonical_title=obs.attribution.canonical_title or f"Canonical #{cid}",
+                    canonical_title=res.canonical_title or f"Canonical #{cid}",
                 )
                 grouped[cid] = bucket
-            if obs.attribution.source_code:
-                bucket.sources.add(obs.attribution.source_code)
-            if obs.attribution.sku:
-                bucket.skus.add(obs.attribution.sku)
-            bucket.viewed += obs.fact.items_viewed
-            bucket.atc += obs.fact.items_added_to_cart
-            bucket.purchased += obs.fact.items_purchased
-            bucket.revenue += obs.fact.item_revenue
-            bucket.count += 1
+            if res.source_code:
+                bucket.sources.add(res.source_code)
+            if res.sku:
+                bucket.skus.add(res.sku)
+            bucket.viewed += agg.items_viewed
+            bucket.atc += agg.items_added_to_cart
+            bucket.purchased += agg.items_purchased
+            bucket.revenue += agg.item_revenue
+            bucket.count += agg.observation_rows
 
         rows: list[ProductPerformanceRow] = [
             ProductPerformanceRow(
@@ -591,6 +794,7 @@ class AnalyticsQueryService:
         date_from: date,
         date_to: date,
         status: AttributionStatus | None = None,
+        classification: Ga4ItemClassificationKind | None = None,
         item_id: str | None = None,
         report_date: date | None = None,
         page: int = 1,
@@ -598,6 +802,86 @@ class AnalyticsQueryService:
         principal: PrincipalContext | None = None,
     ) -> AttributedItemPage:
         """List individual GA4 observations with attribution status and explanation."""
+        if status is None and classification is None:
+            prop = await self._require_scoped_property(
+                property_code=property_code,
+                date_from=date_from,
+                date_to=date_to,
+                principal=principal,
+            )
+            start = (page - 1) * page_size
+            page_facts, total = await self._repository.list_facts_page_for_window(
+                property_code=property_code,
+                date_from=date_from,
+                date_to=date_to,
+                report_definition=ACTIVE_GA4_REPORT_DEFINITION,
+                item_id_contains=item_id,
+                report_date=report_date,
+                limit=page_size,
+                offset=start,
+            )
+            total_pages = math.ceil(total / page_size) if total > 0 else 1
+            if not page_facts:
+                return AttributedItemPage(
+                    items=(),
+                    total=total,
+                    page=page,
+                    page_size=page_size,
+                    total_pages=total_pages,
+                    currency_code=prop.currency_code,
+                )
+            for fact in page_facts:
+                if fact.currency_code != prop.currency_code:
+                    raise AnalyticsValidationError(
+                        f"Incompatible fact currency '{fact.currency_code}' for property "
+                        f"'{prop.property_code}' ({prop.currency_code})."
+                    )
+                if fact.report_definition != ACTIVE_GA4_REPORT_DEFINITION:
+                    raise AnalyticsValidationError(
+                        f"Incompatible report_definition '{fact.report_definition}' for active "
+                        f"contract '{ACTIVE_GA4_REPORT_DEFINITION}'."
+                    )
+            candidates = await self._repository.list_eligible_catalog_candidates(
+                prop.eligible_source_codes
+            )
+            by_sku, by_ext = build_ga4_candidate_index(candidates)
+            resolution_cache: dict[tuple[str, str], AttributionResolution] = {}
+            classification_cache: dict[tuple[str, str], Ga4ItemClassificationResult] = {}
+            attributed_page: list[AttributedItemObservation] = []
+            for fact in page_facts:
+                key = (fact.item_id, fact.normalized_item_variant)
+                res = resolution_cache.get(key)
+                if res is None:
+                    subset = lookup_ga4_candidates(fact.item_id, by_sku=by_sku, by_ext=by_ext)
+                    res = resolve_ga4_item_identity(
+                        item_id=fact.item_id,
+                        item_variant=fact.item_variant,
+                        strategy=prop.item_id_strategy,
+                        eligible_candidates=subset,
+                    )
+                    resolution_cache[key] = res
+                cls_res = classification_cache.get(key)
+                if cls_res is None:
+                    cls_res = classify_ga4_item_observation(
+                        property_code=prop.property_code,
+                        item_id=fact.item_id,
+                        item_variant=fact.item_variant,
+                        config=self._classification_config,
+                        by_sku=by_sku,
+                    )
+                    classification_cache[key] = cls_res
+                attributed_page.append(
+                    AttributedItemObservation(fact=fact, attribution=res, classification=cls_res)
+                )
+            return AttributedItemPage(
+                items=tuple(attributed_page),
+                total=total,
+                page=page,
+                page_size=page_size,
+                total_pages=total_pages,
+                currency_code=prop.currency_code,
+            )
+
         prop, observations = await self._load_and_attribute(
             property_code=property_code,
             date_from=date_from,
@@ -607,6 +891,8 @@ class AnalyticsQueryService:
         filtered = observations
         if status is not None:
             filtered = [o for o in filtered if o.attribution.status == status]
+        if classification is not None:
+            filtered = [o for o in filtered if o.classification.classification == classification]
         if item_id and item_id.strip():
             term = item_id.strip().lower()
             filtered = [o for o in filtered if term in o.fact.item_id.lower()]
@@ -642,25 +928,83 @@ class AnalyticsQueryService:
         principal: PrincipalContext | None = None,
     ) -> tuple[str, list[DailyTrendPoint]]:
         """Aggregate reported and attributed metrics by property-local date."""
-        prop, observations = await self._load_and_attribute(
+        prop = await self._require_scoped_property(
             property_code=property_code,
             date_from=date_from,
             date_to=date_to,
             principal=principal,
         )
-        by_date: dict[date, list[AttributedItemObservation]] = {}
-        for obs in observations:
-            by_date.setdefault(obs.fact.report_date, []).append(obs)
+        daily_rows = await self._repository.list_daily_item_aggregates_for_window(
+            property_code=property_code,
+            date_from=date_from,
+            date_to=date_to,
+            report_definition=ACTIVE_GA4_REPORT_DEFINITION,
+        )
+        if not daily_rows:
+            return prop.currency_code, []
+
+        candidates = await self._repository.list_eligible_catalog_candidates(
+            prop.eligible_source_codes
+        )
+        by_sku, by_ext = build_ga4_candidate_index(candidates)
+        matched_cache: dict[tuple[str, str], bool] = {}
+
+        by_date: dict[date, _DailyAccumulator] = {}
+        for row in daily_rows:
+            if row.currency_code != prop.currency_code:
+                raise AnalyticsValidationError(
+                    f"Incompatible fact currency '{row.currency_code}' for property "
+                    f"'{prop.property_code}' ({prop.currency_code})."
+                )
+            if row.report_definition != ACTIVE_GA4_REPORT_DEFINITION:
+                raise AnalyticsValidationError(
+                    f"Incompatible report_definition '{row.report_definition}' for active "
+                    f"contract '{ACTIVE_GA4_REPORT_DEFINITION}'."
+                )
+            key = (row.item_id, row.normalized_item_variant)
+            is_matched = matched_cache.get(key)
+            if is_matched is None:
+                subset = lookup_ga4_candidates(row.item_id, by_sku=by_sku, by_ext=by_ext)
+                res = resolve_ga4_item_identity(
+                    item_id=row.item_id,
+                    item_variant=row.item_variant,
+                    strategy=prop.item_id_strategy,
+                    eligible_candidates=subset,
+                )
+                is_matched = res.status == "matched"
+                matched_cache[key] = is_matched
+
+            bucket = by_date.get(row.report_date)
+            if bucket is None:
+                bucket = _DailyAccumulator()
+                by_date[row.report_date] = bucket
+            bucket.rep_viewed += row.items_viewed
+            bucket.rep_atc += row.items_added_to_cart
+            bucket.rep_purchased += row.items_purchased
+            bucket.rep_revenue += row.item_revenue
+            if is_matched:
+                bucket.att_viewed += row.items_viewed
+                bucket.att_atc += row.items_added_to_cart
+                bucket.att_purchased += row.items_purchased
+                bucket.att_revenue += row.item_revenue
 
         points: list[DailyTrendPoint] = []
         for day in sorted(by_date):
-            day_obs = by_date[day]
+            b = by_date[day]
             points.append(
                 DailyTrendPoint(
                     report_date=day,
-                    reported=_sum_facts([o.fact for o in day_obs]),
-                    attributed=_sum_facts(
-                        [o.fact for o in day_obs if o.attribution.status == "matched"]
+                    reported=MetricTotals(
+                        items_viewed=b.rep_viewed,
+                        items_added_to_cart=b.rep_atc,
+                        items_purchased=b.rep_purchased,
+                        item_revenue=b.rep_revenue.quantize(Decimal("0.01")),
+                    ),
+                    attributed=MetricTotals(
+                        items_viewed=b.att_viewed,
+                        items_added_to_cart=b.att_atc,
+                        items_purchased=b.att_purchased,
+                        item_revenue=b.att_revenue.quantize(Decimal("0.01")),
                     ),
                 )
             )

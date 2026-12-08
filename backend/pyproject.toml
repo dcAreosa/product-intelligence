@@ -5,6 +5,7 @@ description = "Backend API for Product Intelligence Platform"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.14.0,<2.0.0",
+    "authlib>=1.5.0,<2.0.0",
     "fastapi>=0.115.0,<1.0.0",
     "google-auth-oauthlib>=1.2.0,<2.0.0",
     "google-auth[requests]>=2.35.0,<3.0.0",

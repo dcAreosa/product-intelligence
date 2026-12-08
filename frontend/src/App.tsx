@@ -1,8 +1,7 @@
 import { MantineProvider } from "@mantine/core";
-import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import type { QueryClient } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router";
-import { createPipQueryClient } from "./query/queryPolicies";
+import { AuthProvider } from "./auth/AuthContext";
 import { PipRoutes } from "./routing/appRoutes";
 import {
   pipCssVariablesResolver,
@@ -13,15 +12,16 @@ import {
 export interface AppShellProvidersProps {
   queryClient?: QueryClient;
   defaultColorScheme?: "light" | "dark";
+  navigateExternal?: (url: string) => void;
   children: React.ReactNode;
 }
 
 export function AppShellProviders({
   queryClient,
   defaultColorScheme,
+  navigateExternal,
   children,
 }: AppShellProvidersProps) {
-  const [internalClient] = useState<QueryClient>(() => createPipQueryClient());
   const resolvedScheme = defaultColorScheme ?? readStoredColorScheme();
 
   return (
@@ -30,9 +30,12 @@ export function AppShellProviders({
       cssVariablesResolver={pipCssVariablesResolver}
       defaultColorScheme={resolvedScheme}
     >
-      <QueryClientProvider client={queryClient ?? internalClient}>
+      <AuthProvider
+        initialQueryClient={queryClient}
+        navigateExternal={navigateExternal}
+      >
         {children}
-      </QueryClientProvider>
+      </AuthProvider>
     </MantineProvider>
   );
 }

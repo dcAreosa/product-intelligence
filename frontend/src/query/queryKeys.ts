@@ -1,4 +1,8 @@
-import type { IntelligenceSortField, SortDirection } from "../api/intelligence";
+import type {
+  AssortmentScope,
+  IntelligenceSortField,
+  SortDirection,
+} from "../api/intelligence";
 
 /**
  * Centralized, scope-sensitive TanStack Query keys.
@@ -29,6 +33,8 @@ export const pipQueryKeys = {
       category?: string | null;
       status?: string | null;
       stockStatus?: string | null;
+      assortmentScope?: AssortmentScope;
+      metricFilters?: readonly string[];
       sortBy: IntelligenceSortField;
       sortDir: SortDirection;
       page: number;
@@ -145,5 +151,24 @@ export const pipQueryKeys = {
       ["pip", "stewardship", "reconciliation-summary"] as const,
     candidatesPage: (scope: Record<string, unknown>) =>
       ["pip", "stewardship", "candidates-page", scope] as const,
+    decisionsPage: (scope: Record<string, unknown>) =>
+      ["pip", "stewardship", "decisions-page", scope] as const,
+    intraStoreIssues: (scope: Record<string, unknown>) =>
+      ["pip", "stewardship", "intra-store-issues", scope] as const,
+    attributionQuality: (scope: Record<string, unknown>) =>
+      ["pip", "stewardship", "attribution-quality", scope] as const,
+  },
+
+  sync: {
+    all: () => ["pip", "sync"] as const,
+    status: (sourceCode?: string | null) =>
+      ["pip", "sync", "status", sourceCode ?? "__all__"] as const,
+    jobs: (scope: {
+      sourceCode?: string | null;
+      datasetKind?: string | null;
+      status?: string | null;
+      page: number;
+      pageSize: number;
+    }) => ["pip", "sync", "jobs", scope] as const,
   },
 } as const;

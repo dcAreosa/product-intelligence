@@ -19,6 +19,7 @@ import { AnalyticalState } from "../components/analytical/AnalyticalState";
 import type { ChannelAvailabilityEntry } from "../components/analytical/ProvenanceDrawer";
 import { SemanticPill } from "../components/analytical/SemanticPill";
 import type { PipShellOutletContext } from "../components/layout/PipAppShell";
+import { ProductThumbnail } from "../components/products/ProductThumbnail";
 import {
   decodeHtmlEntities,
   formatAnalyticalValue,
@@ -34,9 +35,7 @@ import {
 } from "../domain/storePulseSignals";
 import { translateApiError } from "../query/errorTranslation";
 import {
-  useAdsProductsQuery,
   useAdsSummaryQuery,
-  useGa4ProductsQuery,
   useGa4SummaryQuery,
   useGscSummaryQuery,
 } from "../query/useChannelQueries";
@@ -121,26 +120,32 @@ export function StorePulsePage() {
     enabled: isMultiChannel && Boolean(selectedStoreCode),
   });
 
-  const topGa4ProductsQuery = useGa4ProductsQuery({
-    propertyCode: boundGa4.active?.property_code ?? null,
+  const topGa4ProductsQuery = useUnifiedProductsQuery({
+    sourceCode: selectedStoreCode ?? "",
     dateFrom: state.dateFrom,
     dateTo: state.dateTo,
-    sortBy: "items_viewed",
+    ga4PropertyCode: boundGa4.active?.property_code ?? null,
+    adsAccountCode: boundAds.active?.property_code ?? null,
+    sortBy: "ga4_items_viewed",
     sortDir: "desc",
     page: 1,
     pageSize: 5,
-    enabled: isMultiChannel && Boolean(boundGa4.active),
+    enabled:
+      isMultiChannel && Boolean(selectedStoreCode) && Boolean(boundGa4.active),
   });
 
-  const topAdsOffersQuery = useAdsProductsQuery({
-    accountCode: boundAds.active?.property_code ?? null,
+  const topAdsProductsQuery = useUnifiedProductsQuery({
+    sourceCode: selectedStoreCode ?? "",
     dateFrom: state.dateFrom,
     dateTo: state.dateTo,
-    sortBy: "cost",
+    ga4PropertyCode: boundGa4.active?.property_code ?? null,
+    adsAccountCode: boundAds.active?.property_code ?? null,
+    sortBy: "ads_cost",
     sortDir: "desc",
     page: 1,
     pageSize: 5,
-    enabled: isMultiChannel && Boolean(boundAds.active),
+    enabled:
+      isMultiChannel && Boolean(selectedStoreCode) && Boolean(boundAds.active),
   });
 
   const sourcesQuery = useIngestionSourcesQuery(
@@ -322,7 +327,7 @@ export function StorePulsePage() {
         adsSummary: adsSummaryQuery.data,
         topOrganicProducts: topOrganicQuery.data?.items,
         topGa4Products: topGa4ProductsQuery.data?.items,
-        topAdsOffers: topAdsOffersQuery.data,
+        topAdsProducts: topAdsProductsQuery.data?.items,
         quality: topOrganicQuery.data?.quality,
         reconciliationSummary: reconciliationQuery.data,
         activeStoreSource,
@@ -340,7 +345,7 @@ export function StorePulsePage() {
       adsSummaryQuery.data,
       topOrganicQuery.data,
       topGa4ProductsQuery.data,
-      topAdsOffersQuery.data,
+      topAdsProductsQuery.data,
       reconciliationQuery.data,
       activeStoreSource,
       failedSourcesCount,
@@ -724,7 +729,7 @@ export function StorePulsePage() {
                 </Text>
                 <Text size="xs" c="dimmed" className="pip-tabular">
                   {adsSummaryQuery.data
-                    ? `Shopping ${formatAnalyticalValue(adsSummaryQuery.data.product_cost_eur, "currency", adsSummaryQuery.data.currency_code, true)} + Residual ${formatAnalyticalValue(residualAdsSpend.toFixed(2), "currency", adsSummaryQuery.data.currency_code, true)} · Attr. value ${formatAnalyticalValue(adsSummaryQuery.data.campaign_conversions_value, "currency", adsSummaryQuery.data.currency_code, true)}`
+                    ? `Campaign total · Shopping ${formatAnalyticalValue(adsSummaryQuery.data.product_cost_eur, "currency", adsSummaryQuery.data.currency_code, true)} + Residual ${formatAnalyticalValue(residualAdsSpend.toFixed(2), "currency", adsSummaryQuery.data.currency_code, true)} · Campaign conv. value ${formatAnalyticalValue(adsSummaryQuery.data.campaign_conversions_value, "currency", adsSummaryQuery.data.currency_code, true)}`
                     : "Loading Ads summary…"}
                 </Text>
               </Stack>
@@ -882,8 +887,9 @@ export function StorePulsePage() {
                   Top Observed Products by Channel
                 </Title>
                 <Text size="xs" c="dimmed">
-                  Server-ranked per source grain — switch tabs to inspect
-                  Organic, GA4, or Shopping spend leaders
+                  Server-ranked canonical products per source grain — Paid Ads
+                  aggregates Shopping offers across all feeds for the selected
+                  account
                 </Text>
               </Stack>
               <SegmentedControl
@@ -932,23 +938,31 @@ export function StorePulsePage() {
                     {(topOrganicQuery.data?.items ?? []).map((row) => (
                       <Table.Tr key={row.canonical_product_id}>
                         <Table.Td>
-                          <Stack gap={1}>
-                            <Anchor
-                              component={Link}
-                              to={buildHref(
-                                `/products/${row.canonical_product_id}`,
-                              )}
-                              state={pulseReturnState}
-                              size="xs"
-                              fw={600}
-                              style={{ color: linkColor }}
-                            >
-                              {decodeHtmlEntities(row.canonical_title)}
-                            </Anchor>
-                            <Text size="xs" c="dimmed" ff="monospace">
-                              {row.sku ?? `#${row.canonical_product_id}`}
-                            </Text>
-                          </Stack>
+                          <Group gap="xs" wrap="nowrap" align="center">
+                            <ProductThumbnail
+                              src={row.primary_thumbnail_url}
+                              size={32}
+                              decorative
+                              testId={`pulse-gsc-thumb-${row.canonical_product_id}`}
+                            />
+                            <Stack gap={1}>
+                              <Anchor
+                                component={Link}
+                                to={buildHref(
+                                  `/products/${row.canonical_product_id}`,
+                                )}
+                                state={pulseReturnState}
+                                size="xs"
+                                fw={600}
+                                style={{ color: linkColor }}
+                              >
+                                {decodeHtmlEntities(row.canonical_title)}
+                              </Anchor>
+                              <Text size="xs" c="dimmed" ff="monospace">
+                                {row.sku ?? `#${row.canonical_product_id}`}
+                              </Text>
+                            </Stack>
+                          </Group>
                         </Table.Td>
                         <Table.Td>
                           <SemanticPill
@@ -1031,123 +1045,72 @@ export function StorePulsePage() {
                     </Table.Tr>
                   </Table.Thead>
                   <Table.Tbody>
-                    {(topGa4ProductsQuery.data?.items ?? []).map((row) => (
-                      <Table.Tr key={row.canonical_product_id}>
-                        <Table.Td>
-                          <Stack gap={1}>
-                            <Anchor
-                              component={Link}
-                              to={buildHref(
-                                `/products/${row.canonical_product_id}`,
-                              )}
-                              state={pulseReturnState}
-                              size="xs"
-                              fw={600}
-                              style={{ color: linkColor }}
-                            >
-                              {decodeHtmlEntities(row.canonical_title)}
-                            </Anchor>
-                            <Text size="xs" c="dimmed" ff="monospace">
-                              {row.matched_skus[0] ??
-                                `#${row.canonical_product_id}`}
-                            </Text>
-                          </Stack>
-                        </Table.Td>
-                        <Table.Td ta="right" className="pip-tabular">
-                          {formatAnalyticalValue(row.items_viewed, "count")}
-                        </Table.Td>
-                        <Table.Td ta="right" className="pip-tabular">
-                          {formatAnalyticalValue(
-                            row.items_added_to_cart,
-                            "count",
-                          )}
-                        </Table.Td>
-                        <Table.Td ta="right" className="pip-tabular">
-                          {formatAnalyticalValue(row.items_purchased, "count")}
-                        </Table.Td>
-                        <Table.Td ta="right" className="pip-tabular">
-                          {ga4CurrencyMismatch
-                            ? "⊘ Withheld"
-                            : formatAnalyticalValue(
-                                row.item_revenue,
-                                "currency",
-                                ga4SummaryQuery.data?.currency_code ??
-                                  catalogCurrency,
-                                true,
-                              )}
-                        </Table.Td>
-                        <Table.Td ta="right">
-                          <Group gap="xs" justify="flex-end" wrap="nowrap">
-                            <Anchor
-                              component={Link}
-                              to={buildHref(
-                                `/products/${row.canonical_product_id}`,
-                              )}
-                              state={pulseReturnState}
-                              size="xs"
-                              fw={600}
-                              style={{ color: linkColor }}
-                            >
-                              Inspect
-                            </Anchor>
-                            <Anchor
-                              component={Link}
-                              to={buildHref("/compare", {
-                                compareMode: "cohort",
-                                compareTarget: row.canonical_product_id,
-                              })}
-                              state={pulseReturnState}
-                              size="xs"
-                              style={{ color: linkColor }}
-                            >
-                              Cohort
-                            </Anchor>
-                          </Group>
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
-                  </Table.Tbody>
-                </Table>
-              </Box>
-            )}
-
-            {activeLens === "ads" && (
-              <Box
-                style={{ overflowX: "auto" }}
-                tabIndex={0}
-                role="region"
-                aria-label="Top Shopping offers by Google Ads spend table"
-              >
-                <Table
-                  miw={620}
-                  striped
-                  highlightOnHover
-                  verticalSpacing="xs"
-                  horizontalSpacing="sm"
-                  aria-label="Top Shopping offers by Google Ads spend"
-                >
-                  <Table.Thead>
-                    <Table.Tr>
-                      <Table.Th>Shopping Offer / Product</Table.Th>
-                      <Table.Th>SKU Attribution</Table.Th>
-                      <Table.Th ta="right">
-                        Spend (
-                        {adsSummaryQuery.data?.currency_code ?? catalogCurrency}
-                        )
-                      </Table.Th>
-                      <Table.Th ta="right">Clicks</Table.Th>
-                      <Table.Th ta="right">ROAS</Table.Th>
-                      <Table.Th ta="right">Next Action</Table.Th>
-                    </Table.Tr>
-                  </Table.Thead>
-                  <Table.Tbody>
-                    {(topAdsOffersQuery.data?.items ?? []).map((row) => (
-                      <Table.Tr
-                        key={`${row.product_item_id}-${row.product_language}-${row.product_feed_label}`}
-                      >
-                        <Table.Td>
-                          <Stack gap={1}>
-                            {row.canonical_product_id ? (
+                    {(topGa4ProductsQuery.data?.items ?? [])
+                      .filter(
+                        (row) =>
+                          row.ga4_items_viewed !== null &&
+                          row.ga4_items_viewed !== undefined,
+                      )
+                      .map((row) => (
+                        <Table.Tr key={row.canonical_product_id}>
+                          <Table.Td>
+                            <Group gap="xs" wrap="nowrap" align="center">
+                              <ProductThumbnail
+                                src={row.primary_thumbnail_url}
+                                size={32}
+                                decorative
+                                testId={`pulse-ga4-thumb-${row.canonical_product_id}`}
+                              />
+                              <Stack gap={1}>
+                                <Anchor
+                                  component={Link}
+                                  to={buildHref(
+                                    `/products/${row.canonical_product_id}`,
+                                  )}
+                                  state={pulseReturnState}
+                                  size="xs"
+                                  fw={600}
+                                  style={{ color: linkColor }}
+                                >
+                                  {decodeHtmlEntities(row.canonical_title)}
+                                </Anchor>
+                                <Text size="xs" c="dimmed" ff="monospace">
+                                  {row.sku ?? `#${row.canonical_product_id}`}
+                                </Text>
+                              </Stack>
+                            </Group>
+                          </Table.Td>
+                          <Table.Td ta="right" className="pip-tabular">
+                            {formatAnalyticalValue(
+                              row.ga4_items_viewed,
+                              "count",
+                            )}
+                          </Table.Td>
+                          <Table.Td ta="right" className="pip-tabular">
+                            {formatAnalyticalValue(
+                              row.ga4_items_added_to_cart,
+                              "count",
+                            )}
+                          </Table.Td>
+                          <Table.Td ta="right" className="pip-tabular">
+                            {formatAnalyticalValue(
+                              row.ga4_items_purchased,
+                              "count",
+                            )}
+                          </Table.Td>
+                          <Table.Td ta="right" className="pip-tabular">
+                            {ga4CurrencyMismatch
+                              ? "⊘ Withheld"
+                              : formatAnalyticalValue(
+                                  row.ga4_item_revenue,
+                                  "currency",
+                                  ga4SummaryQuery.data?.currency_code ??
+                                    catalogCurrency,
+                                  true,
+                                )}
+                          </Table.Td>
+                          <Table.Td ta="right">
+                            <Group gap="xs" justify="flex-end" wrap="nowrap">
                               <Anchor
                                 component={Link}
                                 to={buildHref(
@@ -1158,86 +1121,161 @@ export function StorePulsePage() {
                                 fw={600}
                                 style={{ color: linkColor }}
                               >
-                                {decodeHtmlEntities(
-                                  row.canonical_title || row.product_item_id,
-                                )}
+                                Inspect
                               </Anchor>
-                            ) : (
-                              <Text size="xs" fw={600} ff="monospace">
-                                {row.product_item_id}
-                              </Text>
+                              <Anchor
+                                component={Link}
+                                to={buildHref("/compare", {
+                                  compareMode: "cohort",
+                                  compareTarget: row.canonical_product_id,
+                                })}
+                                state={pulseReturnState}
+                                size="xs"
+                                style={{ color: linkColor }}
+                              >
+                                Cohort
+                              </Anchor>
+                            </Group>
+                          </Table.Td>
+                        </Table.Tr>
+                      ))}
+                  </Table.Tbody>
+                </Table>
+              </Box>
+            )}
+
+            {activeLens === "ads" && (
+              <Box
+                style={{ overflowX: "auto" }}
+                tabIndex={0}
+                role="region"
+                aria-label="Top canonical products by Google Ads Shopping spend table"
+              >
+                <Table
+                  miw={620}
+                  striped
+                  highlightOnHover
+                  verticalSpacing="xs"
+                  horizontalSpacing="sm"
+                  aria-label="Top canonical products by Google Ads Shopping spend"
+                >
+                  <Table.Thead>
+                    <Table.Tr>
+                      <Table.Th>Product</Table.Th>
+                      <Table.Th>Stock</Table.Th>
+                      <Table.Th ta="right">
+                        Spend (
+                        {adsSummaryQuery.data?.currency_code ?? catalogCurrency}
+                        )
+                      </Table.Th>
+                      <Table.Th ta="right">Clicks</Table.Th>
+                      <Table.Th ta="right">
+                        Conv. Value (
+                        {adsSummaryQuery.data?.currency_code ?? catalogCurrency}
+                        )
+                      </Table.Th>
+                      <Table.Th ta="right">ROAS</Table.Th>
+                      <Table.Th ta="right">Next Action</Table.Th>
+                    </Table.Tr>
+                  </Table.Thead>
+                  <Table.Tbody>
+                    {(topAdsProductsQuery.data?.items ?? [])
+                      .filter(
+                        (row) =>
+                          row.ads_cost !== null && row.ads_cost !== undefined,
+                      )
+                      .map((row) => (
+                        <Table.Tr key={row.canonical_product_id}>
+                          <Table.Td>
+                            <Group gap="xs" wrap="nowrap" align="center">
+                              <ProductThumbnail
+                                src={row.primary_thumbnail_url}
+                                size={32}
+                                decorative
+                                testId={`pulse-ads-thumb-${row.canonical_product_id}`}
+                              />
+                              <Stack gap={1}>
+                                <Anchor
+                                  component={Link}
+                                  to={buildHref(
+                                    `/products/${row.canonical_product_id}`,
+                                  )}
+                                  state={pulseReturnState}
+                                  size="xs"
+                                  fw={600}
+                                  style={{ color: linkColor }}
+                                >
+                                  {decodeHtmlEntities(row.canonical_title)}
+                                </Anchor>
+                                <Text size="xs" c="dimmed" ff="monospace">
+                                  {row.sku ?? `#${row.canonical_product_id}`}
+                                </Text>
+                              </Stack>
+                            </Group>
+                          </Table.Td>
+                          <Table.Td>
+                            <SemanticPill
+                              tone={getStockStatusTone(row.stock_status)}
+                            >
+                              {formatStockStatusLabel(row.stock_status)}
+                            </SemanticPill>
+                          </Table.Td>
+                          <Table.Td ta="right" className="pip-tabular">
+                            {formatAnalyticalValue(
+                              row.ads_cost,
+                              "currency",
+                              adsSummaryQuery.data?.currency_code ??
+                                catalogCurrency,
+                              true,
                             )}
-                            <Text size="xs" c="dimmed" ff="monospace">
-                              {row.product_item_id}
-                            </Text>
-                          </Stack>
-                        </Table.Td>
-                        <Table.Td>
-                          <SemanticPill
-                            tone={
-                              row.match_status === "matched"
-                                ? "ok"
-                                : row.match_status === "ambiguous"
-                                  ? "warn"
-                                  : "neutral"
-                            }
-                          >
-                            {row.match_status === "matched"
-                              ? "Matched SKU"
-                              : row.match_status === "ambiguous"
-                                ? "Ambiguous SKU"
-                                : "Unmatched Offer"}
-                          </SemanticPill>
-                        </Table.Td>
-                        <Table.Td ta="right" className="pip-tabular">
-                          {formatAnalyticalValue(
-                            row.cost_eur,
-                            "currency",
-                            adsSummaryQuery.data?.currency_code ??
-                              catalogCurrency,
-                            true,
-                          )}
-                        </Table.Td>
-                        <Table.Td ta="right" className="pip-tabular">
-                          {formatAnalyticalValue(row.clicks, "count")}
-                        </Table.Td>
-                        <Table.Td ta="right" className="pip-tabular">
-                          {row.roas !== null
-                            ? `${Number(row.roas).toFixed(2)}x`
-                            : "—"}
-                        </Table.Td>
-                        <Table.Td ta="right">
-                          {row.canonical_product_id ? (
-                            <Anchor
-                              component={Link}
-                              to={buildHref(
-                                `/products/${row.canonical_product_id}`,
-                              )}
-                              state={pulseReturnState}
-                              size="xs"
-                              fw={600}
-                              style={{ color: linkColor }}
-                            >
-                              Inspect
-                            </Anchor>
-                          ) : (
-                            <Anchor
-                              component={Link}
-                              to={buildHref("/products", {
-                                q: row.product_item_id,
-                                page: 1,
-                              })}
-                              state={pulseReturnState}
-                              size="xs"
-                              fw={600}
-                              style={{ color: linkColor }}
-                            >
-                              Search &lsquo;{row.product_item_id}&rsquo;
-                            </Anchor>
-                          )}
-                        </Table.Td>
-                      </Table.Tr>
-                    ))}
+                          </Table.Td>
+                          <Table.Td ta="right" className="pip-tabular">
+                            {formatAnalyticalValue(row.ads_clicks, "count")}
+                          </Table.Td>
+                          <Table.Td ta="right" className="pip-tabular">
+                            {formatAnalyticalValue(
+                              row.ads_conversion_value,
+                              "currency",
+                              adsSummaryQuery.data?.currency_code ??
+                                catalogCurrency,
+                              true,
+                            )}
+                          </Table.Td>
+                          <Table.Td ta="right" className="pip-tabular">
+                            {row.ads_roas !== null && row.ads_roas !== undefined
+                              ? formatAnalyticalValue(row.ads_roas, "roas")
+                              : "—"}
+                          </Table.Td>
+                          <Table.Td ta="right">
+                            <Group gap="xs" justify="flex-end" wrap="nowrap">
+                              <Anchor
+                                component={Link}
+                                to={buildHref(
+                                  `/products/${row.canonical_product_id}`,
+                                )}
+                                state={pulseReturnState}
+                                size="xs"
+                                fw={600}
+                                style={{ color: linkColor }}
+                              >
+                                Inspect
+                              </Anchor>
+                              <Anchor
+                                component={Link}
+                                to={buildHref("/compare", {
+                                  compareMode: "cohort",
+                                  compareTarget: row.canonical_product_id,
+                                })}
+                                state={pulseReturnState}
+                                size="xs"
+                                style={{ color: linkColor }}
+                              >
+                                Cohort
+                              </Anchor>
+                            </Group>
+                          </Table.Td>
+                        </Table.Tr>
+                      ))}
                   </Table.Tbody>
                 </Table>
               </Box>

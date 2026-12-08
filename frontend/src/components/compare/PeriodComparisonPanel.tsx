@@ -16,6 +16,7 @@ import { Link } from "react-router";
 import type {
   MetricRegistryEntry,
   PeriodComparisonResponse,
+  UnifiedProductDetail,
   UnifiedProductListItem,
 } from "../../api/intelligence";
 import { decodeHtmlEntities } from "../../domain/analyticalFormat";
@@ -34,6 +35,8 @@ import {
   MetricValue,
 } from "../analytical/MetricValue";
 import { SemanticPill } from "../analytical/SemanticPill";
+import { ProductThumbnail } from "../products/ProductThumbnail";
+import type { PriceTaxBasis } from "../../domain/priceTaxBasis";
 import { CompareProductPicker } from "./CompareProductPicker";
 
 const LazyCompareVisualCharts = lazy(() => import("./CompareVisualCharts"));
@@ -44,6 +47,7 @@ export interface PeriodComparisonPanelProps {
   dateFrom: string;
   dateTo: string;
   targetId: number | null;
+  targetDetail?: UnifiedProductDetail | undefined;
   data: PeriodComparisonResponse | undefined;
   visibleDefinitions: MetricRegistryEntry[];
   isLoading: boolean;
@@ -55,6 +59,7 @@ export interface PeriodComparisonPanelProps {
   onClearTarget: () => void;
   onRetry: () => void;
   onInspectProvenance: (payload: MetricProvenancePayload) => void;
+  priceTaxBasis?: PriceTaxBasis | null;
 }
 
 export function PeriodComparisonPanel({
@@ -63,6 +68,7 @@ export function PeriodComparisonPanel({
   dateFrom,
   dateTo,
   targetId,
+  targetDetail,
   data,
   visibleDefinitions,
   isLoading,
@@ -74,6 +80,7 @@ export function PeriodComparisonPanel({
   onClearTarget,
   onRetry,
   onInspectProvenance,
+  priceTaxBasis,
 }: PeriodComparisonPanelProps) {
   const [showPicker, setShowPicker] = useState(false);
   const scheme = useComputedColorScheme("light", {
@@ -181,31 +188,41 @@ export function PeriodComparisonPanel({
             wrap="wrap"
             gap="xs"
           >
-            <Stack gap={2}>
-              <Group gap="xs" wrap="wrap">
-                <Anchor
-                  component={Link}
-                  to={buildDetailHref(entry.canonical_product_id)}
-                  state={{ returnTo, returnLabel: "Period Comparison" }}
-                  size="sm"
-                  fw={700}
-                  style={{ color: linkColor }}
-                >
-                  {decodedTitle}
-                </Anchor>
-                <SemanticPill tone="accent">
-                  {data.period_days}-day equal-duration comparison (max{" "}
-                  {MAX_COMPARISON_WINDOW_DAYS}d)
-                </SemanticPill>
-              </Group>
-              <Text size="xs" ff="monospace" c="dimmed">
-                {entry.sku ?? "NO-SKU"} · #{entry.external_id} ·{" "}
-                {entry.source_code}
-                {entry.scope_kind === "source_product"
-                  ? " · Single member scope"
-                  : " · Canonical scope"}
-              </Text>
-            </Stack>
+            <Group gap="sm" wrap="nowrap" align="flex-start">
+              <ProductThumbnail
+                src={
+                  targetDetail?.selected_member.primary_thumbnail_url ?? null
+                }
+                size={44}
+                decorative
+                testId={`period-target-thumb-${entry.canonical_product_id}`}
+              />
+              <Stack gap={2}>
+                <Group gap="xs" wrap="wrap">
+                  <Anchor
+                    component={Link}
+                    to={buildDetailHref(entry.canonical_product_id)}
+                    state={{ returnTo, returnLabel: "Period Comparison" }}
+                    size="sm"
+                    fw={700}
+                    style={{ color: linkColor }}
+                  >
+                    {decodedTitle}
+                  </Anchor>
+                  <SemanticPill tone="accent">
+                    {data.period_days}-day equal-duration comparison (max{" "}
+                    {MAX_COMPARISON_WINDOW_DAYS}d)
+                  </SemanticPill>
+                </Group>
+                <Text size="xs" ff="monospace" c="dimmed">
+                  {entry.sku ?? "NO-SKU"} · #{entry.external_id} ·{" "}
+                  {entry.source_code}
+                  {entry.scope_kind === "source_product"
+                    ? " · Single member scope"
+                    : " · Canonical scope"}
+                </Text>
+              </Stack>
+            </Group>
 
             <Button
               size="compact-xs"
@@ -275,7 +292,11 @@ export function PeriodComparisonPanel({
                   entry.currency,
                   data.current_quality,
                 );
-                const rowUnit = formatMetricRowUnitLabel(def, metricCurrency);
+                const rowUnit = formatMetricRowUnitLabel(
+                  def,
+                  metricCurrency,
+                  priceTaxBasis,
+                );
                 const groupMeta = METRIC_SOURCE_GROUP_META[def.source_system];
 
                 const prevCell = evaluateComparisonSliceMetric({

@@ -444,14 +444,18 @@ class AdsQueryService:
         limitations = [
             "Primary Google Ads conversions use Data-Driven Attribution (e.g. RDG - Purchase) "
             "and must not be merged with GA4 items_purchased or WooCommerce revenue.",
-            "shopping_performance_view omits Search campaigns and non-product ad placements; "
-            "product impressions reflect per-tile carousel views and exceed campaign impressions.",
+            "shopping_performance_view reflects Shopping product offer facts and omits Search "
+            "campaigns and other campaign spend not represented in Shopping offer facts; "
+            "product impressions reflect per-tile carousel views and may exceed campaign "
+            "impressions.",
         ]
         if unmatched_ids or ambiguous_ids or blank_rows:
+            sources_label = ", ".join(account.eligible_source_codes) or "configured sources"
+            ambiguous_detail = f" ({', '.join(sorted(ambiguous_ids))})" if ambiguous_ids else ""
             limitations.append(
-                f"Identity limitations against {list(account.eligible_source_codes)}: "
-                f"{len(unmatched_ids)} unmatched SKUs, {len(ambiguous_ids)} ambiguous SKUs "
-                f"{sorted(ambiguous_ids)}, {blank_rows} blank-ID rows excluded from "
+                f"Identity limitations against {sources_label}: "
+                f"{len(unmatched_ids)} unmatched SKUs, {len(ambiguous_ids)} ambiguous SKUs"
+                f"{ambiguous_detail}, {blank_rows} blank-ID rows excluded from "
                 "catalog attribution."
             )
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date
 from typing import Literal
@@ -11,6 +12,12 @@ from product_intelligence.application.intelligence_coordinator import (
 )
 from product_intelligence.domain.auth import AnalyticalAuthorizationError, PrincipalContext
 from product_intelligence.domain.comparison import METRIC_REGISTRY, METRIC_REGISTRY_BY_ID
+from product_intelligence.domain.explorer_filters import (
+    VALID_ASSORTMENT_SCOPES,
+    AssortmentScope,
+    ExplorerMetricFilter,
+    parse_and_validate_explorer_filters,
+)
 from product_intelligence.domain.gsc import GscValidationError
 from product_intelligence.domain.intelligence import (
     CohortComparisonResult,
@@ -42,10 +49,19 @@ IntelligenceSortField = Literal[
     "gsc_impressions",
     "gsc_ctr",
     "gsc_position",
+    "ga4_items_viewed",
+    "ga4_items_added_to_cart",
+    "ga4_items_purchased",
+    "ga4_item_revenue",
+    "ads_impressions",
     "ads_cost",
     "ads_clicks",
     "ads_conversions",
     "ads_conversion_value",
+    "ads_roas",
+    "ads_cpc",
+    "ads_ctr",
+    "stock_quantity",
     "title",
     "price",
 ]
@@ -227,6 +243,8 @@ class UnifiedIntelligenceService:
         external_category_id: str | None = None,
         status: str | None = None,
         stock_status: str | None = None,
+        assortment_scope: AssortmentScope = "all_catalogue",
+        metric_filters: Sequence[str] | Sequence[ExplorerMetricFilter] | None = None,
         sort_by: IntelligenceSortField = "gsc_clicks",
         sort_dir: SortDirection = "desc",
         page: int = 1,
@@ -244,6 +262,12 @@ class UnifiedIntelligenceService:
         )
         if page < 1 or page_size < 1 or page_size > 100:
             raise GscValidationError("Invalid pagination parameters.")
+        if assortment_scope not in VALID_ASSORTMENT_SCOPES:
+            raise GscValidationError(
+                f"Unsupported assortment_scope '{assortment_scope}'. "
+                "Expected one of: all_catalogue, in_stock_now, observed_in_period."
+            )
+        validated_filters = parse_and_validate_explorer_filters(metric_filters)
         resolved_gsc, resolved_ga4, resolved_ads = await self._resolve_and_authorize_scope(
             caller=caller,
             source_code=source_code,
@@ -263,6 +287,8 @@ class UnifiedIntelligenceService:
             external_category_id=external_category_id,
             status=status,
             stock_status=stock_status,
+            assortment_scope=assortment_scope,
+            metric_filters=validated_filters,
             sort_by=sort_by,
             sort_dir=sort_dir,
             page=page,

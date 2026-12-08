@@ -117,18 +117,71 @@ async function buildApiError(
   });
 }
 
+export type UnauthorizedListener = (path: string) => void;
+
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+let currentAuthContextEpoch = 0;
+
+/**
+ * Advances the authorization-context epoch whenever the active principal,
+ * scope fingerprint, or session boundary changes. Delayed HTTP 401 responses
+ * started in an outgoing epoch are ignored so they cannot expire or disturb
+ * a newly authenticated valid context.
+ */
+export function advanceAuthContextEpoch(): number {
+  currentAuthContextEpoch += 1;
+  return currentAuthContextEpoch;
+}
+
+/**
+ * Subscribe to mid-session HTTP 401 responses from non-auth API endpoints.
+ * HTTP 403 (resource-specific scope error) is intentionally NOT reported here.
+ */
+export function registerUnauthorizedListener(
+  listener: UnauthorizedListener,
+): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function notifyUnauthorizedIfNeeded(
+  path: string,
+  status: number,
+  requestEpoch: number,
+): void {
+  if (status !== 401) return;
+  if (path.startsWith("/api/v1/auth/")) return;
+  if (requestEpoch !== currentAuthContextEpoch) return;
+  for (const listener of unauthorizedListeners) {
+    try {
+      listener(path);
+    } catch {
+      // Keep API error propagation deterministic even if a listener throws.
+    }
+  }
+}
+
 export async function apiGet<T>(
   path: string,
-  options?: { signal?: AbortSignal; acceptStatuses?: number[] },
+  options?: {
+    signal?: AbortSignal;
+    acceptStatuses?: number[];
+    cache?: RequestCache;
+  },
 ): Promise<{ status: number; data: T }> {
+  const requestEpoch = currentAuthContextEpoch;
   const response = await fetch(path, {
     method: "GET",
     headers: { Accept: "application/json" },
     signal: options?.signal,
+    cache: options?.cache,
   });
 
   const accepted = options?.acceptStatuses ?? [];
   if (!response.ok && !accepted.includes(response.status)) {
+    notifyUnauthorizedIfNeeded(path, response.status, requestEpoch);
     throw await buildApiError(path, response);
   }
 
@@ -139,13 +192,19 @@ export async function apiGet<T>(
 export async function apiPost<TResponse, TBody = unknown>(
   path: string,
   body: TBody,
-  options?: { signal?: AbortSignal; acceptStatuses?: number[] },
+  options?: {
+    signal?: AbortSignal;
+    acceptStatuses?: number[];
+    headers?: Record<string, string>;
+  },
 ): Promise<{ status: number; data: TResponse }> {
+  const requestEpoch = currentAuthContextEpoch;
   const response = await fetch(path, {
     method: "POST",
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
+      ...options?.headers,
     },
     body: JSON.stringify(body),
     signal: options?.signal,
@@ -153,6 +212,7 @@ export async function apiPost<TResponse, TBody = unknown>(
 
   const accepted = options?.acceptStatuses ?? [];
   if (!response.ok && !accepted.includes(response.status)) {
+    notifyUnauthorizedIfNeeded(path, response.status, requestEpoch);
     throw await buildApiError(path, response);
   }
 

@@ -27,6 +27,7 @@ import type {
 } from "../../api/intelligence";
 import {
   categoryOptionKey,
+  findDuplicateCategoryNames,
   formatCategoryOptionLabel,
 } from "../../api/intelligence";
 import {
@@ -43,11 +44,13 @@ import {
 } from "../../domain/comparisonPresentation";
 import type { TranslatedApiError } from "../../query/errorTranslation";
 import { AnalyticalState } from "../analytical/AnalyticalState";
+import { ProductThumbnail } from "../products/ProductThumbnail";
 import {
   type MetricProvenancePayload,
   MetricValue,
 } from "../analytical/MetricValue";
 import { SemanticPill } from "../analytical/SemanticPill";
+import type { PriceTaxBasis } from "../../domain/priceTaxBasis";
 import { CompareProductPicker } from "./CompareProductPicker";
 
 const MONETARY_GA4 = new Set(["ga4_item_revenue"]);
@@ -177,6 +180,7 @@ export interface CohortBenchmarkPanelProps {
   onExcludeTargetChange: (exclude: boolean) => void;
   onRetry: () => void;
   onInspectProvenance: (payload: MetricProvenancePayload) => void;
+  priceTaxBasis?: PriceTaxBasis | null;
 }
 
 export function CohortBenchmarkPanel({
@@ -204,6 +208,7 @@ export function CohortBenchmarkPanel({
   onExcludeTargetChange,
   onRetry,
   onInspectProvenance,
+  priceTaxBasis,
 }: CohortBenchmarkPanelProps) {
   const [showPicker, setShowPicker] = useState(false);
   const scheme = useComputedColorScheme("light", {
@@ -343,34 +348,44 @@ export function CohortBenchmarkPanel({
             wrap="wrap"
             gap="xs"
           >
-            <Stack gap={2}>
-              <Group gap="xs" wrap="wrap">
-                <Anchor
-                  component={Link}
-                  to={buildDetailHref(targetId)}
-                  state={{ returnTo, returnLabel: "Cohort Benchmark" }}
-                  size="sm"
-                  fw={700}
-                  style={{ color: linkColor }}
-                >
-                  {targetTitle}
-                </Anchor>
-                {data && (
-                  <SemanticPill tone="accent">
-                    {data.cohort_selection.eligible_cohort_size} eligible{" "}
-                    {data.cohort_selection.eligible_cohort_size === 1
-                      ? "peer"
-                      : "peers"}
-                  </SemanticPill>
-                )}
-              </Group>
-              <Text size="xs" ff="monospace" c="dimmed">
-                Target Canonical #{targetId} · {sourceCode}
-                {data?.cohort_selection.selected_category
-                  ? ` · Category: ${decodeHtmlEntities(data.cohort_selection.selected_category)}`
-                  : ""}
-              </Text>
-            </Stack>
+            <Group gap="sm" wrap="nowrap" align="flex-start">
+              <ProductThumbnail
+                src={
+                  targetDetail?.selected_member.primary_thumbnail_url ?? null
+                }
+                size={44}
+                decorative
+                testId={`cohort-target-thumb-${targetId}`}
+              />
+              <Stack gap={2}>
+                <Group gap="xs" wrap="wrap">
+                  <Anchor
+                    component={Link}
+                    to={buildDetailHref(targetId)}
+                    state={{ returnTo, returnLabel: "Cohort Benchmark" }}
+                    size="sm"
+                    fw={700}
+                    style={{ color: linkColor }}
+                  >
+                    {targetTitle}
+                  </Anchor>
+                  {data && (
+                    <SemanticPill tone="accent">
+                      {data.cohort_selection.eligible_cohort_size} eligible{" "}
+                      {data.cohort_selection.eligible_cohort_size === 1
+                        ? "peer"
+                        : "peers"}
+                    </SemanticPill>
+                  )}
+                </Group>
+                <Text size="xs" ff="monospace" c="dimmed">
+                  Target Canonical #{targetId} · {sourceCode}
+                  {data?.cohort_selection.selected_category
+                    ? ` · Category: ${decodeHtmlEntities(data.cohort_selection.selected_category)}`
+                    : ""}
+                </Text>
+              </Stack>
+            </Group>
 
             <Button
               size="compact-xs"
@@ -414,10 +429,15 @@ export function CohortBenchmarkPanel({
                   w={280}
                   value={selectedCategoryKey}
                   onChange={onCategoryChange}
-                  data={targetCategoryOptions.map((opt) => ({
-                    value: categoryOptionKey(opt),
-                    label: formatCategoryOptionLabel(opt),
-                  }))}
+                  data={(() => {
+                    const dupNames = findDuplicateCategoryNames(
+                      targetCategoryOptions,
+                    );
+                    return targetCategoryOptions.map((opt) => ({
+                      value: categoryOptionKey(opt),
+                      label: formatCategoryOptionLabel(opt, dupNames),
+                    }));
+                  })()}
                 />
               )}
 
@@ -541,6 +561,7 @@ export function CohortBenchmarkPanel({
                       const rowUnit = formatMetricRowUnitLabel(
                         def,
                         ev.currency,
+                        priceTaxBasis,
                       );
                       const groupMeta =
                         METRIC_SOURCE_GROUP_META[def.source_system];

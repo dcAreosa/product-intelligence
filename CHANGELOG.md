@@ -3,9 +3,39 @@
 All notable public application changes to **Product Intelligence Platform (PIP)** are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-Historical MVP baseline `v0.1.0-mvp` is preserved as the initial public release.
+Historical baseline `v0.1.0-mvp` is preserved as the initial public release.
 
-## [0.2.0] - Unreleased (Release Candidate)
+## [0.3.0] - Unreleased (Release Candidate)
+
+Complete set of accepted generic application capabilities validated since `v0.2.0` (including expanded Product Explorer and Data Stewardship workflows, coverage-aware reporting windows, automated single-worker synchronization, generic OIDC BFF sessions, and portable deployment packaging).
+
+### Added
+
+- **Automated synchronization, scheduler, dedicated worker & Data Sources workspace (Migrations `0016_sync_state_and_jobs`, `0017_sync_worker_runtime`; `ADR 0012`):**
+  - Added `sync_dataset_states`, `sync_jobs`, and `sync_worker_runtime` tables with publication-level execution fencing, advisory locks, DST/timezone-aware scheduling, outage catch-up, and gap recovery.
+  - Added dedicated `sync-worker` CLI process plus `sync-bootstrap`, `sync-status`, `sync-plan`, `sync-enqueue`, and read/enqueue HTTP endpoints (`GET /api/v1/sync/status`, `GET /api/v1/sync/jobs`, policy-bounded `POST /api/v1/sync/trigger`, `POST /api/v1/sync/trigger-all`) guarded by default-deny `can_trigger_sync` authorization (non-escalating for AI Analyst and MCP).
+  - Added `/data-sources` React workspace (`DataSourcesPage`) with live worker heartbeat visibility, dataset health/schedule cards, paginated job history, and operator trigger controls.
+- **Generic OIDC authentication, server-side sessions & Analyst/Operator authorization (Migration `0018_auth_sessions`; `ADR 0013`):**
+  - Added `AUTH_MODE=oidc_session` BFF in FastAPI (`GET /api/v1/auth/{login,callback,me}`, CSRF-guarded `POST /api/v1/auth/logout`) with Authorization Code + PKCE `S256`, `state`/`nonce` validation, JWKS rotation, opaque server-side PostgreSQL sessions (`auth_oidc_flows`, `auth_sessions`), default-deny `OIDC_ACCESS_ASSIGNMENTS_JSON` scopes, and CLI session management (`revoke-user-sessions`, `purge-auth-sessions`).
+  - Added React `AuthProvider`, accessible `AuthBoundaryScreens`, authorization-context-scoped `QueryClient` isolation, cross-tab revalidation, and header identity/sign-out controls. *(Locally verified with RS256 and HTTPS; production shared cloud HTTPS and live Microsoft Entra ID acceptance remain pending.)*
+- **Portable operational deployment (`deploy/ops/`):**
+  - Added host-independent `deploy/ops/pip-ops.sh`, `INSTALL.md`, `.env.ops.example`, `docker-compose.ops.yml`, `docker-compose.shared-oidc.yml`, Nginx templates (`trusted_loopback` and `shared_oidc`), revision-pinned `package-release` / `verify-manifest`, restore-verified backups, retention pruning, and automated portability tests (`test_portable_deployment_ops.py`).
+- **Expanded Product Explorer, catalog metadata & Data Stewardship (Migration `0015_category_hierarchy_and_source_price_tax_basis`):**
+  - Added server-side sorting across all 19 governed fields (`18` numeric metrics + `title`), assortment scopes, composable AND metric filters, and 6 URL-backed commercial workflow presets.
+  - Added WooCommerce category hierarchy resolution (`sync-woocommerce-metadata`), verified catalog price tax basis (`Excl. tax` / `Incl. tax` / `Tax unspecified`), allowlisted WooCommerce payload minimization (`sanitize-woocommerce-payloads`), and automated WooCommerce/WPML REST localization (`sync-localization-rest`).
+  - Expanded `/stewardship` into a 4-tab read-only workspace adding intra-store identity diagnostics (`GET /api/v1/stewardship/intra-store-issues`), cross-channel attribution quality (`GET /api/v1/stewardship/attribution-quality`), and scoped reconciliation decision history (`GET /api/v1/reconciliation/decisions`).
+- **Coverage-aware default reporting windows:**
+  - Extended `GET /api/v1/intelligence/context` with processed ingestion coverage metadata (`reporting_timezone`, `coverage_start_date`, `coverage_end_date`, `coverage_intervals`, `max_observed_fact_date`, `last_succeeded_import_at`).
+  - Aligned default 28-day reporting windows and relative presets (`7d`/`14d`/`28d`/`90d`) to common processed source coverage before issuing analytical queries, with compact partial/stale-source indicators and separated observed-fact vs. processed-coverage provenance.
+
+### Improved
+
+- **Analytical reader performance & concurrency:**
+  - Hardened SQL-native GSC/GA4 aggregations, $O(1)$ GA4 candidate indexing, content-digest `READ COMMITTED` GSC lookup caching, and configurable multi-worker Uvicorn concurrency (`WEB_CONCURRENCY`).
+- **API & contract parity:**
+  - Expanded OpenAPI v1 to `43` endpoints across `12` routers and `26` application tables (`18` Alembic migrations) with zero OpenAPI/TypeScript/migration drift.
+
+## [0.2.0] - 2026-12-01
 
 Complete set of accepted public application improvements since `v0.1.0-mvp` (incorporating PR `#1` CI/workflow stabilization and the Product Imagery Phase 1 & Phase 2 workstreams).
 

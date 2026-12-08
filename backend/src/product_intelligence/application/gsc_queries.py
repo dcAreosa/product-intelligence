@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -13,16 +12,15 @@ from product_intelligence.domain.auth import AnalyticalAuthorizationError, Princ
 from product_intelligence.domain.gsc import (
     ACTIVE_GSC_REPORT_DEFINITION,
     GSC_SEARCH_TYPE_WEB,
-    GscFactRecord,
     GscImportRunView,
     GscNotFoundError,
     GscPropertyConfig,
     GscPropertyView,
     GscQueryRepository,
+    GscUrlAggregateRow,
     GscUrlClassification,
     GscUrlResolution,
     GscValidationError,
-    build_gsc_lookup_index,
     compute_ctr,
     compute_weighted_position,
     resolve_gsc_page_url,
@@ -224,14 +222,22 @@ class GscQueryService:
         principal: PrincipalContext | None = None,
     ) -> GscSummaryView:
         """Compute reported GSC row totals, 5-bucket coverage, and daily trend."""
-        prop, facts, resolutions = await self._load_and_resolve(
+        prop, url_aggs, resolutions = await self._load_url_aggregates_and_resolve(
             property_code=property_code,
             date_from=date_from,
             date_to=date_to,
             principal=principal,
         )
+        daily_aggs = await self._repository.list_daily_aggregates_for_window(
+            property_code=property_code,
+            report_definition=ACTIVE_GSC_REPORT_DEFINITION,
+            search_type=GSC_SEARCH_TYPE_WEB,
+            date_from=date_from,
+            date_to=date_to,
+        )
         runs = await self._repository.list_import_runs(property_code=property_code, limit=5)
 
+        total_rows = 0
         total_clicks = 0
         total_impressions = 0
         total_pos_impr = Decimal("0")
@@ -270,34 +276,21 @@ class GscQueryService:
             },
         }
 
-        daily_data: dict[date, dict[str, object]] = defaultdict(
-            lambda: {"urls": set(), "rows": 0, "clicks": 0, "impr": 0, "pos": Decimal("0")}
-        )
-        latest_data_date: date | None = None
-
-        for fact in facts:
-            res = resolutions[fact.raw_page_url]
-            total_clicks += fact.clicks
-            total_impressions += fact.impressions
-            total_pos_impr += fact.position_impressions_sum
-            raw_urls.add(fact.raw_page_url)
-            norm_paths.add(fact.normalized_path)
-            if latest_data_date is None or fact.report_date > latest_data_date:
-                latest_data_date = fact.report_date
+        for agg in url_aggs:
+            res = resolutions[agg.raw_page_url]
+            total_rows += agg.observation_rows
+            total_clicks += agg.clicks
+            total_impressions += agg.impressions
+            total_pos_impr += agg.position_impressions_sum
+            raw_urls.add(agg.raw_page_url)
+            norm_paths.add(agg.normalized_path)
 
             b = bucket_data[res.classification]
-            cast_set(b["urls"]).add(fact.raw_page_url)
-            b["rows"] = int(b["rows"]) + 1  # type: ignore[arg-type]
-            b["clicks"] = int(b["clicks"]) + fact.clicks  # type: ignore[arg-type]
-            b["impr"] = int(b["impr"]) + fact.impressions  # type: ignore[arg-type]
-            b["pos"] = Decimal(str(b["pos"])) + fact.position_impressions_sum
-
-            d = daily_data[fact.report_date]
-            cast_set(d["urls"]).add(fact.raw_page_url)
-            d["rows"] = int(d["rows"]) + 1  # type: ignore[arg-type]
-            d["clicks"] = int(d["clicks"]) + fact.clicks  # type: ignore[arg-type]
-            d["impr"] = int(d["impr"]) + fact.impressions  # type: ignore[arg-type]
-            d["pos"] = Decimal(str(d["pos"])) + fact.position_impressions_sum
+            cast_set(b["urls"]).add(agg.raw_page_url)
+            b["rows"] = int(b["rows"]) + agg.observation_rows  # type: ignore[arg-type]
+            b["clicks"] = int(b["clicks"]) + agg.clicks  # type: ignore[arg-type]
+            b["impr"] = int(b["impr"]) + agg.impressions  # type: ignore[arg-type]
+            b["pos"] = Decimal(str(b["pos"])) + agg.position_impressions_sum
 
         breakdown: list[GscBucketTotals] = []
         for cls_name in (
@@ -330,19 +323,17 @@ class GscQueryService:
         matched_bucket = breakdown[0]
         trend = tuple(
             GscDailyMetricPoint(
-                report_date=d_key,
-                observation_rows=int(d_val["rows"]),  # type: ignore[arg-type]
-                distinct_urls=len(cast_set(d_val["urls"])),
-                clicks=int(d_val["clicks"]),  # type: ignore[arg-type]
-                impressions=int(d_val["impr"]),  # type: ignore[arg-type]
-                ctr=compute_ctr(int(d_val["clicks"]), int(d_val["impr"])),  # type: ignore[arg-type]
-                avg_position=compute_weighted_position(
-                    Decimal(str(d_val["pos"])),
-                    int(d_val["impr"]),  # type: ignore[arg-type]
-                ),
+                report_date=d.report_date,
+                observation_rows=d.observation_rows,
+                distinct_urls=d.distinct_urls,
+                clicks=d.clicks,
+                impressions=d.impressions,
+                ctr=compute_ctr(d.clicks, d.impressions),
+                avg_position=compute_weighted_position(d.position_impressions_sum, d.impressions),
             )
-            for d_key, d_val in sorted(daily_data.items())
+            for d in daily_aggs
         )
+        latest_data_date = daily_aggs[-1].report_date if daily_aggs else None
 
         succeeded_runs = [r for r in runs if r.status == "succeeded"]
         latest_run = succeeded_runs[0] if succeeded_runs else None
@@ -359,7 +350,7 @@ class GscQueryService:
             search_type=prop.search_type,
             date_from=date_from,
             date_to=date_to,
-            total_observation_rows=len(facts),
+            total_observation_rows=total_rows,
             distinct_raw_urls=len(raw_urls),
             distinct_normalized_paths=len(norm_paths),
             total_clicks=total_clicks,
@@ -404,7 +395,7 @@ class GscQueryService:
         principal: PrincipalContext | None = None,
     ) -> GscProductPerformancePage:
         """Return canonical-product aggregated organic search performance."""
-        _, facts, resolutions = await self._load_and_resolve(
+        _, url_aggs, resolutions = await self._load_url_aggregates_and_resolve(
             property_code=property_code,
             date_from=date_from,
             date_to=date_to,
@@ -412,8 +403,8 @@ class GscQueryService:
         )
 
         grouped: dict[int, dict[str, object]] = {}
-        for fact in facts:
-            res = resolutions[fact.raw_page_url]
+        for agg in url_aggs:
+            res = resolutions[agg.raw_page_url]
             if res.classification != "matched_product" or res.canonical_product_id is None:
                 continue
             cid = res.canonical_product_id
@@ -442,11 +433,11 @@ class GscQueryService:
                     cast_set(g["fallback_langs"]).add(res.language_code)
                 else:
                     cast_set(g["translated_langs"]).add(res.language_code)
-            cast_set(g["urls"]).add(fact.raw_page_url)
-            g["clicks"] = int(g["clicks"]) + fact.clicks  # type: ignore[arg-type]
-            g["impr"] = int(g["impr"]) + fact.impressions  # type: ignore[arg-type]
-            g["pos"] = Decimal(str(g["pos"])) + fact.position_impressions_sum
-            g["rows"] = int(g["rows"]) + 1  # type: ignore[arg-type]
+            cast_set(g["urls"]).add(agg.raw_page_url)
+            g["clicks"] = int(g["clicks"]) + agg.clicks  # type: ignore[arg-type]
+            g["impr"] = int(g["impr"]) + agg.impressions  # type: ignore[arg-type]
+            g["pos"] = Decimal(str(g["pos"])) + agg.position_impressions_sum
+            g["rows"] = int(g["rows"]) + agg.observation_rows  # type: ignore[arg-type]
 
         rows: list[GscProductPerformanceRow] = []
         search_term = q.strip().lower() if q else ""
@@ -529,7 +520,7 @@ class GscQueryService:
         principal: PrincipalContext | None = None,
     ) -> GscPageObservationPage:
         """Return page-level aggregated GSC observations with attribution status."""
-        _, facts, resolutions = await self._load_and_resolve(
+        _, url_aggs, resolutions = await self._load_url_aggregates_and_resolve(
             property_code=property_code,
             date_from=date_from,
             date_to=date_to,
@@ -537,24 +528,24 @@ class GscQueryService:
         )
 
         grouped: dict[str, dict[str, object]] = {}
-        for fact in facts:
-            res = resolutions[fact.raw_page_url]
+        for agg in url_aggs:
+            res = resolutions[agg.raw_page_url]
             if classification is not None and res.classification != classification:
                 continue
-            if fact.raw_page_url not in grouped:
-                grouped[fact.raw_page_url] = {
-                    "norm": fact.normalized_path,
+            if agg.raw_page_url not in grouped:
+                grouped[agg.raw_page_url] = {
+                    "norm": agg.normalized_path,
                     "res": res,
                     "clicks": 0,
                     "impr": 0,
                     "pos": Decimal("0"),
                     "rows": 0,
                 }
-            g = grouped[fact.raw_page_url]
-            g["clicks"] = int(g["clicks"]) + fact.clicks  # type: ignore[arg-type]
-            g["impr"] = int(g["impr"]) + fact.impressions  # type: ignore[arg-type]
-            g["pos"] = Decimal(str(g["pos"])) + fact.position_impressions_sum
-            g["rows"] = int(g["rows"]) + 1  # type: ignore[arg-type]
+            g = grouped[agg.raw_page_url]
+            g["clicks"] = int(g["clicks"]) + agg.clicks  # type: ignore[arg-type]
+            g["impr"] = int(g["impr"]) + agg.impressions  # type: ignore[arg-type]
+            g["pos"] = Decimal(str(g["pos"])) + agg.position_impressions_sum
+            g["rows"] = int(g["rows"]) + agg.observation_rows  # type: ignore[arg-type]
 
         search_term = q.strip().lower() if q else ""
         items: list[GscPageObservationRow] = []
@@ -620,14 +611,14 @@ class GscQueryService:
             total_pages=total_pages,
         )
 
-    async def _load_and_resolve(
+    async def _load_url_aggregates_and_resolve(
         self,
         *,
         property_code: str,
         date_from: date,
         date_to: date,
         principal: PrincipalContext | None = None,
-    ) -> tuple[GscPropertyConfig, tuple[GscFactRecord, ...], dict[str, GscUrlResolution]]:
+    ) -> tuple[GscPropertyConfig, tuple[GscUrlAggregateRow, ...], dict[str, GscUrlResolution]]:
         caller = self._require_principal(principal)
         caller.require_gsc_property(property_code)
         validate_inclusive_date_window(
@@ -641,35 +632,34 @@ class GscQueryService:
         if prop is None:
             raise GscNotFoundError(f"GSC property '{property_code}' was not found.")
 
-        facts = await self._repository.list_facts_for_window(
+        url_aggs = await self._repository.list_url_aggregates_for_window(
             property_code=property_code,
             report_definition=ACTIVE_GSC_REPORT_DEFINITION,
             search_type=GSC_SEARCH_TYPE_WEB,
             date_from=date_from,
             date_to=date_to,
         )
-        candidates = await self._repository.list_eligible_candidates(prop.eligible_source_codes)
-        aliases = await self._repository.list_url_aliases(prop.eligible_source_codes)
+        if not url_aggs:
+            return prop, (), {}
 
         canonical_hosts = frozenset(h.lower() for h in prop.canonical_hosts)
         allowed_catalog_hosts = canonical_hosts | frozenset(h.lower() for h in prop.snapshot_hosts)
-        direct_by_path, alias_by_path = build_gsc_lookup_index(
-            candidates=candidates,
-            aliases=aliases,
-            allowed_catalog_hosts=allowed_catalog_hosts,
+        direct_by_path, alias_by_path = await self._repository.get_lookup_index(
+            prop.eligible_source_codes,
+            allowed_catalog_hosts,
         )
 
         resolutions: dict[str, GscUrlResolution] = {}
-        for fact in facts:
-            if fact.raw_page_url not in resolutions:
-                resolutions[fact.raw_page_url] = resolve_gsc_page_url(
-                    raw_page_url=fact.raw_page_url,
+        for agg in url_aggs:
+            if agg.raw_page_url not in resolutions:
+                resolutions[agg.raw_page_url] = resolve_gsc_page_url(
+                    raw_page_url=agg.raw_page_url,
                     canonical_hosts=canonical_hosts,
                     direct_by_path=direct_by_path,
                     alias_by_path=alias_by_path,
                 )
 
-        return prop, facts, resolutions
+        return prop, url_aggs, resolutions
 
 
 def cast_set(obj: object) -> set[str]:

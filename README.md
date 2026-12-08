@@ -1,53 +1,58 @@
 # Product Intelligence Platform (PIP)
 
-**Multi-source product intelligence platform for ecommerce** — unifying WooCommerce catalogs, WPML localized URLs, Google Search Console (GSC), Google Analytics 4 (GA4), and Google Ads Shopping analytics on PostgreSQL with deterministic cross-source identity reconciliation and an evidence-first React/TypeScript analytical workspace.
+**Multi-source product intelligence platform for ecommerce** — unifying WooCommerce catalogs, WPML localized URLs, Google Search Console (GSC), Google Analytics 4 (GA4), and Google Ads Shopping analytics on PostgreSQL with deterministic identity reconciliation, coverage-aware reporting windows, automated single-worker synchronization, and generic OIDC session authentication.
 
 - **Project Website:** https://dcareosa.github.io/product-intelligence/
 - **Living Presentation (`es-ES`):** https://dcareosa.github.io/product-intelligence/slides/
-- **Current Public Distribution:** [`v0.2.0`](https://github.com/dcAreosa/product-intelligence/releases/tag/v0.2.0) (initial public release [`v0.1.0-mvp`](https://github.com/dcAreosa/product-intelligence/tree/v0.1.0-mvp) preserved)
+- **Release History:** `v0.3.0` (release candidate) · [`v0.2.0`](https://github.com/dcAreosa/product-intelligence/releases/tag/v0.2.0) · Initial public release [`v0.1.0-mvp`](https://github.com/dcAreosa/product-intelligence/tree/v0.1.0-mvp)
 
 > **Synthetic Demo Notice:** All screenshots, seeded metrics, SKUs, and store records in this repository are **100% synthetic demonstration data** generated offline (`demo_store_eu` / `demo_store_us`). No real commercial data, credentials, or external accounts are required.
-
-> **Distribution Scope:** This repository currently distributes the curated open-source **`v0.2.0`** snapshot (`6` workspaces, `32` OpenAPI v1 endpoints, `21` PostgreSQL tables, `14` migrations). Subsequent capabilities validated in active development are clearly separated under [Development Maturity](#development-maturity).
 
 ---
 
 ## Product Purpose & Analytical Contracts
 
-Ecommerce teams normally investigate products across disconnected tools—storefront catalogs (WooCommerce + WPML), Search Console, GA4, and Google Ads—each with different grains, currencies, timezones, and identifier conventions. Naive dashboards silently coerce missing data to zero, mix incompatible properties or currencies, double-count colliding SKUs, or invent cross-grain conversion rates.
+Ecommerce teams typically inspect products across disconnected tools—storefront catalogs (WooCommerce + WPML), Search Console, GA4, and Google Ads—each operating at a different grain, timezone, currency, and identifier convention. Naive dashboards silently coerce missing data to zero, mix incompatible properties or currencies, double-count colliding SKUs, or invent cross-grain conversion rates.
 
 PIP enforces domain-level contracts across every workspace and API response:
 - **Deterministic identity & explicit ambiguity:** Storefront listings (`source_products`) stay separate from canonical cross-store products (`canonical_products`). Colliding SKUs (e.g., `SSD`) withhold attribution explicitly rather than guessing (`ADR 0002`, `ADR 0003`, `ADR 0008`).
 - **Strict grain & currency isolation:** Point-in-time catalog snapshots, page/day GSC URLs, item/day GA4 events, and Ads Shopping SKU vs. residual campaign spend are never blended across stores, properties, or currencies (`ADR 0004`, `ADR 0005`).
 - **Seven explicit metric states:** Every analytical metric resolves to one of seven `AiMetricStatus` states—`observed`, `observed_zero`, `not_observed`, `ambiguous_identity`, `withheld`, `incompatible`, or `insufficient_evidence`—kept independent of reporting-window coverage (`complete`, `partial`, `outside_coverage`).
+- **Coverage-aligned reporting windows:** Default 28-day windows and relative presets (`7d`/`14d`/`28d`/`90d`) align to common processed ingestion coverage before issuing analytical queries, surfacing compact partial-coverage or stale-source notices rather than landing on unimported trailing days.
 
 ---
 
-## Representative Screenshots (`v0.2.0` Synthetic Demo)
+## Representative Screenshots (`v0.3.0` Synthetic Demo)
 
-| Products Explorer (`/products`) | Product Detail (`/products/1`) |
+| Products Explorer (`/products`) | Data Sources & Sync Operations (`/data-sources`) |
 | :---: | :---: |
-| ![Products Explorer showing multi-channel synthetic metrics and explicit SKU ambiguity](docs/screenshots/01-products-explorer.png) | ![Product Detail showing isolated 4-grain KPIs and gap-honest daily trend chart](docs/screenshots/02-product-detail.png) |
+| ![Products Explorer showing commercial presets, composable filters, coverage-aligned window, and SKU ambiguity](docs/screenshots/01-products-explorer.png) | ![Data Sources workspace showing sync health, schedule policies, and worker runtime availability](docs/screenshots/06-data-sources.png) |
 
-| Product Comparison (`/compare`) | Channel Investigation — Paid Ads (`/channels/ads`) |
+| Product Detail (`/products/1`) | Product Comparison (`/compare`) |
 | :---: | :---: |
-| ![Side-by-side product comparison with explicit partial coverage and comparability badges](docs/screenshots/03-product-comparison.png) | ![Google Ads channel workspace separating Campaign, Shopping SKU, and Residual spend](docs/screenshots/04-channel-investigation.png) |
+| ![Product Detail showing verified tax basis, isolated 4-grain KPIs, and gap-honest daily trend chart](docs/screenshots/02-product-detail.png) | ![Side-by-side product comparison with explicit partial coverage and comparability badges](docs/screenshots/03-product-comparison.png) |
+
+| Channel Investigation — Paid Ads (`/channels/ads`) | Store Pulse (`/overview`) |
+| :---: | :---: |
+| ![Google Ads channel workspace separating Campaign, Shopping SKU, and Residual spend](docs/screenshots/04-channel-investigation.png) | ![Store Pulse showing factual commercial signals with transparent criteria and drill-through actions](docs/screenshots/05-store-pulse.png) |
 
 ---
 
-## Main Capabilities Included in `v0.2.0`
+## Main Capabilities (`v0.3.0`)
 
-- **Products Explorer & Product Detail (`/products`, `/products/:id`):** Unified single-store multi-channel catalog table with product thumbnails, `All Stores Catalog` snapshot view (zero cross-currency rollups), dynamic `Commercial Catalog Mode`, 4-grain KPI cards, expandable product imagery, gap-honest daily trend charts (`connectNulls={false}`) with accessible data tables, and WPML URL attribution.
-- **Compare & Cohort Benchmarking (`/compare`):** Same-store product comparison (`2–5` products), equal-length period comparison (`Day 1..N`), and category-disambiguated quartile cohort benchmarking.
-- **Channel Investigation & Store Pulse (`/channels/{gsc,ga4,ads}`, `/overview`):** Property-isolated GSC, GA4, and Google Ads workspaces (explicitly separating Shopping SKU spend from residual campaign spend) plus factual, criteria-transparent commercial signals with drill-through actions.
-- **Read-Only Data Stewardship & Provenance (`/stewardship`):** Source registry, ingestion and channel import run history, paginated cross-store reconciliation candidates with side-by-side imagery and copyable CLI commands, plus a global Provenance Drawer on every screen.
-- **CLI Ingestion, Reconciliation & AI/MCP Foundations:** `24` CLI subcommands for WooCommerce, WPML, GSC, GA4, and Ads ingestion, image backfill, audited reconciliation (`accept-candidate`, `reject-candidate`, `split-product`), offline synthetic demo seeding (`seed-demo`), read-only AI Analyst backend (`POST /api/v1/intelligence/analyst/query`, 7 typed tools, 19-case offline evaluator), and a local read-only `stdio` MCP server (`serve-mcp`).
+- **Products Explorer & Product Detail (`/products`, `/products/:id`):** Unified single-store multi-channel catalog table with product thumbnails, `19`-field server-side sorting, composable AND metric filters, `6` URL-backed commercial workflow presets, category hierarchy paths, verified catalog price tax basis (`Excl. tax`/`Incl. tax`/`Tax unspecified`), `All Stores Catalog` snapshot view, expandable product imagery, gap-honest daily trend charts (`connectNulls={false}`) with accessible data tables, and WPML URL attribution.
+- **Compare, Channels & Store Pulse (`/compare`, `/channels/{gsc,ga4,ads}`, `/overview`):** Same-store product comparison (`2–5` products), equal-length period comparison (`Day 1..N`), category-disambiguated quartile cohort benchmarking, property-isolated GSC/GA4/Ads views (separating Shopping SKU spend from residual campaign spend), and factual commercial signals.
+- **4-Tab Data Stewardship & Provenance (`/stewardship`):** Read-only operational hub covering catalog source registry & import history, intra-store identity diagnostics, cross-channel attribution quality, paginated cross-store reconciliation candidates with side-by-side imagery and copyable CLI commands, scoped decision history, and a global Provenance Drawer separating browser cache, observed facts, and processed ingestion coverage.
+- **Automated Single-Worker Sync & Data Sources (`/data-sources`):** Dedicated scheduled `sync-worker` with timezone-aware schedules, gap recovery, advisory locks, runtime heartbeats, live status & paginated job history UI, and policy-bounded operator sync enqueue (`ADR 0012`).
+- **Generic OIDC Sessions & Analyst/Operator Authorization:** FastAPI `AUTH_MODE=oidc_session` BFF (`GET /api/v1/auth/{login,callback,me}`, CSRF-guarded `POST /api/v1/auth/logout`) with Authorization Code + PKCE `S256`, opaque PostgreSQL sessions, default-deny `OIDC_ACCESS_ASSIGNMENTS_JSON` scopes, and React `AuthProvider` lifecycle with cross-tab revalidation (`ADR 0013`).
+- **Portable Operational Deployment (`deploy/ops/`):** Host-independent `pip-ops.sh`, revision-pinned release packaging (`package-release` / `verify-manifest`), restore-verified backups, retention pruning, and fail-closed `trusted_loopback`, `synthetic_local`, and `shared_oidc` profiles.
+- **CLI Control Plane, AI Analyst Backend & Local MCP Server:** `37` CLI subcommands (WooCommerce, WPML REST/snapshot, GSC, GA4, Ads sync, payload minimization, category/tax metadata, image backfill, audited reconciliation, `seed-demo`, session management), read-only AI Analyst backend (`POST /api/v1/intelligence/analyst/query`, `7` typed tools, `19`-case offline evaluator), and local read-only `stdio` MCP server (`serve-mcp`).
 
 ---
 
 ## Installation & Synthetic Demo Quick Start
 
-No real store credentials or Google accounts are needed.
+No real store credentials, Google accounts, or identity providers are required.
 
 ### Option A — Full-Container Quick Start (Docker Only)
 
@@ -62,7 +67,8 @@ docker compose --profile full exec backend python -m product_intelligence.cli se
 ```
 
 Open **http://127.0.0.1:5173** in your browser.
-- **Demo window tip (`v0.2.0`):** `seed-demo` populates `demo_store_eu` (`EUR`) and `demo_store_us` (`USD`) across `2026-10-19`–`2026-11-22` (covering store/currency isolation, colliding SKU `SSD`, legacy GA4 withholding, verified zero vs. unobserved SKUs, Shopping vs. residual Ads spend, and a cross-store reconciliation candidate). Select a reporting window such as `2026-10-26` to `2026-11-22` to inspect populated multi-channel observations.
+- **Coverage-aligned synthetic demo:** `seed-demo` populates `demo_store_eu` (`EUR`) and `demo_store_us` (`USD`) across `2026-10-19`–`2026-11-22` (covering store/currency isolation, colliding SKU `SSD`, legacy GA4 withholding, verified zero vs. unobserved SKUs, Shopping vs. residual Ads spend, and a cross-store reconciliation candidate). Opening `/products` automatically aligns the default 28-day reporting window to `2026-10-26`–`2026-11-22`.
+- **Optional synthetic sync overview:** Run `docker compose --profile full exec backend python -m product_intelligence.cli sync-bootstrap` to populate dataset schedules for `/data-sources`.
 - **Stop containers (keeping DB volume):** `./scripts/task.sh down`
 
 ### Option B — Hybrid Local Development Mode (Hot Reload)
@@ -78,57 +84,49 @@ cp .env.example .env
 
 Local URLs: Frontend `http://127.0.0.1:5173` · Backend readiness `http://127.0.0.1:8000/api/v1/health/ready` · OpenAPI docs (non-production only) `http://127.0.0.1:8000/api/docs`.
 
-> **Local Auth Note:** `.env.example` defaults to `APP_ENV=development` and `AUTH_MODE=local_dev` bound to `127.0.0.1` for local demonstration only. Production requires fail-closed authentication (`AUTH_MODE=token` in `v0.2.0`) and hardened credentials.
+> **Local Auth Note:** `.env.example` defaults to `APP_ENV=development` and `AUTH_MODE=local_dev` bound to `127.0.0.1` for local demonstration only. Production enforces fail-closed authentication (`AUTH_MODE=token` or `AUTH_MODE=oidc_session`) and hardened credentials. For self-contained operational deployment profiles, see [deploy/ops/INSTALL.md](deploy/ops/INSTALL.md) and [docs/engineering/shared-oidc-deployment.md](docs/engineering/shared-oidc-deployment.md).
 
 ---
 
-## Architecture & Technology Stack (`v0.2.0`)
+## Architecture & Technology Stack
 
-PIP is a modular monolith (`api -> application -> domain <- infrastructure`) separating its read-only HTTP serving plane from its audited CLI write plane:
+PIP is a modular monolith (`api -> application -> domain <- infrastructure`) keeping all analytical HTTP endpoints strictly read-only while isolating mutations to the CLI/worker plane and two narrowly bounded HTTP write exceptions (`POST /api/v1/sync/trigger*` per `ADR 0012` and `/api/v1/auth/*` sessions per `ADR 0013`):
 
 ```text
-Browser SPA (Nginx :5173 -> /api/* reverse proxy, strict CSP)
+Browser SPA (Nginx -> /api/* reverse proxy, strict CSP)
         │
         ▼
-FastAPI /api/v1 (PrincipalContext + READ ONLY PostgreSQL transactions + statement_timeout)
+FastAPI /api/v1 (43 routes: PrincipalContext + READ ONLY analytical sessions + bounded sync enqueue & OIDC BFF)
         │
         ▼
-PostgreSQL 17 ◄── Audited CLI Control Plane (Alembic, source syncs, reconciliation, seed-demo)
+PostgreSQL 17 (26 application tables, 18 Alembic migrations)
+        ▲
+        └── Audited CLI & Dedicated Single-Worker Sync Plane (sync-worker, migrations, reconciliation, seed-demo)
 ```
 
-| Layer | Technologies (`v0.2.0`) |
+| Layer | Stack (`v0.3.0`) |
 | :--- | :--- |
-| **Frontend** | React 19, TypeScript (strict), Vite 8, Mantine v8, React Router v7, TanStack Query v5, TanStack Table v8, Recharts, Zod |
-| **Backend** | Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.x (async), Alembic (`14` migrations), psycopg 3 |
-| **Data & Serving** | PostgreSQL 17 (`21` application tables in `v0.2.0`), Docker Compose, unprivileged Nginx with templated CSP |
-| **AI & Local Tooling** | Provider-neutral `LlmClient` (`llama.cpp` loopback / opt-in OpenAI Responses), official MCP Python SDK (`serve-mcp`) |
+| **Frontend** | React 19, TypeScript (strict), Vite 8, Mantine v8, React Router v7, TanStack Query v5, TanStack Table v8, lazy-loaded Recharts, Zod |
+| **Backend** | Python 3.13, FastAPI, Pydantic v2, SQLAlchemy 2.x (async), Alembic (`18` migrations), psycopg 3, Authlib / joserfc |
+| **Data & Ops** | PostgreSQL 17 (`26` application tables), Docker Compose, unprivileged Nginx (templated CSP), portable `deploy/ops/pip-ops.sh` |
+| **AI & Local Tooling** | Provider-neutral `LlmClient` (`llama.cpp` loopback / opt-in OpenAI Responses), official MCP Python SDK (`serve-mcp` stdio) |
 | **Quality & CI** | Ruff, Pyright (strict), pytest, ESLint, Prettier, Vitest, Playwright + `@axe-core/playwright`, GitHub Actions (`./scripts/task.sh lint typecheck openapi-check test build`) |
 
 ---
 
 ## Development Maturity
 
-PIP is an active, operationally validated product intelligence platform. To keep documentation accurate for anyone cloning this repository, maturity is divided into three explicit tiers:
-
-### 1. Publicly Distributed in This Repository (`v0.2.0`)
-- Full runnable synthetic demo stack, 6 analytical workspaces, 32 OpenAPI v1 routes, 21 PostgreSQL tables (14 migrations), CLI ingestion/reconciliation, product imagery, read-only AI Analyst backend, local `stdio` MCP server, and green CI.
-
-### 2. Implemented & Locally Validated Beyond `v0.2.0` *(not yet exported to a new public release)*
-- **Commercial Explorer & Catalog Metadata:** 19-field server-side sorting, composable metric filters, 6 commercial workflow presets, WooCommerce category hierarchy, verified price tax basis, and payload minimization.
-- **Coverage-Aware Default Reporting Windows:** Common processed ingestion coverage metadata on `/api/v1/intelligence/context`, coverage-aligned 28-day defaults and presets (7/14/28/90d), compact partial/stale-source notices, and observed-fact vs. processed-coverage provenance separation.
-- **Automated Single-Worker Sync & Data Sources Workspace:** Dedicated scheduled `sync-worker` with gap recovery and runtime heartbeats, `/data-sources` monitoring UI, and policy-bounded operator sync enqueue.
-- **Portable Revision-Pinned Operations & OIDC BFF:** Self-contained release packaging separated from the development checkout with restore-verified backups, plus OIDC Authorization Code + PKCE server-side PostgreSQL sessions (`Analyst`/`Operator` default-deny scopes) locally verified with RS256 and HTTPS.
-
-### 3. Planned / Pending External Milestones
-- **Shared Cloud Deployment & Real Microsoft Entra ID:** Single-VM cloud deployment, production HTTPS termination, off-host automated backups, live Microsoft Entra ID security acceptance, and controlled internal team adoption are **not yet completed**.
-- **Future Product Extensions:** Empirical AI model benchmark and embedded conversational UI, authoritative WooCommerce orders and refunds ingestion, additional storefronts, and DAM integration.
+- **Implemented & Verified in `v0.3.0`:** Full 7-workspace analytical web application, coverage-aware reporting windows, automated single-worker synchronization, 43 OpenAPI v1 routes, 26 application tables across 18 migrations, read-only AI Analyst backend (`7` tools, `19`-case offline evaluator), local synthetic-default `stdio` MCP server, host-independent portable operational deployment (`deploy/ops/`), and generic OIDC Authorization Code + PKCE BFF sessions (`AUTH_MODE=oidc_session`) locally verified with RS256 and HTTPS.
+- **Pending Production Acceptance *(not yet completed)*:** Real Microsoft Entra ID integration acceptance, production HTTPS edge termination, shared Google Cloud single-VM deployment, automated off-host backup replication, and controlled multi-user team rollout.
+- **Future Product Capabilities:** Empirical local/remote AI model benchmark (`ADR 0010`) and embedded browser chat UI, authoritative WooCommerce orders and refunds ingestion, additional storefronts, and DAM integration.
 
 ---
 
-## Detailed Documentation & Project Links
+## Documentation & Project Links
 
 - **Project Website:** https://dcareosa.github.io/product-intelligence/
 - **Living Spanish Presentation (`es-ES`):** https://dcareosa.github.io/product-intelligence/slides/
 - **Original Release Video (`v0.1.0-mvp`):** https://dcareosa.github.io/product-intelligence/video/
 - **Architecture & Data Contracts:** [System Architecture](docs/architecture.md) · [Module Map](docs/architecture/module-map.md) · [Analytical Data Contracts](docs/architecture/data-contracts.md) · [OpenAPI v1](docs/api/openapi.v1.json)
-- **Decisions & Engineering Guides:** [ADRs (0001–0011)](docs/adr/0001-hybrid-dev-and-modular-monolith.md) · [Offline Demo Setup](docs/engineering/demo-offline-setup.md) · [Auth & Deployment Topology](docs/engineering/auth-and-deployment-topology.md) · [Development Workflow](docs/engineering/development-workflow.md) · [Phase 8B Frontend Spec](docs/ux-redesign/08-phase-8b-specification/README.md)
+- **Decisions & Operations:** [ADRs (0001–0013)](docs/adr/0001-hybrid-dev-and-modular-monolith.md) · [Auth & Deployment Topology](docs/engineering/auth-and-deployment-topology.md) · [Shared OIDC Deployment](docs/engineering/shared-oidc-deployment.md) · [Portable Ops Install Guide](deploy/ops/INSTALL.md)
+- **Development & Demo:** [Offline Demo Setup](docs/engineering/demo-offline-setup.md) · [Development Workflow](docs/engineering/development-workflow.md) · [Changelog](CHANGELOG.md) · [Phase 8B Frontend Spec](docs/ux-redesign/08-phase-8b-specification/README.md)

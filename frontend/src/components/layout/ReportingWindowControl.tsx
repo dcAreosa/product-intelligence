@@ -1,8 +1,10 @@
 import { Button, Group, Select, Stack, Text, TextInput } from "@mantine/core";
 import { useState } from "react";
+import { buildWindowEndingOn } from "../../domain/reportingWindow";
 import {
   computeInclusiveDays,
   getDefaultDateWindow,
+  isValidIsoDate,
   validateDateWindow,
 } from "../../routing/urlState";
 
@@ -10,6 +12,7 @@ export interface ReportingWindowControlProps {
   dateFrom: string;
   dateTo: string;
   maxDays: number;
+  defaultEndDate?: string | null;
   onChangeWindow: (dateFrom: string, dateTo: string) => void;
 }
 
@@ -21,9 +24,23 @@ const PRESET_OPTIONS = [
   { value: "custom", label: "Custom range" },
 ];
 
-function detectPreset(dateFrom: string, dateTo: string): string {
+function computePresetWindow(
+  days: number,
+  defaultEndDate?: string | null,
+): { dateFrom: string; dateTo: string } {
+  if (defaultEndDate && isValidIsoDate(defaultEndDate)) {
+    return buildWindowEndingOn(defaultEndDate, days);
+  }
+  return getDefaultDateWindow(days);
+}
+
+function detectPreset(
+  dateFrom: string,
+  dateTo: string,
+  defaultEndDate?: string | null,
+): string {
   for (const days of [7, 14, 28, 90]) {
-    const expected = getDefaultDateWindow(days);
+    const expected = computePresetWindow(days, defaultEndDate);
     if (expected.dateFrom === dateFrom && expected.dateTo === dateTo) {
       return String(days);
     }
@@ -40,7 +57,7 @@ interface DraftRangeState {
 
 /**
  * Transactional reporting-window control (F02):
- * - Presets apply immediately.
+ * - Presets apply immediately, aligned to the store's common processed coverage end date when available.
  * - Custom From/To edits update local draft state only until the user clicks Apply.
  * - Drafts synchronize automatically whenever authoritative URL dates change externally.
  */
@@ -48,6 +65,7 @@ export function ReportingWindowControl({
   dateFrom,
   dateTo,
   maxDays,
+  defaultEndDate,
   onChangeWindow,
 }: ReportingWindowControlProps) {
   const [draft, setDraft] = useState<DraftRangeState | null>(null);
@@ -71,7 +89,9 @@ export function ReportingWindowControl({
     ? null
     : candidateValidation.reason;
 
-  const activePreset = isDirty ? "custom" : detectPreset(dateFrom, dateTo);
+  const activePreset = isDirty
+    ? "custom"
+    : detectPreset(dateFrom, dateTo, defaultEndDate);
   const activeDays = computeInclusiveDays(dateFrom, dateTo);
 
   const updateDraft = (nextFrom: string, nextTo: string) => {
@@ -87,7 +107,7 @@ export function ReportingWindowControl({
     if (!value || value === "custom") return;
     const days = Number(value);
     if (!Number.isFinite(days)) return;
-    const next = getDefaultDateWindow(days);
+    const next = computePresetWindow(days, defaultEndDate);
     const check = validateDateWindow(next.dateFrom, next.dateTo, maxDays);
     if (!check.valid) return;
     setDraft(null);
@@ -115,29 +135,43 @@ export function ReportingWindowControl({
           onChange={handlePresetChange}
           data={PRESET_OPTIONS}
         />
-        <TextInput
-          aria-label="Reporting window start date"
-          type="date"
-          size="xs"
-          w={138}
-          value={displayedFrom}
-          onChange={(event) => {
-            updateDraft(event.currentTarget.value, displayedTo);
-          }}
-        />
-        <Text size="xs" c="dimmed" aria-hidden="true">
-          →
-        </Text>
-        <TextInput
-          aria-label="Reporting window end date"
-          type="date"
-          size="xs"
-          w={138}
-          value={displayedTo}
-          onChange={(event) => {
-            updateDraft(displayedFrom, event.currentTarget.value);
-          }}
-        />
+        <Group gap={6} wrap="nowrap" align="center">
+          <TextInput
+            aria-label="Reporting window start date"
+            type="date"
+            size="xs"
+            w={{ base: 126, sm: 138 }}
+            value={displayedFrom}
+            onChange={(event) => {
+              updateDraft(event.currentTarget.value, displayedTo);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                handleApply();
+              }
+            }}
+          />
+          <Text size="xs" c="dimmed" aria-hidden="true">
+            →
+          </Text>
+          <TextInput
+            aria-label="Reporting window end date"
+            type="date"
+            size="xs"
+            w={{ base: 126, sm: 138 }}
+            value={displayedTo}
+            onChange={(event) => {
+              updateDraft(displayedFrom, event.currentTarget.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                handleApply();
+              }
+            }}
+          />
+        </Group>
         {isDirty && (
           <Group gap={6} wrap="nowrap">
             <Button

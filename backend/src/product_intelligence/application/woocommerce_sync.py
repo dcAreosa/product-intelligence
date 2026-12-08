@@ -1,5 +1,6 @@
 import asyncio
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from time import monotonic
 from urllib.parse import urlparse
@@ -10,6 +11,7 @@ from product_intelligence.domain.products import (
     SourceDescriptor,
     normalize_media_host,
 )
+from product_intelligence.domain.sync import SyncExecutionFence
 from product_intelligence.domain.woocommerce import (
     SyncMode,
     WooCommerceRestClient,
@@ -38,11 +40,20 @@ class WooCommerceSyncService:
         mode: SyncMode = "sample",
         sample_limit: int = 25,
         modified_after: datetime | None = None,
+        modified_before: datetime | None = None,
         dry_run: bool = False,
+        fence: SyncExecutionFence | None = None,
+        before_commit_check: Callable[[], Awaitable[None]] | None = None,
     ) -> WooCommerceSyncResult:
         """Fetch, validate, normalize, and persist (or dry-run diff) WooCommerce products."""
         if mode == "sample" and sample_limit < 1:
             raise ValueError("sample_limit must be >= 1 in sample mode")
+        if (
+            modified_after is not None
+            and modified_before is not None
+            and modified_after >= modified_before
+        ):
+            raise ValueError("modified_after must be strictly earlier than modified_before")
 
         started = monotonic()
         canonical_hosts = tuple(
@@ -83,13 +94,23 @@ class WooCommerceSyncService:
         try:
             page = 1
             while True:
-                page_result = await self._client.fetch_products_page(
-                    page=page,
-                    per_page=config.per_page,
-                    product_type="simple",
-                    language=config.language_code,
-                    modified_after=modified_after,
-                )
+                if modified_before is not None:
+                    page_result = await self._client.fetch_products_page(
+                        page=page,
+                        per_page=config.per_page,
+                        product_type="simple",
+                        language=config.language_code,
+                        modified_after=modified_after,
+                        modified_before=modified_before,
+                    )
+                else:
+                    page_result = await self._client.fetch_products_page(
+                        page=page,
+                        per_page=config.per_page,
+                        product_type="simple",
+                        language=config.language_code,
+                        modified_after=modified_after,
+                    )
                 pages_fetched += 1
                 if page_result.total is not None:
                     if expected_total is None:
@@ -104,7 +125,9 @@ class WooCommerceSyncService:
 
                 if not page_result.items:
                     pagination_complete = (
-                        expected_total_pages is None or pages_fetched >= expected_total_pages
+                        expected_total_pages is None
+                        or expected_total_pages == 0
+                        or pages_fetched >= expected_total_pages
                     )
                     break
 
@@ -149,13 +172,17 @@ class WooCommerceSyncService:
                 if config.request_delay_seconds > 0:
                     await asyncio.sleep(config.request_delay_seconds)
 
-            if mode == "complete":
+            if mode in ("complete", "modified_since"):
                 if pagination_header_mismatches > 0:
                     raise WooCommerceTransportError(
                         f"Inconsistent pagination headers mid-scan for {config.source_code}; "
                         "refusing partial or mutated snapshot."
                     )
-                if expected_total_pages is not None and pages_fetched < expected_total_pages:
+                if (
+                    expected_total_pages is not None
+                    and expected_total_pages > 0
+                    and pages_fetched < expected_total_pages
+                ):
                     raise WooCommerceTransportError(
                         f"Incomplete pagination for {config.source_code}: "
                         f"fetched {pages_fetched}/{expected_total_pages} pages"
@@ -224,13 +251,26 @@ class WooCommerceSyncService:
                 pagination_header_mismatches=pagination_header_mismatches,
             )
 
-        summary = await self._repository.import_batch(
-            source,
-            run_label,
-            accepted_products,
-            records_skipped=skipped_count,
-            complete_scope=complete_scope,
-        )
+        if before_commit_check is not None:
+            await before_commit_check()
+
+        if fence is not None:
+            summary = await self._repository.import_batch(
+                source,
+                run_label,
+                accepted_products,
+                records_skipped=skipped_count,
+                complete_scope=complete_scope,
+                fence=fence,
+            )
+        else:
+            summary = await self._repository.import_batch(
+                source,
+                run_label,
+                accepted_products,
+                records_skipped=skipped_count,
+                complete_scope=complete_scope,
+            )
 
         return WooCommerceSyncResult(
             source_code=config.source_code,

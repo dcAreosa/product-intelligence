@@ -14,6 +14,8 @@ from product_intelligence.domain.analytics import (
     AnalyticsNotFoundError,
     AnalyticsValidationError,
     AttributionStatus,
+    Ga4ItemClassificationKind,
+    Ga4ParentResolutionStatus,
     ItemIdStrategy,
     PropertyLifecycleStatus,
     PropertySourceKind,
@@ -62,6 +64,18 @@ class QualityWarningsResponse(BaseModel):
     measurement_notices: list[str] = []
 
 
+class SupplementaryClassificationSummaryResponse(BaseModel):
+    """Property-scoped supplementary item totals independent of catalog attribution."""
+
+    configured_rules_count: int
+    distinct_item_ids: int
+    fact_rows: int
+    totals: MetricTotalsResponse
+    unclassified_unmatched_distinct_item_ids: int
+    unclassified_unmatched_fact_rows: int
+    unclassified_unmatched_totals: MetricTotalsResponse
+
+
 class AnalyticsSummaryResponse(BaseModel):
     """Summary KPIs, attribution coverage, and quality warnings for a property/window."""
 
@@ -93,6 +107,7 @@ class AnalyticsSummaryResponse(BaseModel):
     attributed_cart_coverage: float | None = None
     attributed_purchase_coverage: float | None = None
     attributed_revenue_coverage: float | None = None
+    supplementary_classification: SupplementaryClassificationSummaryResponse | None = None
 
 
 class ProductPerformanceRowResponse(BaseModel):
@@ -142,6 +157,14 @@ class AttributedItemResponse(BaseModel):
     sku: str | None
     attribution_rule: str
     attribution_explanation: str
+    item_classification: Ga4ItemClassificationKind = "unclassified"
+    classification_rule_name: str | None = None
+    classification_label: str | None = None
+    classification_provenance: str | None = None
+    observed_parent_sku: str | None = None
+    parent_resolution_status: Ga4ParentResolutionStatus | None = None
+    resolved_parent_canonical_id: int | None = None
+    resolved_parent_title: str | None = None
 
 
 class AttributedItemPageResponse(BaseModel):
@@ -309,6 +332,41 @@ async def get_analytics_summary(
         attributed_cart_coverage=summary.attributed_cart_coverage,
         attributed_purchase_coverage=summary.attributed_purchase_coverage,
         attributed_revenue_coverage=summary.attributed_revenue_coverage,
+        supplementary_classification=(
+            SupplementaryClassificationSummaryResponse(
+                configured_rules_count=summary.supplementary_classification.configured_rules_count,
+                distinct_item_ids=summary.supplementary_classification.distinct_item_ids,
+                fact_rows=summary.supplementary_classification.fact_rows,
+                totals=MetricTotalsResponse(
+                    items_viewed=summary.supplementary_classification.totals.items_viewed,
+                    items_added_to_cart=summary.supplementary_classification.totals.items_added_to_cart,
+                    items_purchased=summary.supplementary_classification.totals.items_purchased,
+                    item_revenue=summary.supplementary_classification.totals.item_revenue,
+                ),
+                unclassified_unmatched_distinct_item_ids=(
+                    summary.supplementary_classification.unclassified_unmatched_distinct_item_ids
+                ),
+                unclassified_unmatched_fact_rows=(
+                    summary.supplementary_classification.unclassified_unmatched_fact_rows
+                ),
+                unclassified_unmatched_totals=MetricTotalsResponse(
+                    items_viewed=(
+                        summary.supplementary_classification.unclassified_unmatched_totals.items_viewed
+                    ),
+                    items_added_to_cart=(
+                        summary.supplementary_classification.unclassified_unmatched_totals.items_added_to_cart
+                    ),
+                    items_purchased=(
+                        summary.supplementary_classification.unclassified_unmatched_totals.items_purchased
+                    ),
+                    item_revenue=(
+                        summary.supplementary_classification.unclassified_unmatched_totals.item_revenue
+                    ),
+                ),
+            )
+            if summary.supplementary_classification is not None
+            else None
+        ),
     )
 
 
@@ -369,6 +427,7 @@ async def list_analytics_items(
     date_from: Annotated[date, Query()],
     date_to: Annotated[date, Query()],
     attribution_status: Annotated[AttributionStatus | None, Query(alias="status")] = None,
+    classification: Annotated[Ga4ItemClassificationKind | None, Query()] = None,
     item_id: Annotated[str | None, Query(max_length=255)] = None,
     report_date: Annotated[date | None, Query()] = None,
     page: Annotated[int, Query(ge=1)] = 1,
@@ -381,6 +440,7 @@ async def list_analytics_items(
             date_from=date_from,
             date_to=date_to,
             status=attribution_status,
+            classification=classification,
             item_id=item_id,
             report_date=report_date,
             page=page,
@@ -411,6 +471,30 @@ async def list_analytics_items(
                 sku=row.attribution.sku,
                 attribution_rule=row.attribution.rule,
                 attribution_explanation=row.attribution.explanation,
+                item_classification=row.classification.classification,
+                classification_rule_name=row.classification.rule_name,
+                classification_label=row.classification.label,
+                classification_provenance=row.classification.provenance,
+                observed_parent_sku=(
+                    row.classification.parent_sku_evidence.observed_parent_sku
+                    if row.classification.parent_sku_evidence is not None
+                    else None
+                ),
+                parent_resolution_status=(
+                    row.classification.parent_sku_evidence.resolution_status
+                    if row.classification.parent_sku_evidence is not None
+                    else None
+                ),
+                resolved_parent_canonical_id=(
+                    row.classification.parent_sku_evidence.canonical_product_id
+                    if row.classification.parent_sku_evidence is not None
+                    else None
+                ),
+                resolved_parent_title=(
+                    row.classification.parent_sku_evidence.canonical_title
+                    if row.classification.parent_sku_evidence is not None
+                    else None
+                ),
             )
             for row in result.items
         ],

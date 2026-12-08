@@ -1,3 +1,4 @@
+import { LOCAL_DEV_AUTH_ME } from "./authFixtures";
 import {
   act,
   fireEvent,
@@ -568,8 +569,14 @@ describe("Phase 8B.2 Products & Product Detail Workspaces (incl. F01-F07 regress
     vi.stubGlobal("fetch", fetchSpy);
     fetchSpy.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.includes("/api/v1/health/live")) {
         return jsonResponse({ status: "ok" });
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
       }
       if (url.includes("/api/v1/health/ready")) {
         return jsonResponse({ status: "ok", database: "ok" });
@@ -641,15 +648,18 @@ describe("Phase 8B.2 Products & Product Detail Workspaces (incl. F01-F07 regress
     });
     expect(titleLinks.length).toBeGreaterThan(0);
 
-    // Non-sortable GA4 & Ads ROAS headers expose no sort buttons; Price does
+    // Sortable Price, GA4 Views, and Ads ROAS headers expose sort buttons; Category remains non-sortable
     expect(
       screen.getByRole("button", { name: /Sort by Snapshot Price/i }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Sort by GA4 Views/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: /Sort by GA4 Views/i }),
+    ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Sort by Ads ROAS/i }),
+      screen.getByRole("button", { name: /Sort by Ads ROAS/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Sort by Category/i }),
     ).not.toBeInTheDocument();
 
     const firstTitleLink = titleLinks[0];
@@ -812,8 +822,14 @@ describe("Phase 8B.2 Products & Product Detail Workspaces (incl. F01-F07 regress
   it("fails closed when API returns non-null monetary values alongside currency_compatible=false (F04)", async () => {
     fetchSpy.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.includes("/api/v1/health/live")) {
         return jsonResponse({ status: "ok" });
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
       }
       if (url.includes("/api/v1/health/ready")) {
         return jsonResponse({ status: "ok", database: "ok" });
@@ -978,8 +994,14 @@ describe("Phase 8B.2 Products & Product Detail Workspaces (incl. F01-F07 regress
     const requestedContextUrls: string[] = [];
     fetchSpy.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.includes("/api/v1/health/live")) {
         return jsonResponse({ status: "ok" });
+      }
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
       }
       if (url.includes("/api/v1/health/ready")) {
         return jsonResponse({
@@ -1107,6 +1129,9 @@ describe("Phase 8B.2 Products & Product Detail Workspaces (incl. F01-F07 regress
 
     fetchSpy.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.includes("/api/v1/health/live"))
         return jsonResponse({ status: "ok" });
       if (url.includes("/api/v1/health/ready"))
@@ -1188,6 +1213,9 @@ describe("Phase 8B.2 Products & Product Detail Workspaces (incl. F01-F07 regress
     };
     fetchSpy.mockImplementation(async (input) => {
       const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
       if (url.includes("/api/v1/health/live"))
         return jsonResponse({ status: "ok" });
       if (url.includes("/api/v1/health/ready"))
@@ -1223,5 +1251,186 @@ describe("Phase 8B.2 Products & Product Detail Workspaces (incl. F01-F07 regress
     expect(
       screen.queryByTestId("product-detail-image-desktop-trigger"),
     ).not.toBeInTheDocument();
+  });
+
+  it("supports independent assortment scopes, GA4 Add to Cart sorting, and composable metric filter chips (2H.1)", async () => {
+    const requestedUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      requestedUrls.push(url);
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
+      if (url.includes("/api/v1/health/live"))
+        return jsonResponse({ status: "ok" });
+      if (url.includes("/api/v1/health/ready"))
+        return jsonResponse({
+          status: "ok",
+          database: "ok",
+          detail: "Healthy",
+        });
+      if (url.includes("/api/v1/intelligence/context"))
+        return jsonResponse(CONTEXT_EU);
+      if (url.includes("/api/v1/intelligence/products"))
+        return jsonResponse({
+          ...PRODUCTS_LIST_EU,
+          items: PRODUCTS_LIST_EU.items.map((item) => ({
+            ...item,
+            ga4_items_added_to_cart: 12,
+          })),
+        });
+      return jsonResponse({ detail: "Not found" }, 404);
+    });
+
+    render(
+      <AppShellProviders queryClient={createPipQueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            "/products?store=demo_store_eu&from=2026-11-01&to=2026-11-15&page=2",
+          ]}
+        >
+          <PipRoutes />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    await screen.findAllByRole("link", { name: "Workstation & Pro 14" });
+
+    // Switch assortment scope to In stock now -> sends assortment_scope=in_stock_now & resets page=1
+    fireEvent.click(screen.getByText("In stock now"));
+    await waitFor(() => {
+      expect(
+        requestedUrls.some(
+          (u) =>
+            u.includes("assortment_scope=in_stock_now") && u.includes("page=1"),
+        ),
+      ).toBe(true);
+    });
+
+    // Open composable metric filters, add a numeric filter, verify chip & query param
+    fireEvent.click(screen.getByRole("button", { name: /Metric filters/i }));
+    const valueInput = screen.getByLabelText("Filter numeric value");
+    fireEvent.change(valueInput, { target: { value: "100" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Add filter/i, hidden: true }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Snapshot Price ≥ 100 EUR")).toBeInTheDocument();
+      expect(
+        requestedUrls.some((u) =>
+          decodeURIComponent(u).includes("metric_filter=woo_price:gte:100"),
+        ),
+      ).toBe(true);
+    });
+
+    // Switch to GA4 column preset -> Add to Cart column appears and is sortable
+    fireEvent.click(screen.getByText("GA4"));
+    const atcSortBtn = await screen.findByRole("button", {
+      name: /Sort by GA4 Add to Cart/i,
+    });
+    fireEvent.click(atcSortBtn);
+    await waitFor(() => {
+      expect(
+        requestedUrls.some((u) =>
+          u.includes("sort_by=ga4_items_added_to_cart"),
+        ),
+      ).toBe(true);
+    });
+
+    // Individual chip removal works
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Remove filter Snapshot Price ≥ 100 EUR/i,
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Snapshot Price ≥ 100 EUR"),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it("applies commercial workflow presets, explicit 19-field sort control, conflict guards, and removes stale GA4 link (2H.2)", async () => {
+    const requestedUrls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      requestedUrls.push(url);
+      if (url.includes("/api/v1/auth/me")) {
+        return jsonResponse(LOCAL_DEV_AUTH_ME);
+      }
+      if (url.includes("/api/v1/health/ready")) {
+        return jsonResponse({ status: "ok", database: "ok" });
+      }
+      if (url.includes("/api/v1/intelligence/context")) {
+        return jsonResponse(CONTEXT_EU);
+      }
+      if (url.includes("/api/v1/intelligence/products")) {
+        return jsonResponse(PRODUCTS_LIST_EU);
+      }
+      return jsonResponse({ detail: "Not found" }, 404);
+    });
+
+    render(
+      <AppShellProviders queryClient={createPipQueryClient()}>
+        <MemoryRouter
+          initialEntries={[
+            "/products?store=demo_store_eu&from=2026-11-01&to=2026-11-15",
+          ]}
+        >
+          <PipRoutes />
+        </MemoryRouter>
+      </AppShellProviders>,
+    );
+
+    await screen.findAllByRole("link", { name: "Workstation & Pro 14" });
+
+    // Stale "Rank by GA4 in Channels →" link is removed
+    expect(
+      screen.queryByRole("link", { name: /Rank by GA4 in Channels/i }),
+    ).not.toBeInTheDocument();
+
+    // Human-readable sort summary (no raw snake_case)
+    expect(screen.getByText(/sorted by/i)).toHaveTextContent("GSC Clicks");
+
+    // Apply "Cart activity, few purchases" commercial workflow preset
+    const atcPresetBtn = screen.getByTestId(
+      "workflow-preset-cart_activity_few_purchases",
+    );
+    fireEvent.click(atcPresetBtn);
+
+    await waitFor(() => {
+      expect(atcPresetBtn).toHaveAttribute("aria-pressed", "true");
+      expect(
+        requestedUrls.some(
+          (u) =>
+            u.includes("assortment_scope=in_stock_now") &&
+            u.includes("sort_by=ga4_items_added_to_cart") &&
+            u.includes("metric_filter=ga4_items_added_to_cart%3Agte%3A3") &&
+            u.includes("metric_filter=ga4_items_purchased%3Alte%3A1"),
+        ),
+      ).toBe(true);
+    });
+
+    // Snapshot-vs-historical cue is shown
+    expect(
+      screen.getByText(
+        /Snapshot price & stock reflect the latest catalog import; channel metrics reflect the selected window/i,
+      ),
+    ).toBeInTheDocument();
+
+    // Explicit Sort control supports previously undiscoverable sort fields (e.g., ads_impressions)
+    const sortSelect = screen.getByLabelText("Sort products by");
+    fireEvent.change(sortSelect, { target: { value: "ads_impressions" } });
+
+    await waitFor(() => {
+      expect(
+        requestedUrls.some((u) => u.includes("sort_by=ads_impressions")),
+      ).toBe(true);
+      expect(screen.getByText(/sorted by/i)).toHaveTextContent(
+        "Ads Impressions",
+      );
+      expect(atcPresetBtn).toHaveAttribute("aria-pressed", "false");
+    });
   });
 });
